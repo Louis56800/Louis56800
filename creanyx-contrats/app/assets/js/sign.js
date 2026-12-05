@@ -99,19 +99,21 @@ async function main() {
   const me = req.signers[req.me] || {};
   const others = req.signers.filter((x) => x.idx !== req.me);
   const othersHTML = others.length ? `<div class="note" style="margin-top:8px">Signataires : ${req.signers.map((x) => `${x.status === 'signe' ? '✔' : '○'} ${esc(x.name || 'signataire')}${x.organisme ? ` (${esc(x.organisme)})` : ''}`).join(' · ')}</div>` : '';
+  const docsHTML = (req.docs || []).length ? `<div class="sign-docs"><b>Documents de CREANYX</b> <span class="note">(attestations, fiche technique)</span><br>
+    ${req.docs.map((x) => `<a class="btn small" href="doc.php?t=${encodeURIComponent(token)}&amp;d=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">📄 ${esc(x.label)}</a>`).join('')}</div>` : '';
   const dlSigned = async () => downloadPDF(contractPDF(doc, await imagesFor(snap), signed), fileName(doc, '_SIGNE'));
 
   if (req.status === 'signe') {
     root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ ${isAv ? `Avenant n°${doc.number}` : 'Contrat'} signé${req.signers.length > 1 ? ' par toutes les parties' : ` par <b>${esc(me.name)}</b>`} le ${fmtDT(req.signed_at)}.</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" id="dl">⬇ Télécharger ${what} signé (PDF)</button></div>
-      <p class="note" style="margin-top:10px">Ce lien reste valable : vous pourrez retélécharger votre exemplaire à tout moment. Si rien ne se passe, ouvrez le lien dans Safari ou Chrome (et non dans l'application de messagerie).</p></div>
+      <p class="note" style="margin-top:10px">Ce lien reste valable : vous pourrez retélécharger votre exemplaire à tout moment. Si rien ne se passe, ouvrez le lien dans Safari ou Chrome (et non dans l'application de messagerie).</p>${docsHTML}</div>
       <div style="margin-top:18px">${contractHTML(doc, previewImg, signed)}</div>`;
     root.querySelector('#dl').onclick = dlSigned;
     return;
   }
   if (me.status === 'signe') {
     root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ Vous avez signé ${what} le ${fmtDT(me.signed_at)}.
-      En attente ${others.filter((x) => x.status !== 'signe').length > 1 ? 'des autres signataires' : "de l'autre signataire"} : vous pourrez télécharger l'exemplaire complet depuis ce lien une fois toutes les signatures recueillies.</div>${othersHTML}</div>
+      En attente ${others.filter((x) => x.status !== 'signe').length > 1 ? 'des autres signataires' : "de l'autre signataire"} : vous pourrez télécharger l'exemplaire complet depuis ce lien une fois toutes les signatures recueillies.</div>${othersHTML}${docsHTML}</div>
       <div style="margin-top:18px">${contractHTML(doc, previewImg, signed)}</div>`;
     return;
   }
@@ -121,7 +123,7 @@ async function main() {
     <div class="steps"><span><b>1.</b> Lisez ${isAv ? "l'avenant" : 'le contrat'}</span><span>·</span><span><b>2.</b> Signez en bas de page</span><span>·</span><span><b>3.</b> Téléchargez votre exemplaire</span></div>
     <div class="sign-card" style="margin-top:12px">
       <div class="row"><div><b>${esc(doc.title)}</b><div class="note">Réf. ${esc(isAv ? doc.displayRef : `${snap.ref} – version ${snap.version}`)} – proposé par CREANYX à ${esc(snap.data.org.nom)}</div></div>
-      <span class="spacer"></span><button class="btn small" id="dlDraft">⬇ PDF</button></div>${othersHTML}
+      <span class="spacer"></span><button class="btn small" id="dlDraft">⬇ PDF</button></div>${othersHTML}${docsHTML}
     </div>
     <div style="margin-top:18px" id="doc">${contractHTML(doc, previewImg, signed)}</div>
     <div class="sign-card" id="signCard">

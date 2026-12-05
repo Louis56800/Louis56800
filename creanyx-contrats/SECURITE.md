@@ -1,20 +1,20 @@
 # Audit de sécurité et test d'intrusion – outil de contrats CREANYX
 
-Date : 5 décembre 2026. Version auditée : contrats v3 (e-mails, relances, agenda, avenants, signataires multiples, export CSV).
+Date : 5 décembre 2026. Version auditée : contrats v4 (e-mails, relances, agenda, avenants, signataires multiples, export CSV, coffre-fort, espaces programmateurs, import du site).
 
 ## Méthode
 
-1. **Revue du code** de chaque point d'entrée (`api.php`, `agenda.php`, `cron.php`), des modules internes (`lib/`) et du code exécuté dans le navigateur.
-2. **Test d'intrusion automatisé** (`tests/pentest.mjs`, 50 contrôles) contre une installation **Apache + PHP 8.3 avec les règles `.htaccess` actives**, dans la même configuration que chez Hostinger : site dans `public_html/contrat`, base de données à côté de `public_html`.
-3. **Test fonctionnel complet** (`tests/e2e.mjs`) rejoué sous Apache avec la politique de sécurité du contenu (CSP) stricte, pour vérifier qu'elle ne casse rien (PDF, Face ID, signature).
+1. **Revue du code** de chaque point d'entrée (`api.php`, `agenda.php`, `cron.php`, `doc.php`), des modules internes (`lib/`) et du code exécuté dans le navigateur.
+2. **Test d'intrusion automatisé** (`tests/pentest.mjs`, 69 contrôles) contre une installation **Apache + PHP 8.3 avec les règles `.htaccess` actives**, dans la même configuration que chez Hostinger : site dans `public_html/contrat`, base de données à côté de `public_html`.
+3. **Test fonctionnel complet** (`tests/e2e.mjs`) rejoué sous Apache avec la politique de sécurité du contenu (CSP) stricte, pour vérifier qu'elle ne casse rien (PDF, Face ID, signature, espace programmateur, photos et vidéos importées).
 
-## Résultat : 50/50 contrôles réussis
+## Résultat : 69/69 contrôles réussis
 
 | Domaine | Contrôles |
 |---|---|
 | Fichiers sensibles | code PHP interne, empreinte du code d'installation, base SQLite, clé de chiffrement, `.htaccess`, listings de dossiers : tous inaccessibles (403/404) |
 | En-têtes | CSP stricte (aucun script externe ni inline), anti-iframe, nosniff, no-referrer, noindex, HSTS en HTTPS |
-| Authentification | 34 actions de gestion refusées sans session ; mot de passe seul insuffisant (Face ID / Windows Hello obligatoire) ; assertion WebAuthn forgée refusée ; réinstallation impossible |
+| Authentification | 49 actions de gestion refusées sans session ; mot de passe seul insuffisant (Face ID / Windows Hello obligatoire) ; assertion WebAuthn forgée refusée ; réinstallation impossible |
 | Session | identifiant régénéré à la connexion (pas de fixation) ; cookie HttpOnly, SameSite=Strict, limité à `/contrat/` |
 | CSRF | requêtes d'un autre site bloquées (en-tête personnalisé + SameSite=Strict) |
 | Force brute | blocage après 5 échecs par IP (15 min), y compris pour le bon mot de passe pendant le blocage ; blocage global après 30 échecs/heure |
@@ -24,6 +24,10 @@ Date : 5 décembre 2026. Version auditée : contrats v3 (e-mails, relances, agen
 | E-mails | injection d'en-têtes impossible (objet, adresses) ; demandes de modification limitées à 20 par lien |
 | Agenda / tâche planifiée | inaccessibles sans clé ; clé renouvelable (l'ancienne cesse de fonctionner) ; injection iCalendar neutralisée |
 | Archives | traversée de répertoire impossible |
+| Coffre-fort | fichiers inaccessibles directement (dossier hors `public_html`, `.htaccess`) ; `doc.php` ne sert rien sans session ni jeton valide ; un client ne reçoit que les documents partagés avec son contrat, jamais un document expiré ; contenu vérifié (PDF, JPEG, PNG, WebP seulement : faux PDF et SVG refusés) ; nom de fichier piégé neutralisé ; envoi trop lourd refusé ; nosniff et aucune mise en cache |
+| Espace programmateur | jeton aléatoire de 192 bits ; seules les fiches techniques des prestations présentées sont téléchargeables ; notes internes et réglages jamais transmis ; lien désactivable (page et fiches aussitôt inaccessibles) ; XSS dans titres, textes, catégories et demandes : rien exécuté |
+| Demandes | champ piège à robots ; 10 demandes par heure au plus ; injection d'en-tête e-mail refusée ; prestation hors de l'espace ignorée |
+| Import du site | seules les adresses http(s) sont acceptées (pas de `file://`, `gopher://`…) ; scripts et attributs du site retirés ; photos et vidéos du même domaine servies sous la CSP `'self'` |
 
 ## Failles trouvées et corrigées pendant l'audit
 
@@ -33,10 +37,13 @@ Date : 5 décembre 2026. Version auditée : contrats v3 (e-mails, relances, agen
 | 2 | Faible | L'adresse e-mail privée de notification était copiée dans le document figé envoyé au client (lisible par un client technicien). | Exclue du contenu envoyé. |
 | 3 | Faible | Les erreurs serveur inattendues renvoyaient le message technique (chemins, types PHP). | Message générique ; détail uniquement dans le journal du serveur. Données mal formées : « Requête invalide ». |
 | 4 | Faible | L'en-tête `Host` envoyé par le visiteur servait à l'adresse d'expédition de secours et pouvait être mémorisé. | L'adresse publique n'est mémorisée que depuis l'espace de gestion connecté ; expéditeur de secours tiré de la configuration. |
+| 5 | Faible | Sous Apache, la règle de cache générale remplaçait le `no-store` des documents du coffre-fort par `no-cache` (en-têtes doublés). | Règle dédiée à `doc.php` dans `.htaccess` : `private, no-store`, en-têtes uniques. |
 
 ## Risques résiduels (acceptés, à connaître)
 
 - **Lien de signature = clé** : toute personne en possession d'un lien peut signer à la place du destinataire (comme chez la plupart des services de signature simple). Les liens sont personnels, longs (192 bits), expirent après 60 jours, et l'adresse IP et le navigateur sont enregistrés. Une évolution possible : un code envoyé par e-mail ou SMS avant de signer (signature « avancée »).
+- **Lien d'espace programmateur = accès à la sélection** : quiconque reçoit le lien (mailing transféré) voit la sélection, les prix « à partir de » et les fiches techniques, mais aucune donnée client. Désactivez le lien ou fixez une date d'expiration si besoin.
+- **Base de conseils** : le dépôt de code étant public, l'étude de marché (`lib/conseils.php`) est lisible par tous. Rendez le dépôt privé si vous voulez la garder pour vous.
 - **Blocage global** : 30 échecs de connexion en une heure, depuis n'importe où, bloquent aussi votre propre connexion pendant une heure. C'est un choix volontaire (protection contre une attaque distribuée).
 - **Mot de passe de la boîte e-mail** : chiffré (AES-256-GCM) avec une clé stockée à part, dans le dossier de données. Cela protège contre la fuite de la base seule, pas contre une prise de contrôle complète de l'hébergement. Utilisez un mot de passe propre à cette boîte.
 - **Sécurité de l'hébergement** : les mises à jour de PHP et du serveur, ainsi que le HTTPS, relèvent de Hostinger. Gardez PHP 8.2 ou 8.3 et le SSL actifs. Pensez aussi à WordPress : un WordPress compromis sur le même hébergement donnerait accès aux fichiers.

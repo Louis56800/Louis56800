@@ -53,6 +53,19 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - l'archivage se déclenche une fois par jour à l'ouverture de la vue d'ensemble, ou à la main dans **Contrats → Archives** ;
   - depuis les archives, vous pouvez consulter un contrat, retélécharger le PDF signé ou télécharger le ZIP de l'année.
 
+## Commercial, catalogue, documents
+
+- **Conseils du mois** (Accueil et **Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (37 types : mairies, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
+  - Chaque conseil indique sa fiabilité : **sourcé** (texte officiel ou étude citée), **usage du secteur**, **estimation à confirmer**.
+  - « Préparer le mailing et la relance » : texte du mailing et de la relance (J+N) prêts à copier dans votre outil d'envoi (Cybermailer), avec le lien d'un espace programmateur créé en un clic.
+  - **Calendrier** sur 12 mois et fiches **Types de clients** (qui décide, budget, délai, temps forts, quoi proposer).
+  - **Vos chiffres par type de client** : délai médian signature → représentation, hors contrats de dernière minute (indicatif : certaines mairies signent tard même quand elles décident tôt).
+  - **Clients à recontacter** : représentation il y a environ un an, pas encore reprogrammée.
+- **Catalogue → Prestations du site** : import des spectacles, de la pyrotechnie et de la location de costumes depuis creanyx.fr (texte, photos, vidéos). Vous complétez le prix « à partir de », la durée, les besoins techniques et la fiche technique ; ces informations sont conservées à chaque mise à jour. Les créations sur mesure s'ajoutent à la main. Une prestation importée remplit le contrat en un clic.
+- **Espaces programmateurs** : page privée (lien secret) présentant une sélection de prestations, avec prix « à partir de » (mention VHR et nombre de jours), vidéos, photos et fiches techniques, et un bouton « Je suis intéressé(e) ». Vous voyez le nombre de consultations ; chaque demande vous est notifiée par e-mail et devient un contrat pré-rempli en un clic.
+- **Documents** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
+- Champ **Type de client** sur chaque contrat (deviné d'après le nom de l'organisateur).
+
 ## Sécurité
 
 | Protection | Détail |
@@ -117,11 +130,16 @@ app/                        → devient public_html/contrat
   api.php                   API (authentification, données, signatures, e-mails)
   agenda.php                abonnement agenda (.ics), protégé par clé
   cron.php                  tâche planifiée : relances et archivage
+  doc.php                   téléchargement des documents du coffre-fort (session, lien client ou espace)
+  programmation/            espace programmateur (page publique, lien secret)
+  lib/conseils.php          BASE DE CONSEILS : types de clients, calendrier, mailings et relances, sources
+  lib/catalog.php           import des prestations depuis le site WordPress
+  lib/vault.php             coffre-fort : types de documents, échéances, partage
   lib/                      code PHP interne (inaccessible depuis le web)
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer
-tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants)
-tests/pentest.mjs           test d'intrusion (50 contrôles, voir SECURITE.md)
+tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
+tests/pentest.mjs           test d'intrusion (69 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
 
@@ -129,10 +147,14 @@ ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 
 Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract`. Chaque paragraphe est une ligne `{ p: '…' }` ; `**texte**` met en gras.
 
+## Mettre à jour la base de conseils
+
+Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
+
 ## Tests
 
 ```
 ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
-node tests/e2e.mjs /tmp/crx
+node tests/e2e.mjs /tmp/crx/out
 ```

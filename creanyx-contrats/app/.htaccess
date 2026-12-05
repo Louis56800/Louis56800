@@ -17,6 +17,15 @@ DirectoryIndex index.html
     Header always set Cache-Control "no-cache"
     Header always set X-LiteSpeed-Cache-Control "no-cache"
   </FilesMatch>
+  # Documents du coffre-fort : jamais conservés en cache (navigateur, LiteSpeed, proxy)
+  <Files "doc.php">
+    Header unset Cache-Control
+    Header unset X-Content-Type-Options
+    Header unset X-Robots-Tag
+    Header unset Referrer-Policy
+    Header always set Cache-Control "private, no-store"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
+  </Files>
 </IfModule>
 # Fichiers internes jamais accessibles depuis le web
 <FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|md|sh)$">

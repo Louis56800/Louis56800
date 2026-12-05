@@ -10,9 +10,11 @@ require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/webauthn.php';
 require __DIR__ . '/lib/archive.php';
 require __DIR__ . '/lib/mailer.php';
+require __DIR__ . '/lib/session.php';
+require __DIR__ . '/lib/catalog.php';
+require __DIR__ . '/lib/vault.php';
+require __DIR__ . '/lib/conseils.php';
 
-const IDLE_TIMEOUT = 4 * 3600;      // déconnexion après 4 h d'inactivité
-const ABSOLUTE_TIMEOUT = 24 * 3600; // et au plus tard après 24 h
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
 header('Content-Type: application/json; charset=utf-8');
@@ -29,10 +31,6 @@ function client_ip(): string {
     $fwd = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')[0]);
     return $fwd !== '' && $fwd !== $ip ? "$ip (transmis : $fwd)" : $ip;
 }
-function is_https(): bool {
-    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'
-        || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
-}
 function out($data, int $code = 200): never {
     http_response_code($code);
     echo json_encode(['ok' => $code < 400, 'data' => $data], JSON_FLAGS);
@@ -47,22 +45,6 @@ function out_raw(array $data, array $raw): never {
     echo $json; exit;
 }
 
-// ------------------------------------------------------------------ session
-
-function start_session(): void {
-    $path = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/';
-    session_name('crx_sess');
-    session_set_cookie_params(['lifetime' => 0, 'path' => $path, 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
-    session_start();
-    $t = time();
-    if (!empty($_SESSION['auth'])) {
-        if ($t - ($_SESSION['last'] ?? 0) > IDLE_TIMEOUT || $t - ($_SESSION['since'] ?? 0) > ABSOLUTE_TIMEOUT) {
-            $_SESSION = [];
-        } else {
-            $_SESSION['last'] = $t;
-        }
-    }
-}
 function is_installed(): bool { return meta_get('password_hash') !== null; }
 function can_enroll(): bool {
     return !empty($_SESSION['auth']) || (!empty($_SESSION['enroll']) && time() - ($_SESSION['since'] ?? 0) < 1800);
@@ -122,10 +104,12 @@ function registration_options(): array {
 // ------------------------------------------------------------------ requête
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out('Méthode non autorisée', 405);
-$raw = file_get_contents('php://input', false, null, 0, 4_000_000);
+$action = (string)($_GET['a'] ?? '');
+$maxBody = $action === 'doc_upload' ? 22_000_000 : 4_000_000; // documents du coffre-fort : 15 Mo max (encodés en base64)
+$raw = file_get_contents('php://input', false, null, 0, $maxBody + 1);
+if ($raw !== false && strlen($raw) > $maxBody) out('Fichier ou requête trop volumineux.', 413);
 $in = json_decode($raw ?: '{}', true);
 if (!is_array($in)) out('Requête invalide', 400);
-$action = (string)($_GET['a'] ?? '');
 
 try {
     // ================================================ PUBLIC : signature client
@@ -153,6 +137,8 @@ try {
                 return array_intersect_key($x, array_flip($keep));
             }, $s->fetchAll());
             $pub['me'] = (int)$sg['idx'];
+            // Documents joints (attestations, fiche technique), hors demandes révoquées
+            $pub['docs'] = $r['status'] === 'revoque' ? [] : array_map('doc_public', docs_for_snapshot(json_decode($r['snapshot'], true) ?: []));
             out_raw($pub, ['snapshot' => $r['snapshot']]);
         };
         [$sg, $r] = $load();
@@ -206,6 +192,58 @@ try {
                 ->execute([uuid4(), $r['contract_id'], $r['id'], mb_substr(trim((string)($in['author'] ?? '')) ?: (string)$sg['name'], 0, 200), mb_substr($msg, 0, 4000), now()]);
             $db->prepare('UPDATE contracts SET status=?, updated_at=? WHERE id=?')->execute([$r['kind'] === 'avenant' ? 'avenant' : 'modification_demandee', now(), $r['contract_id']]);
             notify_change($r, $msg);
+            out(true);
+        }
+        throw new ApiError('Action inconnue.', 404);
+    }
+
+    // ================================================ PUBLIC : espace programmateur
+    if (str_starts_with($action, 'prog_')) {
+        $token = (string)($in['token'] ?? '');
+        if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
+        $db = db();
+        $s = $db->prepare('SELECT * FROM showcases WHERE token = ? AND revoked = 0 AND (expires_at IS NULL OR expires_at > ?)');
+        $s->execute([$token, now()]); $sc = $s->fetch();
+        if ($action === 'prog_get') {
+            if (!$sc) out(null);
+            $ids = json_decode($sc['offers'], true) ?: [];
+            $byId = []; foreach (offers_all() as $o) if (!$o['hidden']) $byId[$o['id']] = $o;
+            $fiches = docs_for_offers($ids); $offers = [];
+            foreach ($ids as $id) if (isset($byId[$id])) $offers[] = offer_public($byId[$id], (bool)$sc['show_prices'], array_filter($fiches, fn($d) => $d['offer_id'] === $id));
+            // Consultation comptée une fois par visiteur et par jour (empreinte anonyme, sans adresse IP stockée)
+            $vh = substr(hash('sha256', meta_secret('view_salt') . '|' . ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . ($_SERVER['HTTP_USER_AGENT'] ?? '') . '|' . gmdate('Y-m-d')), 0, 20);
+            $db->prepare('INSERT OR IGNORE INTO showcase_views(showcase_id, day, vh) VALUES(?, ?, ?)')->execute([$sc['id'], gmdate('Y-m-d'), $vh]);
+            $db->prepare('UPDATE showcases SET last_view_at = ? WHERE id = ?')->execute([now(), $sc['id']]);
+            $st = settings_data();
+            out(['title' => $sc['title'], 'intro' => $sc['intro'], 'showPrices' => (bool)$sc['show_prices'], 'offers' => $offers,
+                'company' => array_intersect_key($st, array_flip(['raisonSociale', 'email', 'telephone', 'site', 'ville'])),
+                'prixNote' => trim((string)($st['prixNote'] ?? '')) ?: "Tarif indicatif : le montant peut varier selon les frais de déplacement, d'hébergement et de restauration (VHR) et le nombre de jours de prestation."]);
+        }
+        if (!$sc) throw new ApiError("Ce lien n'est plus valide.");
+        if ($action === 'prog_lead') {
+            if (trim((string)($in['website'] ?? '')) !== '') out(true); // piège à robots
+            $f = fn($k, $n = 200) => mb_substr(trim((string)($in[$k] ?? '')), 0, $n);
+            $name = $f('name'); $email = $f('email'); $phone = $f('phone', 40);
+            if (mb_strlen($name) < 2) throw new ApiError('Indiquez votre nom.');
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ApiError('Adresse e-mail invalide.');
+            if ($email === '' && strlen(preg_replace('/\D/', '', $phone)) < 8) throw new ApiError('Indiquez un e-mail ou un téléphone pour que nous puissions vous répondre.');
+            $s = $db->prepare('SELECT COUNT(*) FROM leads WHERE (showcase_id = ? OR ip = ?) AND created_at > ?');
+            $s->execute([$sc['id'], $_SERVER['REMOTE_ADDR'] ?? '', gmdate('Y-m-d\TH:i:s\Z', time() - 3600)]);
+            if ($s->fetchColumn() >= 10) throw new ApiError('Trop de demandes : réessayez plus tard ou écrivez-nous directement.', 429);
+            $offerId = $f('offerId', 60);
+            if ($offerId !== '' && !in_array($offerId, json_decode($sc['offers'], true) ?: [], true)) $offerId = '';
+            $id = uuid4();
+            $db->prepare('INSERT INTO leads(id, showcase_id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$id, $sc['id'], $offerId ?: null, $f('org'), $name, $email, $phone, $f('date', 60), $f('place'), $f('message', 4000), now(), $_SERVER['REMOTE_ADDR'] ?? '']);
+            $offerTitle = '';
+            if ($offerId) { $s = $db->prepare('SELECT title FROM offers WHERE id = ?'); $s->execute([$offerId]); $offerTitle = (string)$s->fetchColumn(); }
+            try {
+                send_notification('Nouvelle demande – ' . ($f('org') ?: $name) . ($offerTitle ? " – $offerTitle" : ''),
+                    "Une demande vient d'arriver depuis l'espace programmateur « {$sc['title']} ».\n\n"
+                    . "Structure : " . ($f('org') ?: '—') . "\nContact : $name\nE-mail : " . ($email ?: '—') . "\nTéléphone : " . ($phone ?: '—')
+                    . "\nPrestation : " . ($offerTitle ?: '—') . "\nDate souhaitée : " . ($f('date', 60) ?: '—') . "\nLieu : " . ($f('place') ?: '—')
+                    . "\n\nMessage :\n" . ($f('message', 4000) ?: '—') . "\n\nRetrouvez-la dans l'outil, rubrique Commercial.", ['kind' => 'notification']);
+            } catch (Throwable $e) { error_log('[crx] lead mail: ' . $e->getMessage()); }
             out(true);
         }
         throw new ApiError('Action inconnue.', 404);
@@ -498,6 +536,8 @@ try {
                 'requests' => array_map($withSigners, $db->query('SELECT * FROM sign_requests')->fetchAll()),
                 'emails' => $db->query('SELECT * FROM email_log')->fetchAll(),
                 'changes' => $db->query('SELECT * FROM change_requests')->fetchAll(),
+                'offers' => offers_all(), 'documents' => docs_all(), 'showcases' => $db->query('SELECT * FROM showcases')->fetchAll(),
+                'leads' => $db->query('SELECT * FROM leads')->fetchAll(),
                 'settings' => json_decode($db->query('SELECT data FROM settings WHERE id = 1')->fetchColumn() ?: '{}'),
             ]);
 
@@ -513,6 +553,8 @@ try {
             out($summary() + [
                 'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders,
                 'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
+                'docAlerts' => docs_alerts(),
+                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
                 'archives' => class_exists('ZipArchive') ? archive_list() : [],
             ]);
 
@@ -543,6 +585,103 @@ try {
             header("Content-Disposition: attachment; filename=\"contrats-$year.zip\"");
             header('Content-Length: ' . filesize($path));
             readfile($path); exit;
+
+        // --- prestations (catalogue du site)
+        case 'offers_list':
+            out(['offers' => offers_all(), 'lastImport' => meta_get('last_site_import'), 'site' => site_base(), 'kinds' => OFFER_KINDS]);
+        case 'site_import':
+            out(site_import());
+        case 'offer_save':
+            $id = (string)($in['id'] ?? '');
+            $txt = fn($v, $n) => mb_substr(trim((string)$v), 0, $n);
+            $extraIn = is_array($in['extra'] ?? null) ? $in['extra'] : [];
+            $extra = [];
+            foreach (['duree' => 120, 'nbArtistes' => 60, 'besoins' => 2000, 'texte' => 6000, 'public' => 200, 'intervenants' => 200, 'notes' => 2000, 'genre' => 120] as $k => $n)
+                if (isset($extraIn[$k])) $extra[$k] = $txt($extraIn[$k], $n);
+            if (isset($extraIn['prixDes'])) $extra['prixDes'] = is_numeric($extraIn['prixDes']) && $extraIn['prixDes'] >= 0 ? (float)$extraIn['prixDes'] : '';
+            if (isset($extraIn['nature'])) $extra['nature'] = $extraIn['nature'] === 'animation' ? 'animation' : 'spectacle';
+            foreach (['sono', 'lumiere'] as $k) if (isset($extraIn[$k])) $extra[$k] = in_array($extraIn[$k], ['creanyx', 'organisateur', 'na'], true) ? $extraIn[$k] : 'creanyx';
+            $kind = isset(OFFER_KINDS[$in['kind'] ?? '']) ? $in['kind'] : 'spectacle';
+            $list = fn($v, $n) => array_values(array_filter(array_map(fn($x) => $txt($x, $n), is_array($v) ? array_slice($v, 0, 20) : []), 'strlen'));
+            if ($id === '') {
+                $title = $txt($in['title'] ?? '', 200);
+                if ($title === '') throw new ApiError('Titre manquant.');
+                $id = uuid4();
+                $db->prepare("INSERT INTO offers(id, source, kind, title, categories, summary, features, extra, sort, updated_at) VALUES(?, 'manuel', ?, ?, ?, ?, ?, ?, 999, ?)")
+                    ->execute([$id, $kind, $title, $jsonText($list($in['categories'] ?? [], 60)), $txt($in['summary'] ?? '', 6000), $jsonText($list($in['features'] ?? [], 120)), $jsonText((object)$extra), now()]);
+            } else {
+                $s = $db->prepare('SELECT * FROM offers WHERE id = ?'); $s->execute([$id]); $o = $s->fetch();
+                if (!$o) throw new ApiError('Prestation introuvable.', 404);
+                $old = json_decode($o['extra'], true) ?: [];
+                $merged = array_merge($old, $extra);
+                $db->prepare('UPDATE offers SET extra = ?, hidden = ?, updated_at = ? WHERE id = ?')->execute([$jsonText((object)$merged), !empty($in['hidden']) ? 1 : 0, now(), $id]);
+                if ($o['source'] === 'manuel') {
+                    $db->prepare('UPDATE offers SET kind = ?, title = ?, categories = ?, summary = ?, features = ? WHERE id = ?')
+                        ->execute([$kind, $txt($in['title'] ?? $o['title'], 200) ?: $o['title'], $jsonText($list($in['categories'] ?? json_decode($o['categories'], true), 60)),
+                            $txt($in['summary'] ?? $o['summary'], 6000), $jsonText($list($in['features'] ?? json_decode($o['features'], true), 120)), $id]);
+                }
+            }
+            $s = $db->prepare('SELECT * FROM offers WHERE id = ?'); $s->execute([$id]);
+            out(offer_row($s->fetch()));
+        case 'offer_delete':
+            $s = $db->prepare('SELECT source FROM offers WHERE id = ?'); $s->execute([(string)($in['id'] ?? '')]); $src = $s->fetchColumn();
+            if ($src === 'manuel') $db->prepare('DELETE FROM offers WHERE id = ?')->execute([(string)$in['id']]);
+            elseif ($src) $db->prepare('UPDATE offers SET hidden = 1 WHERE id = ?')->execute([(string)$in['id']]);
+            out(true);
+
+        // --- coffre-fort
+        case 'docs_list':
+            $current = array_column(docs_current(), 'id');
+            out(['kinds' => doc_kinds(), 'shares' => DOC_SHARES, 'seuil' => VIGILANCE_SEUIL, 'alerts' => docs_alerts(),
+                'docs' => array_map(fn($d) => $d + ['current' => in_array($d['id'], $current, true), 'expired' => doc_expired($d), 'daysLeft' => doc_days_left($d)], docs_all())]);
+        case 'doc_upload':
+            out(doc_store($in));
+        case 'doc_update':
+            doc_update((string)($in['id'] ?? ''), $in); out(true);
+        case 'doc_delete':
+            doc_delete((string)($in['id'] ?? '')); out(true);
+
+        // --- espaces programmateurs et demandes
+        case 'showcases_list':
+            $rows = $db->query('SELECT s.*, (SELECT COUNT(*) FROM showcase_views v WHERE v.showcase_id = s.id) AS views,
+                (SELECT COUNT(*) FROM leads l WHERE l.showcase_id = s.id) AS leads FROM showcases s ORDER BY s.created_at DESC')->fetchAll();
+            $base = public_base(true);
+            out(array_map(fn($r) => array_merge($r, ['offers' => json_decode($r['offers'], true) ?: [], 'show_prices' => (bool)$r['show_prices'], 'revoked' => (bool)$r['revoked'],
+                'url' => $base . 'programmation/#' . $r['token']]), $rows));
+        case 'showcase_save':
+            $id = (string)($in['id'] ?? '');
+            $title = mb_substr(trim((string)($in['title'] ?? '')), 0, 160);
+            if ($title === '') throw new ApiError('Donnez un titre à l\'espace (il est visible par le programmateur).');
+            $known = array_column(offers_all(), 'id');
+            $offers = array_values(array_unique(array_filter(is_array($in['offers'] ?? null) ? $in['offers'] : [], fn($x) => is_string($x) && in_array($x, $known, true))));
+            if (!$offers) throw new ApiError('Choisissez au moins une prestation.');
+            $exp = trim((string)($in['expires_at'] ?? ''));
+            if ($exp !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) throw new ApiError('Date d\'expiration invalide.');
+            $vals = [$title, mb_substr(trim((string)($in['intro'] ?? '')), 0, 3000), $jsonText($offers), !empty($in['show_prices']) ? 1 : 0,
+                mb_substr((string)($in['advice_id'] ?? ''), 0, 60) ?: null, $exp !== '' ? $exp . 'T23:59:59Z' : null];
+            if ($id === '') {
+                $id = uuid4();
+                $tok = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
+                $db->prepare('INSERT INTO showcases(id, token, title, intro, offers, show_prices, advice_id, expires_at, created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+                    ->execute([$id, $tok, ...$vals, now()]);
+            } else {
+                $db->prepare('UPDATE showcases SET title = ?, intro = ?, offers = ?, show_prices = ?, advice_id = ?, expires_at = ? WHERE id = ?')->execute([...$vals, $id]);
+            }
+            $s = $db->prepare('SELECT token FROM showcases WHERE id = ?'); $s->execute([$id]);
+            out(['id' => $id, 'url' => public_base(true) . 'programmation/#' . $s->fetchColumn()]);
+        case 'showcase_revoke':
+            $db->prepare('UPDATE showcases SET revoked = 1 WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
+        case 'leads_list':
+            out($db->query('SELECT l.*, s.title AS showcase_title, o.title AS offer_title FROM leads l LEFT JOIN showcases s ON s.id = l.showcase_id
+                LEFT JOIN offers o ON o.id = l.offer_id ORDER BY l.created_at DESC')->fetchAll());
+        case 'lead_handled':
+            $db->prepare('UPDATE leads SET handled = ? WHERE id = ?')->execute([!empty($in['handled']) ? 1 : 0, (string)($in['id'] ?? '')]); out(true);
+        case 'lead_delete':
+            $db->prepare('DELETE FROM leads WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
+
+        // --- calendrier commercial
+        case 'advice_get':
+            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => conseils_actions(), 'sources' => conseils_sources()]);
 
         // --- contrats de test
         case 'tests_purge':

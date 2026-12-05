@@ -11,6 +11,10 @@ import {
   esc, euros, dateCourte, dateLongue, parseISO, getPath, setPath, debounce, deepClone, canonicalJSON, sha256Hex,
   urlToDataURL, uuid,
 } from './util.js?v=dev';
+import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
+import {
+  viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, offerToPresta, guessSegment,
+} from './commercial.js?v=dev';
 
 window.__crxStarted = true;
 const app = document.getElementById('app');
@@ -31,34 +35,6 @@ const defaultImages = {
 };
 
 // ------------------------------------------------------------ helpers UI
-
-function toast(msg) {
-  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
-}
-
-function modal(html, onMount) {
-  const back = document.createElement('div');
-  back.className = 'modal-back';
-  back.innerHTML = `<div class="modal" role="dialog">${html}</div>`;
-  const close = () => back.remove();
-  back.addEventListener('click', (e) => { if (e.target === back) close(); });
-  document.body.appendChild(back);
-  back.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
-  onMount?.(back.querySelector('.modal'), close);
-  return close;
-}
-
-function confirmBox(message, okLabel = 'Confirmer') {
-  return new Promise((resolve) => {
-    modal(`<h3>Confirmation</h3><p>${message}</p><div class="row" style="justify-content:flex-end">
-      <button class="btn" data-close>Annuler</button><button class="btn primary" id="ok">${esc(okLabel)}</button></div>`,
-    (m, close) => {
-      m.querySelector('#ok').onclick = () => { close(); resolve(true); };
-      m.parentElement.addEventListener('click', (e) => { if (e.target === m.parentElement || e.target.hasAttribute('data-close')) resolve(false); });
-    });
-  });
-}
 
 function images() {
   return { logo: settings.logo || defaultImages.logo, signature: settings.signature || defaultImages.signature };
@@ -85,6 +61,27 @@ async function createContract(test = false) {
   const c = await store.saveContract({ ref: await nextRef(test), status: 'brouillon', version: 1, is_test: test, data });
   window.location.hash = `#/c/${c.id}`;
 }
+
+/** Nouveau contrat pré-rempli (demande reçue d'un espace programmateur). */
+async function createContractFrom({ org = {}, offer = null, lieu = '', note = '' }) {
+  const data = newContractData(settings);
+  Object.assign(data.org, Object.fromEntries(Object.entries(org).filter(([, v]) => v)));
+  data.org.segment = guessSegment(data.org.nom);
+  if (data.org.segment === 'mairie') data.org.type = 'public';
+  if (offer) {
+    const p = offerToPresta(offer);
+    Object.assign(data.presta, p.presta);
+    if (p.duree) data.repr.duree = p.duree;
+    if (p.sono) data.repr.sono = p.sono;
+    if (p.lumiere) data.repr.lumiere = p.lumiere;
+    if (p.prix) data.prix.montant = p.prix;
+  }
+  if (lieu) data.repr.lieuNom = lieu;
+  if (note) data.repr.horaires = `Date souhaitée par le client : ${note}`;
+  const c = await store.saveContract({ ref: await nextRef(false), status: 'brouillon', version: 1, is_test: false, data });
+  window.location.hash = `#/c/${c.id}`;
+}
+const commercialCtx = () => ({ settings, computeDates, createContractFrom });
 
 function signLink(token) {
   // Page publique de signature : dossier parent de l'espace de gestion.
@@ -126,10 +123,10 @@ const lastSignedReq = (reqs) => reqs.filter((r) => r.status === 'signe').sort((a
 
 async function route() {
   const hash = window.location.hash.replace(/^#/, '') || '/';
-  const [, view, id] = hash.split('/');
+  const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0);
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await viewCatalogue(); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { setNav('documents'); await viewDocuments(); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -251,6 +248,8 @@ function section(n, title, body, open = false) {
 
 async function viewEditor(id) {
   let contract = await store.getContract(id);
+  const siteOffers = await api('offers_list').then((r) => r.offers.filter((o) => !o.hidden)).catch(() => []);
+  const segments = await api('advice_get').then((r) => r.segments).catch(() => ({}));
   if (!contract) { app.innerHTML = '<div class="alert err">Contrat introuvable.</div><a class="btn" href="#/">Retour</a>'; return; }
   contract.data = { ...newContractData(settings), ...contract.data };
   const all = await store.listContracts();
@@ -302,6 +301,9 @@ async function viewEditor(id) {
         <fieldset ${locked ? 'disabled' : ''}>
           ${section(1, 'Organisateur', `
             <div class="seg" style="margin-bottom:12px">${Object.entries(ORG_TYPES).map(([k, v]) => `<label><input type="radio" name="orgtype" value="${k}" data-path="org.type"><span>${esc(v)}</span></label>`).join('')}</div>
+            <label class="f" style="margin-bottom:12px">Type de client <span class="hint">(statistiques et conseils commerciaux, n'apparaît pas sur le contrat)</span>
+              <select data-path="org.segment"><option value="">—</option>${Object.entries(Object.entries(segments).reduce((g, [k, s]) => { (g[s.groupe] ||= []).push([k, s]); return g; }, {}))
+    .map(([g, list]) => `<optgroup label="${esc(g)}">${list.map(([k, s]) => `<option value="${esc(k)}">${esc(s.label)}</option>`).join('')}</optgroup>`).join('')}</select></label>
             <div class="grid">
               <label class="f full">Nom de l'organisateur
                 <input data-path="org.nom" list="orgList" placeholder="Ex. Mairie de Chéronnac, Association…">
@@ -330,7 +332,8 @@ async function viewEditor(id) {
             <div class="grid">
               <label class="f full">Partir d'une prestation du catalogue
                 <select id="fromCatalogue"><option value="">— Prestation sur mesure —</option>
-                ${(settings.catalogue || []).map((p) => `<option value="${esc(p.id)}">${esc(p.titre)}</option>`).join('')}</select>
+                ${siteOffers.length ? `<optgroup label="Prestations du site">${siteOffers.map((o) => `<option value="site:${esc(o.id)}">${esc(o.title)}</option>`).join('')}</optgroup>` : ''}
+                <optgroup label="Modèles">${(settings.catalogue || []).map((p) => `<option value="${esc(p.id)}">${esc(p.titre)}</option>`).join('')}</optgroup></select>
               </label>
               ${field('presta.titre', 'Titre', { full: true, ph: "Ex. Animations artistiques – Le Bal de l'Éclipse" })}
               <div class="full seg">
@@ -505,7 +508,10 @@ async function viewEditor(id) {
     setPath(d, el.dataset.path, v);
     if (el.dataset.path === 'org.nom') {
       const known = pastOrgs.find((o) => o.nom === v);
-      if (known) { d.org = { ...deepClone(known) }; fillForm(); toast('Coordonnées du client reprises'); }
+      if (known) { d.org = { ...deepClone(known) }; fillForm(); toast('Coordonnées du client reprises'); } else if (!d.org.segment) {
+        const g = guessSegment(v);
+        if (g && segments[g]) { d.org.segment = g; const sel = form.querySelector('[data-path="org.segment"]'); if (sel) sel.value = g; }
+      }
     }
     changed();
   };
@@ -526,9 +532,22 @@ async function viewEditor(id) {
   });
 
   app.querySelector('#fromCatalogue')?.addEventListener('change', (e) => {
+    if (e.target.value.startsWith('site:')) {
+      const o = siteOffers.find((x) => `site:${x.id}` === e.target.value);
+      if (!o) return;
+      const p = offerToPresta(o);
+      Object.assign(d.presta, p.presta);
+      if (p.duree) d.repr.duree = p.duree;
+      if (p.sono) d.repr.sono = p.sono;
+      if (p.lumiere) d.repr.lumiere = p.lumiere;
+      if (p.prix && !d.prix.montant) d.prix.montant = p.prix;
+      fillForm(); changed(); e.target.value = '';
+      toast('Prestation reprise du site (fiche technique jointe au contrat si elle est dans les documents)');
+      return;
+    }
     const p = (settings.catalogue || []).find((x) => x.id === e.target.value);
     if (!p) return;
-    Object.assign(d.presta, { titre: p.titre, nature: p.nature || 'spectacle', genre: p.genre || '', intervenants: p.intervenants || '', description: p.description || '' });
+    Object.assign(d.presta, { titre: p.titre, nature: p.nature || 'spectacle', genre: p.genre || '', intervenants: p.intervenants || '', description: p.description || '', offerId: '' });
     if (p.duree) d.repr.duree = p.duree;
     if (p.sono) d.repr.sono = p.sono;
     if (p.lumiere) d.repr.lumiere = p.lumiere;
@@ -757,7 +776,7 @@ const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 async function viewDashboard() {
-  const D = await api('dashboard');
+  const [D, adviceHTML] = await Promise.all([api('dashboard'), adviceBoxHTML()]);
   if (D.archived) toast(`${plural(D.archived, 'contrat')} de plus d'un an archivé(s) automatiquement`);
   const today = startOfToday();
   const real = D.contracts.filter((c) => !c.is_test).map((c) => ({ ...c, cd: computeDates(c.data), montant: Number(c.data.prix?.montant) || 0 }));
@@ -810,6 +829,8 @@ async function viewDashboard() {
       if (late > 0 && late <= 30) alerts.push({ lvl: 'info', ic: '€', t: `Échéance de paiement dépassée de ${plural(late, 'jour')} (${euros(c.montant)}) : vérifiez le règlement`, d: who(c), href: link(c), k: 43 });
     }
   });
+  (D.leads || []).forEach((l) => alerts.push({ lvl: 'warning', ic: '📩', t: `Nouvelle demande : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || 'Espace programmateur')} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: 19 }));
+  (D.docAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '📄', t: esc(a.t), d: 'Documents administratifs', href: '#/documents', k: a.lvl === 'info' ? 60 : 25 }));
   const rank = { critical: 0, warning: 1, info: 2, good: 3 };
   alerts.sort((a, b) => rank[a.lvl] - rank[b.lvl] || (a.k ?? 99) - (b.k ?? 99));
   if (D.reminders?.sent) alerts.push({ lvl: 'good', ic: '✉️', t: `${plural(D.reminders.sent, 'relance')} envoyée(s) automatiquement`, d: 'Signataires n\'ayant pas encore signé', href: '#/contrats' });
@@ -858,6 +879,7 @@ async function viewDashboard() {
         </section>
       </div>
       <div>
+        ${adviceHTML}
         <section class="panel"><h2>Prochaines représentations</h2><div class="rows">${nextShows.length ? nextShows.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.first)}</span>
           <span class="grow">${esc(c.data.org?.nom || '—')}<br><span class="note">${esc(c.data.presta?.titre || '')}</span></span><span class="badge ${c.status}">${STATUS[c.status]}</span></a>`).join('') : '<div class="r note">Aucune représentation dans les 90 prochains jours.</div>'}</div></section>
         <section class="panel" style="margin-top:16px"><h2>Échéances de paiement à venir</h2><div class="rows">${nextPay.length ? nextPay.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.echeance)}</span>
@@ -1003,11 +1025,10 @@ async function archiveView(year, file) {
 
 // ------------------------------------------------------------ catalogue
 
-async function viewCatalogue() {
+async function viewCatalogue(box = app) {
   const cat = settings.catalogue || [];
-  app.innerHTML = `
-    <div class="toolbar"><h1 style="margin:0;flex:1">Catalogue de prestations</h1><button class="btn primary" id="add">+ Ajouter</button></div>
-    <p class="note">Les prestations enregistrées ici pré-remplissent un contrat en un geste. Pour du sur-mesure, partez d'un contrat vierge et utilisez « Enregistrer dans le catalogue ».</p>
+  box.innerHTML = `
+    <div class="row" style="margin-bottom:10px"><p class="note" style="flex:1;margin:0">Modèles internes qui pré-remplissent un contrat en un geste (les prestations du site le font aussi). Pour du sur-mesure, partez d'un contrat vierge et utilisez « Enregistrer dans le catalogue ».</p><button class="btn primary" id="add">+ Ajouter</button></div>
     <div id="cat"></div>`;
   const save = debounce(() => store.saveSettings(settings).then(() => toast('Catalogue enregistré')), 700);
   const render = () => {
@@ -1050,7 +1071,9 @@ async function viewSettings() {
     ['licence2', 'Licence cat. 2 (producteur)'], ['licence3', 'Licence cat. 3 (diffuseur)'],
     ['president', 'Représentant (signataire)'], ['qualite', 'Qualité'], ['email', 'E-mail (affiché sur le contrat)'], ['telephone', 'Téléphone (affiché sur le contrat)'],
     ['mentionTVA', 'Mention TVA', true], ['tribunalCommerce', 'Tribunal de commerce'], ['lieuSignature', 'Lieu de signature par défaut'], ['refPrefix', 'Préfixe des références'],
-    ['emailNotification', 'E-mail pour être prévenu des signatures et demandes de modification', true],
+    ['emailNotification', 'E-mail pour être prévenu des signatures, demandes de modification et demandes des programmateurs', true],
+    ['siteUrl', 'Adresse du site WordPress (import des prestations, vide = https://creanyx.fr)', true],
+    ['prixNote', 'Mention sous les prix « à partir de » de l\'espace programmateur (vide = mention par défaut)', true],
   ];
   const img = images();
   const [sec, mail] = await Promise.all([api('security_get'), api('mail_get')]);

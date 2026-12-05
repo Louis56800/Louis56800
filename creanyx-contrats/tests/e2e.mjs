@@ -55,6 +55,41 @@ const smtp = net.createServer((sock) => {
   });
 });
 await new Promise((r) => smtp.listen(2525, '127.0.0.1', r));
+// ------------------------------------------------------------------ faux site WordPress (import des prestations)
+const WP = 'http://127.0.0.1:8766';
+const IMG_PATH = '/wp-content/uploads/2026/01/noel-800x600.png';
+const IMG = `${WP}${IMG_PATH}`; // même hôte que le site : enregistrée en chemin relatif, servie par le même domaine que l'outil (CSP 'self')
+const PNG1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
+const wpData = {
+  categories: [{ id: 2, name: 'Spectacles de No&euml;l' }, { id: 3, name: 'Location matériel' }, { id: 4, name: 'Jeunesse' }],
+  posts: [
+    { id: 10, link: `${WP}/noel-enchante/`, title: { rendered: 'Le No&euml;l enchanté' }, categories: [2, 4], content: { rendered: `
+      <div class="elementor-widget-text-editor"><p>Un conte musical pour toute la famille.</p><p>Avec le Père Noël en personne.</p></div>
+      <ul><li><span class="elementor-icon-list-text">45 minutes</span></li><li><span class="elementor-icon-list-text">3 comédiens</span></li><li><span class="elementor-icon-list-text">contact@exemple.fr</span></li></ul>
+      <img data-src="${IMG}" src="data:image/gif;base64,R0lGOD" alt="Le Père Noël"><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>
+      <script>alert(1)</script>` } },
+    { id: 11, link: `${WP}/sono/`, title: { rendered: 'Sonorisation 500 W' }, categories: [3], content: { rendered: '<p>Location</p>' } },
+    { id: 12, link: `${WP}/bal/`, title: { rendered: 'Bal &lt;img src=x onerror=alert(1)&gt; masqué' }, categories: [4], content: { rendered: '<div class="elementor-widget-text-editor"><p><b onmouseover="alert(1)">Bal</b> costumé "<script>"</p></div>' } },
+  ],
+  pages: {
+    pyrotechnie: [{ id: 50, link: `${WP}/pyrotechnie/`, title: { rendered: 'Pyrotechnie' }, content: { rendered: '<h2 class="elementor-heading-title">Feux d\'artifice</h2><div class="elementor-widget-text-editor"><p>Tirés par nos artificiers certifiés.</p></div>' } }],
+    'location-costumes': [{ id: 51, link: `${WP}/location-costumes/`, title: { rendered: 'Location de costumes' }, content: { rendered: '<div class="elementor-widget-text-editor"><p>Plus de 500 costumes.</p></div>' } }],
+  },
+};
+const WEBROOT = process.env.WEBROOT || `${OUT}/../dist`;
+require('fs').mkdirSync(`${WEBROOT}/wp-content/uploads/2026/01`, { recursive: true });
+require('fs').writeFileSync(`${WEBROOT}${IMG_PATH}`, PNG1);
+const wpHits = [];
+const wpServer = require('http').createServer((req, res) => {
+  const u = new URL(req.url, WP); wpHits.push(u.pathname + u.search);
+  const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname.startsWith('/wp-content/uploads/')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG1); }
+  if (u.pathname === '/wp-json/wp/v2/categories') return json(wpData.categories);
+  if (u.pathname === '/wp-json/wp/v2/posts') return json(u.searchParams.get('page') === '1' ? wpData.posts : []);
+  if (u.pathname === '/wp-json/wp/v2/pages') return json(wpData.pages[u.searchParams.get('slug')] || []);
+  res.writeHead(404); res.end('not found');
+});
+await new Promise((r) => wpServer.listen(8766, '127.0.0.1', r));
 // Téléchargement PDF : direct sur ordinateur, via la fenêtre « Votre PDF est prêt » sur mobile.
 const dlPdf = async (pg, sel) => {
   const ev = pg.waitForEvent('download');
@@ -468,9 +503,225 @@ await dp.click('#yNext'); await dp.locator('#chart rect[data-i="0"]').hover();
 await dp.screenshot({ path: `${OUT}/8-accueil-bureau.png`, fullPage: true });
 step('vue d\'ensemble (mobile + bureau) capturée');
 
+{ // ------------------------------------------------------------------ commercial : import du site, coffre-fort, espaces programmateurs, demandes
+const capi = (pg, a, p = {}) => pg.evaluate(async ([a, p]) => {
+  const r = await fetch(`../api.php?a=${a}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CRX': '1' }, body: JSON.stringify(p) });
+  return { status: r.status, ...(await r.json()) };
+}, [a, p]);
+{
+  const st = (await capi(dp, 'settings_get')).data;
+  await capi(dp, 'settings_save', { data: { ...st, siteUrl: WP } });
+}
+// Catalogue → import
+await dp.goto(`${ADMIN}#/catalogue`);
+await dp.waitForSelector('#imp');
+await dp.click('#imp');
+await dp.waitForSelector('[data-offer]');
+await dp.waitForSelector('text=4 ajoutée(s)');
+const offersA = (await capi(dp, 'offers_list')).data.offers;
+const byT = (t) => offersA.find((o) => o.title.includes(t));
+const noel = byT('enchanté');
+if (offersA.length !== 4 || byT('Sonorisation')) throw new Error(`import : ${offersA.map((o) => o.title).join(', ')}`);
+if (noel.title !== 'Le Noël enchanté' || !noel.categories.includes('Spectacles de Noël')) throw new Error(`import : titre/catégories ${noel.title} ${noel.categories}`);
+if (noel.features.join('|') !== '45 minutes|3 comédiens') throw new Error(`import : points forts ${noel.features}`);
+if (noel.images[0]?.src !== IMG_PATH || noel.videos[0]?.url !== 'https://www.youtube.com/watch?v=abcdefghijk') throw new Error('import : photos / vidéos');
+if (/alert|<script/.test(noel.summary)) throw new Error('import : script conservé');
+if (!byT('Pyrotechnie') || byT('Pyrotechnie').kind !== 'pyrotechnie' || !/▸ Feux d'artifice/.test(byT('Pyrotechnie').summary)) throw new Error('import : page pyrotechnie');
+if (byT('Location de costumes')?.kind !== 'costumes') throw new Error('import : page costumes');
+await dp.screenshot({ path: `${OUT}/9-catalogue-import.png`, fullPage: true });
+// prix « à partir de » et durée, conservés à la mise à jour suivante
+const card = dp.locator(`[data-offer="${noel.id}"]`);
+await card.locator('summary').click();
+await card.locator('[data-x="prixDes"]').fill('1200');
+await card.locator('[data-x="duree"]').fill('2 × 45 min');
+await card.locator('[data-x="intervenants"]').fill('Cie des Lutins');
+await card.locator('[data-save]').click();
+await dp.waitForSelector('text=Enregistré');
+const ficheFile = `${OUT}/fiche.pdf`;
+require('fs').writeFileSync(ficheFile, '%PDF-1.4\n% fiche technique\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+await card.locator('[data-fiche]').setInputFiles(ficheFile);
+await dp.waitForSelector('text=Fiche technique ajoutée');
+wpData.posts[0].title.rendered = 'Le Noël enchanté (nouvelle version)';
+wpData.posts.pop(); // le bal disparaît du site
+await dp.click('#imp');
+await dp.waitForSelector('text=1 absente(s) du site');
+const offersB = (await capi(dp, 'offers_list')).data.offers;
+const noel2 = offersB.find((o) => o.id === noel.id);
+if (noel2.title !== 'Le Noël enchanté (nouvelle version)' || noel2.extra.prixDes != 1200 || noel2.extra.duree !== '2 × 45 min') throw new Error('mise à jour : saisies perdues');
+if (!offersB.find((o) => /Bal/.test(o.title)).extra.siteMissing) throw new Error('mise à jour : prestation retirée non signalée');
+// création sur mesure
+await dp.click('#addOffer');
+await dp.fill('#nT', 'Conte de Noël sur mesure');
+await dp.fill('#nC', 'Noël, Contes');
+await dp.fill('#nS', 'Un conte écrit pour votre commune.');
+await dp.click('#nOk');
+await dp.waitForSelector('text=Conte de Noël sur mesure');
+step('catalogue : import du site (4 prestations, location de matériel exclue), prix et fiche technique conservés à la mise à jour, création sur mesure');
+
+// éditeur : prestation du site → contrat
+await dp.goto(`${ADMIN}#/contrats`);
+await dp.getByRole('button', { name: '+ Nouveau contrat' }).click();
+await dp.waitForSelector('#form');
+await dp.fill('[data-path="org.nom"]', 'Mairie de Kervignac');
+await dp.locator('[data-path="org.nom"]').dispatchEvent('input');
+await dp.waitForTimeout(300);
+if (await dp.locator('[data-path="org.segment"]').inputValue() !== 'mairie') throw new Error('type de client non deviné');
+await dp.locator('summary:has-text("Spectacle / prestation")').click();
+await dp.selectOption('#fromCatalogue', `site:${noel.id}`);
+await dp.waitForTimeout(300);
+if (await dp.inputValue('[data-path="presta.titre"]') !== 'Le Noël enchanté (nouvelle version)') throw new Error('prestation du site non reprise');
+if (await dp.inputValue('[data-path="presta.intervenants"]') !== 'Cie des Lutins') throw new Error('intervenants non repris');
+await dp.waitForTimeout(1200);
+step('contrat : type de client deviné (mairie), prestation importée reprise dans le contrat');
+
+// coffre-fort
+await dp.goto(`${ADMIN}#/documents`);
+await dp.waitForSelector('#uOk');
+if (!(await dp.locator('text=À ajouter au coffre-fort').count())) throw new Error('alerte document manquant absente');
+const assFile = `${OUT}/assurance.pdf`;
+require('fs').writeFileSync(assFile, '%PDF-1.4\n% assurance\n%%EOF\n');
+await dp.selectOption('#uK', 'assurance');
+await dp.setInputFiles('#uF', assFile);
+await dp.click('#uOk');
+await dp.waitForSelector('text=Document ajouté');
+// attestation de vigilance expirée : signalée, jamais transmise
+const vigFile = `${OUT}/vigilance.pdf`;
+require('fs').writeFileSync(vigFile, '%PDF-1.4\n% vigilance\n%%EOF\n');
+await dp.selectOption('#uK', 'vigilance');
+await dp.fill('#uV', '2026-01-01');
+await dp.setInputFiles('#uF', vigFile);
+await dp.click('#uOk');
+await dp.waitForSelector('text=expiré(e) depuis');
+// faux PDF (HTML déguisé) refusé
+const fake = `${OUT}/faux.pdf`;
+require('fs').writeFileSync(fake, '<html><script>alert(1)</script></html>');
+await dp.selectOption('#uK', 'autre');
+await dp.setInputFiles('#uF', fake);
+await dp.click('#uOk');
+await dp.waitForSelector('text=Format non accepté');
+const svg = await capi(dp, 'doc_upload', { kind: 'autre', filename: 'x.svg', content: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>').toString('base64') });
+if (svg.ok) throw new Error('SVG accepté');
+await dp.screenshot({ path: `${OUT}/10-documents.png`, fullPage: true });
+const docs = (await capi(dp, 'docs_list')).data.docs;
+const ass = docs.find((d) => d.kind === 'assurance'), vig = docs.find((d) => d.kind === 'vigilance'), fiche = docs.find((d) => d.kind === 'fiche_technique');
+// téléchargement : connecté OK, sans session 404
+const anonDoc = await browser.newContext();
+const ap = await anonDoc.newPage();
+let r = await dp.request.get(`${ROOT}doc.php?d=${ass.id}`);
+if (r.status() !== 200 || !(await r.text()).startsWith('%PDF') || r.headers()['x-content-type-options'] !== 'nosniff') throw new Error('doc.php connecté');
+r = await ap.request.get(`${ROOT}doc.php?d=${ass.id}`);
+if (r.status() !== 404) throw new Error(`doc.php sans session : ${r.status()}`);
+// page de signature : l'assurance est proposée, pas l'attestation expirée ni la fiche d'une autre prestation
+const [{ token: stok }] = JSON.parse(sql("SELECT s.token FROM signers s JOIN sign_requests r ON r.id = s.request_id WHERE r.status = 'signe' AND r.snapshot NOT LIKE '%\"test\":true%' LIMIT 1"));
+await ap.goto(`${ROOT}#${stok}`);
+await ap.waitForSelector('.sign-docs');
+const docLinks = await ap.locator('.sign-docs a').evaluateAll((els) => els.map((e) => e.textContent));
+if (docLinks.length !== 1 || !/assurance/i.test(docLinks[0])) throw new Error(`documents client : ${docLinks}`);
+r = await ap.request.get(`${ROOT}doc.php?t=${stok}&d=${ass.id}`);
+if (r.status() !== 200) throw new Error('doc client refusé');
+for (const d of [vig, fiche]) { r = await ap.request.get(`${ROOT}doc.php?t=${stok}&d=${d.id}`); if (r.status() !== 404) throw new Error(`doc non partagé servi au client : ${d.kind}`); }
+r = await ap.request.get(`${ROOT}doc.php?t=${'x'.repeat(32)}&d=${ass.id}`);
+if (r.status() !== 404) throw new Error('doc avec faux jeton');
+r = await ap.request.get(`${ROOT}../creanyx-contrats-data/documents/${ass.id}`);
+if (r.status() === 200) throw new Error('fichier du coffre accessible directement');
+step('coffre-fort : alertes (manquant, expiré), faux PDF et SVG refusés, assurance proposée au client, vigilance expirée et fiche non liée jamais servies');
+
+// conseils du mois → mailing, relance et espace programmateur
+await dp.goto(`${ADMIN}#/`);
+await dp.waitForSelector('.kpis');
+await dp.waitForSelector('h2:has-text("💡 Conseils de")');
+await dp.goto(`${ADMIN}#/commercial/calendrier`);
+await dp.waitForSelector('.month-grid .mact');
+const nCal = await dp.locator('.month-grid .mact').count();
+await dp.goto(`${ADMIN}#/commercial/clients`);
+await dp.waitForSelector('text=Qui décide');
+await dp.goto(`${ADMIN}#/commercial/mois/mairie-noel`);
+await dp.waitForSelector('#scCreate');
+const pre = await dp.locator('.offer-pick input:checked').evaluateAll((els) => els.map((e) => e.value));
+if (!pre.includes(noel.id)) throw new Error('conseil Noël : le spectacle de Noël n\'est pas pré-sélectionné');
+if (!/\[lien de votre espace programmateur\]/.test(await dp.inputValue('#mBody'))) throw new Error('mailing : emplacement du lien');
+if (!(await dp.inputValue('#rObj')) || !(await dp.inputValue('#rBody'))) throw new Error('relance absente');
+await dp.click('#scCreate');
+await dp.waitForSelector('#scBox .linkbox input');
+const progUrl = await dp.inputValue('#scBox .linkbox input');
+if (!progUrl.startsWith(`${ROOT}programmation/#`) || !(await dp.inputValue('#mBody')).includes(progUrl) || !(await dp.inputValue('#rBody')).includes(progUrl)) throw new Error('lien non inséré dans le mailing et la relance');
+await dp.screenshot({ path: `${OUT}/11-conseil-mailing.png` });
+await dp.locator('.modal [data-close]').last().click();
+step(`conseils : ${nCal} actions au calendrier, mailing + relance avec lien de l'espace (${progUrl.slice(0, 60)}…)`);
+
+// espace programmateur (côté client, sans session)
+await ap.goto('about:blank'); await ap.goto(progUrl);
+await ap.waitForSelector('.prog-card');
+const cards = await ap.locator('.prog-card h2').allTextContents();
+if (!cards.includes('Le Noël enchanté (nouvelle version)')) throw new Error(`espace : ${cards}`);
+if (!(await ap.locator('text=À partir de 1 200 €').count())) throw new Error('prix « à partir de » absent');
+if (!(await ap.locator('text=VHR').count())) throw new Error('mention VHR absente');
+await ap.screenshot({ path: `${OUT}/12-espace-programmateur.png`, fullPage: true });
+await ap.locator('.prog-card', { hasText: 'Le Noël enchanté' }).locator('[data-open]').click();
+await ap.waitForSelector('.prog-detail');
+const fLink = await ap.locator('.prog-detail a:has-text("Fiche technique")').getAttribute('href');
+r = await ap.request.get(new URL(fLink, progUrl).toString());
+if (r.status() !== 200) throw new Error('fiche technique non servie dans l\'espace');
+const ptok = progUrl.split('#')[1];
+r = await ap.request.get(`${ROOT}doc.php?p=${ptok}&d=${ass.id}`);
+if (r.status() !== 404) throw new Error('espace : document hors fiche technique servi');
+await ap.click('.prog-detail [data-want]');
+await ap.waitForSelector('#lead');
+await ap.fill('#lead [name=org]', 'Mairie de Plouay <script>alert(1)</script>');
+await ap.fill('#lead [name=name]', 'Camille Le Goff');
+await ap.fill('#lead [name=email]', 'culture@plouay.example');
+await ap.fill('#lead [name=date]', '13 décembre 2027');
+await ap.fill('#lead [name=place]', 'Salle des fêtes');
+await ap.fill('#lead [name=message]', 'Pour le marché de Noël.\n<img src=x onerror=alert(1)>');
+await ap.click('#lead button[type=submit]');
+await ap.waitForSelector('text=Votre demande a bien été envoyée');
+const leadMail = await waitMail((m) => m.subject.startsWith('Nouvelle demande'), 'notification de demande');
+if (!leadMail.text.includes('Camille Le Goff') || !leadMail.subject.includes('Noël enchanté')) throw new Error('notification de demande incomplète');
+// robot (champ piège) : ignoré ; prix masqués si l'espace le demande
+const bot = await ap.evaluate(async (t) => (await fetch('../api.php?a=prog_lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t, name: 'Bot', email: 'b@b.fr', website: 'http://spam' }) })).json(), ptok);
+if (!bot.ok) throw new Error('piège à robots');
+const bad = await ap.evaluate(async () => (await fetch('../api.php?a=prog_get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'A'.repeat(32) }) })).json());
+if (bad.data !== null) throw new Error('espace : faux jeton');
+step('espace programmateur : prix « à partir de » + mention VHR, fiche technique, demande envoyée et notifiée par e-mail, robot ignoré');
+
+// gestion : demandes, statistiques de l'espace, contrat créé depuis la demande
+await dp.goto(`${ADMIN}#/commercial/espaces`);
+await dp.waitForSelector('text=1 consultation');
+await dp.waitForSelector('text=1 demande');
+await dp.goto(`${ADMIN}#/commercial/demandes`);
+await dp.waitForSelector('[data-contract]');
+if ((await dp.locator('[data-contract]').count()) !== 1) throw new Error('le robot a créé une demande');
+if (await dp.locator('#tab img').count()) throw new Error('XSS dans la demande');
+await dp.screenshot({ path: `${OUT}/13-demandes.png` });
+await dp.click('[data-contract]');
+await dp.waitForSelector('#form');
+await dp.waitForTimeout(500);
+if (await dp.inputValue('[data-path="org.representant"]') !== 'Camille Le Goff' || await dp.inputValue('[data-path="presta.titre"]') !== 'Le Noël enchanté (nouvelle version)') throw new Error('contrat depuis la demande');
+if (await dp.inputValue('[data-path="org.segment"]') !== 'mairie') throw new Error('type de client (demande)');
+await dp.waitForTimeout(1200);
+// désactivation du lien
+await dp.goto(`${ADMIN}#/commercial/espaces`);
+await dp.click('[data-rev]');
+await dp.getByRole('button', { name: 'Désactiver', exact: true }).click();
+await dp.waitForSelector('text=désactivé');
+await ap.goto('about:blank'); await ap.goto(progUrl);
+await ap.waitForSelector('text=Lien expiré');
+r = await ap.request.get(new URL(fLink, progUrl).toString());
+if (r.status() !== 404) throw new Error('fiche servie après désactivation');
+// alertes du coffre-fort et demandes sur la vue d'ensemble
+await dp.goto(`${ADMIN}#/`);
+await dp.waitForSelector('.kpis');
+if (!(await dp.locator('text=expiré(e) depuis').count())) throw new Error('alerte coffre-fort absente de l\'accueil');
+await dp.screenshot({ path: `${OUT}/14-accueil-conseils.png`, fullPage: true });
+await anonDoc.close();
+step('demandes : contrat pré-rempli depuis la demande, lien désactivé, alertes sur l\'accueil');
+}
+
 await browser.close();
-smtp.close();
-// une seule erreur 400 attendue : le test volontaire d'un mauvais mot de passe SMTP
-const i400 = errors.findIndex((e) => e.includes('status of 400')); if (i400 >= 0) errors.splice(i400, 1);
+smtp.close(); wpServer.close();
+// erreurs 400 attendues : mauvais mot de passe SMTP, faux PDF et SVG refusés au coffre-fort
+const n400 = errors.filter((e) => e.includes('status of 400')).length;
+if (n400 !== 3) errors.push(`${n400} erreur(s) 400 au lieu des 3 attendues`);
+for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes('status of 400')) errors.splice(i, 1);
 if (errors.length) { console.log('ERREURS:\n' + errors.join('\n')); process.exit(1); }
 console.log('OK');

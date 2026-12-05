@@ -1,0 +1,519 @@
+// Outils commerciaux : calendrier de conseils, mailings, espaces programmateurs, demandes reçues,
+// prestations importées du site et coffre-fort administratif.
+
+import { api } from './store.js?v=dev';
+import { esc, euros, dateCourte, capitalize, MOIS } from './util.js?v=dev';
+import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
+
+const app = () => document.getElementById('app');
+const DAY = 864e5;
+const CONF = { source: ['Sourcé', 'signe'], pratique: ['Usage du secteur', 'envoye'], estimation: ['Estimation', 'brouillon'] };
+const KIND_ICON = { spectacle: '🎭', pyrotechnie: '🎆', costumes: '🧵', autre: '✨' };
+const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const docUrl = (id) => `../doc.php?d=${encodeURIComponent(id)}`;
+
+let adviceCache = null;
+async function advice() { return (adviceCache ||= await api('advice_get')); }
+
+// ------------------------------------------------------------ calculs partagés
+
+/** Prestations du catalogue qui correspondent aux thèmes d'un conseil. */
+export function matchOffers(action, offers, max = 6) {
+  const tags = (action.tags || []).map(norm);
+  return offers.filter((o) => !o.hidden && !o.extra?.siteMissing).map((o) => {
+    let score = 0;
+    if (tags.includes('pyrotechnie') && o.kind === 'pyrotechnie') score += 3;
+    if (tags.includes('costumes') && o.kind === 'costumes') score += 3;
+    (o.categories || []).forEach((c) => { const i = tags.indexOf(norm(c)); if (i >= 0) score += 2 - i * 0.1; });
+    return { o, score };
+  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, max).map((x) => x.o);
+}
+
+/** Année de l'événement visé, vue depuis le mois consulté. */
+function eventYear(action, month) {
+  const now = new Date(); const cm = now.getMonth() + 1;
+  const refY = now.getFullYear() + (month < cm ? 1 : 0);
+  if (action.anneeSuivante) return refY + 1;
+  if (!action.evt) return refY;
+  return action.evt < month ? refY + 1 : refY;
+}
+function signature(settings) {
+  return [settings.president, settings.raisonSociale, settings.telephone, settings.email, settings.site].filter(Boolean).join('\n');
+}
+const fill = (t, v) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+
+/** Type de client deviné d'après le nom de l'organisateur (modifiable). */
+const GUESS = [
+  [/^(mairie|commune|ville)\b/i, 'mairie'], [/communaut[ée] (de communes|d'agglom)|agglom[ée]ration|m[ée]tropole/i, 'interco'],
+  [/comit[ée] des f[êe]tes/i, 'comite_fetes'], [/\b(cse|comit[ée] (social|d'entreprise))\b/i, 'cse'], [/office de tourisme/i, 'office_tourisme'],
+  [/m[ée]diath[èe]que|biblioth[èe]que/i, 'mediatheque'], [/\bmjc\b|centre social/i, 'mjc'], [/th[ée][âa]tre|sc[èe]ne nationale/i, 'theatre'],
+  [/festival/i, 'festival'], [/ch[âa]teau/i, 'chateau'], [/mus[ée]e/i, 'musee'], [/[ée]cole|\bape\b|parents d'[ée]l[èe]ves/i, 'ecole'],
+  [/camping|village vacances|centre de vacances/i, 'camping'], [/ehpad|maison de retraite|r[ée]sidence seniors?/i, 'ehpad'],
+  [/centre commercial|galerie/i, 'centre_commercial'], [/union commerciale|commer[çc]ants/i, 'union_commerciale'], [/cr[èe]che|petite enfance/i, 'creche'],
+  [/universit[ée]|\bbde\b|grande [ée]cole/i, 'universite'], [/parc/i, 'parc_loisirs'], [/h[ôo]tel/i, 'hotel_luxe'], [/restaurant|brasserie/i, 'restaurant'],
+];
+export function guessSegment(name) { const n = String(name || ''); const hit = GUESS.find(([re]) => re.test(n)); return hit ? hit[1] : ''; }
+
+/** Prestation du site → champs du contrat. */
+export function offerToPresta(o) {
+  const x = o.extra || {};
+  const desc = (x.texte || o.summary || '').split(/\n\s*\n/).filter((p) => !p.startsWith('▸')).slice(0, 2).join('\n\n').slice(0, 900);
+  return {
+    presta: { titre: o.title, nature: x.nature || 'spectacle', genre: x.genre || (o.categories || []).join(', '), intervenants: x.intervenants || '', description: desc, offerId: o.id },
+    duree: x.duree || '', sono: x.sono || '', lumiere: x.lumiere || '', prix: Number(x.prixDes) || 0,
+  };
+}
+
+/** Statistiques par type de client, depuis les contrats signés (indicatives). */
+function ownStats(contracts, requests, segments, computeDates) {
+  const signedAt = {};
+  requests.filter((r) => r.status === 'signe' && r.kind !== 'avenant').forEach((r) => { if (!signedAt[r.contract_id] || r.signed_at < signedAt[r.contract_id]) signedAt[r.contract_id] = r.signed_at; });
+  const by = {}; let noSeg = 0;
+  contracts.filter((c) => !c.is_test && signedAt[c.id]).forEach((c) => {
+    const first = computeDates(c.data).first; if (!first) return;
+    const seg = c.data.org?.segment;
+    if (!seg) { noSeg += 1; return; }
+    const lead = Math.round((first - new Date(signedAt[c.id])) / DAY);
+    (by[seg] ||= []).push(lead);
+  });
+  const rows = Object.entries(by).map(([k, leads]) => {
+    const normal = leads.filter((l) => l >= 30).sort((a, b) => a - b);
+    const med = normal.length ? normal[Math.floor((normal.length - 1) / 2)] : null;
+    return { k, label: segments[k]?.label || k, n: leads.length, med, last: leads.length - normal.length };
+  }).sort((a, b) => b.n - a.n);
+  return { rows, noSeg };
+}
+
+/** Clients dont la date anniversaire approche (dans 1 à 6 mois) et qui n'ont pas reprogrammé. */
+function toRecontact(contracts, requests, computeDates) {
+  const signed = new Set(requests.filter((r) => r.status === 'signe').map((r) => r.contract_id));
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const byOrg = {};
+  contracts.filter((c) => !c.is_test && signed.has(c.id) && c.data.org?.nom).forEach((c) => {
+    const first = computeDates(c.data).first; if (!first) return;
+    (byOrg[norm(c.data.org.nom)] ||= []).push({ c, first });
+  });
+  const out = [];
+  Object.values(byOrg).forEach((list) => {
+    list.sort((a, b) => b.first - a.first);
+    const last = list[0];
+    const anniv = new Date(last.first); anniv.setFullYear(anniv.getFullYear() + 1);
+    const days = Math.round((anniv - today) / DAY);
+    if (days >= 30 && days <= 180) out.push({ ...last, anniv, days });
+  });
+  return out.sort((a, b) => a.anniv - b.anniv);
+}
+
+// ------------------------------------------------------------ vue d'ensemble : conseils du mois
+
+export async function adviceBoxHTML() {
+  try {
+    const A = await advice();
+    const m = new Date().getMonth() + 1;
+    const acts = A.actions.filter((a) => a.mois.includes(m));
+    if (!acts.length) return '';
+    return `<section class="panel" style="margin-bottom:16px"><h2>💡 Conseils de ${MOIS[m - 1]}</h2><div class="rows">
+      ${acts.slice(0, 6).map((a) => `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span><span class="note">✉</span></a>`).join('')}
+      </div>${acts.length > 6 ? `<p class="note"><a href="#/commercial">+ ${acts.length - 6} autre(s) conseil(s)</a></p>` : ''}</section>`;
+  } catch { return ''; }
+}
+
+// ------------------------------------------------------------ page Commercial
+
+const TABS = { mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
+
+export async function viewCommercial(sub, arg, ctx) {
+  const tab = TABS[sub] ? sub : 'mois';
+  app().innerHTML = `<div class="toolbar"><h1 style="margin:0;flex:1">Commercial</h1></div>
+    <nav class="tabs">${Object.entries(TABS).map(([k, v]) => `<a href="#/commercial/${k}" class="${k === tab ? 'active' : ''}">${v}</a>`).join('')}</nav>
+    <div id="tab"><p class="note">Chargement…</p></div>`;
+  const box = app().querySelector('#tab');
+  if (tab === 'mois') return tabMonth(box, arg, ctx);
+  if (tab === 'calendrier') return tabCalendar(box, ctx);
+  if (tab === 'clients') return tabSegments(box);
+  if (tab === 'espaces') return tabShowcases(box, ctx);
+  return tabLeads(box, ctx);
+}
+
+async function tabMonth(box, openId, ctx) {
+  const [A, O, S, D] = await Promise.all([advice(), api('offers_list'), api('showcases_list'), api('overview')]);
+  let month = new Date().getMonth() + 1;
+  const focus = openId && A.actions.find((a) => a.id === openId);
+  if (focus && !focus.mois.includes(month)) [month] = focus.mois;
+  const stats = ownStats(D.contracts, D.requests, A.segments, ctx.computeDates);
+  const recontact = toRecontact(D.contracts, D.requests, ctx.computeDates);
+  const render = () => {
+    const acts = A.actions.filter((a) => a.mois.includes(month));
+    box.innerHTML = `
+      <div class="row" style="align-items:center;margin-bottom:10px"><button class="btn small" id="mPrev" aria-label="Mois précédent">‹</button>
+        <h2 style="margin:0;min-width:150px;text-align:center">${capitalize(MOIS[month - 1])}</h2><button class="btn small" id="mNext" aria-label="Mois suivant">›</button>
+        <span class="spacer"></span><span class="note">Base de conseils ${esc(A.version)} · ${plural(acts.length, 'action')}</span></div>
+      ${O.offers.length ? '' : '<div class="alert info">Importez d\'abord vos prestations (Catalogue → Prestations du site) pour que les conseils proposent vos spectacles.</div>'}
+      <div class="dash"><div>${acts.map((a) => adviceCard(a, A, O.offers, S, month)).join('') || '<div class="empty">Aucune action ce mois-ci.</div>'}</div>
+      <div>
+        <section class="panel"><h2>Vos clients à recontacter</h2>
+          <p class="note">Clients dont la représentation a eu lieu il y a environ un an et qui n'ont pas encore reprogrammé.</p>
+          <div class="rows">${recontact.length ? recontact.map((r) => `<a href="#/c/${r.c.id}"><span class="when">${dateCourte(r.anniv)}</span>
+            <span class="grow">${esc(r.c.data.org.nom)}<br><span class="note">${esc(r.c.data.presta?.titre || '')} · ${dateCourte(r.first)}${r.c.data.org.email ? ` · ${esc(r.c.data.org.email)}` : ''}</span></span></a>`).join('')
+    : '<div class="r note">Personne à recontacter dans les 6 prochains mois.</div>'}</div></section>
+        <section class="panel" style="margin-top:16px"><h2>Vos chiffres par type de client</h2>
+          ${stats.rows.length ? `<table class="plain"><tr><th>Type</th><th class="n">Contrats</th><th class="n">Délai habituel*</th><th class="n">Dernière minute</th></tr>
+            ${stats.rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.n}</td><td class="n">${r.med === null ? '—' : `${(Math.round(r.med / 30.4 * 10) / 10).toLocaleString('fr-FR')} mois`}</td><td class="n">${r.last}</td></tr>`).join('')}</table>` : '<p class="note">Pas encore de contrat signé avec un type de client renseigné.</p>'}
+          <p class="note">* Délai médian entre la signature et la représentation, <b>hors contrats de dernière minute</b> (signés moins d'un mois avant). Ce chiffre reflète vos habitudes, pas celles du marché : certaines mairies signent tard même quand elles décident tôt. Les conseils ci-contre restent la référence pour prospecter.
+          ${stats.noSeg ? `<br>${plural(stats.noSeg, 'contrat signé')} sans type de client : renseignez-le dans la section « Organisateur » du contrat.` : ''}</p>
+        </section>
+      </div></div>`;
+    box.querySelector('#mPrev').onclick = () => { month = month === 1 ? 12 : month - 1; render(); };
+    box.querySelector('#mNext').onclick = () => { month = month === 12 ? 1 : month + 1; render(); };
+    box.querySelectorAll('[data-mail]').forEach((b) => b.addEventListener('click', () => mailingDialog(A.actions.find((a) => a.id === b.dataset.mail), A, O.offers, S, month, ctx, render)));
+  };
+  render();
+  if (focus) mailingDialog(focus, A, O.offers, S, month, ctx, render);
+}
+
+function adviceCard(a, A, offers, S, month) {
+  const sc = S.find((s) => s.advice_id === a.id && !s.revoked);
+  const match = matchOffers(a, offers);
+  const [cl, cc] = CONF[a.conf] || CONF.estimation;
+  return `<details class="card advice" open><summary>${esc(a.titre)} <span class="badge ${cc}" title="Fiabilité du conseil">${cl}</span></summary><div class="card-body">
+    <div class="chips">${a.segments.map((s) => `<span class="chip">${esc(A.segments[s]?.label || s)}</span>`).join('')}<span class="chip ghost">Événement : ${esc(fill(a.evenement, { annee: eventYear(a, month) }))}${a.evt ? ` (${MOIS[a.evt - 1]} ${eventYear(a, month)})` : ''}</span></div>
+    <p>${esc(a.pourquoi)}</p>
+    <p class="note"><b>Quoi proposer :</b> ${a.prestations.map(esc).join(' · ')} · <i>ou une création sur mesure</i></p>
+    ${match.length ? `<p class="note"><b>Dans votre catalogue :</b> ${match.map((o) => esc(o.title)).join(', ')}</p>` : ''}
+    ${a.sources.length ? `<p class="note">Sources : ${a.sources.map((k) => (A.sources[k] ? `<a href="${esc(A.sources[k][1])}" target="_blank" rel="noopener">${esc(A.sources[k][0].split(' – ').pop())}</a>` : '')).join(' · ')}</p>` : ''}
+    <div class="row"><button class="btn primary small" data-mail="${esc(a.id)}">✉ Préparer le mailing et la relance</button>
+      ${sc ? `<span class="note">Espace créé : ${sc.views} consultation(s) · ${sc.leads} demande(s)</span>` : ''}</div>
+  </div></details>`;
+}
+
+function showcaseTitle(a, annee) {
+  let t = capitalize(fill(a.evenement, { annee }).replace(/\s*\([^)]*\)/g, '').replace(/^(vos|votre|nos) /i, ''));
+  t = capitalize(t);
+  if (!t.includes(String(annee))) t += ` ${annee}`;
+  return `${t} – nos propositions`;
+}
+
+function mailingDialog(a, A, offers, S, month, ctx, onChange) {
+  if (!a) return;
+  const annee = eventYear(a, month);
+  let sc = S.find((s) => s.advice_id === a.id && !s.revoked);
+  const suggested = new Set(sc ? sc.offers : matchOffers(a, offers).map((o) => o.id));
+  const vars = () => ({ annee, signature: signature(ctx.settings), lien: sc ? sc.url : '[lien de votre espace programmateur]' });
+  const relDate = new Date(Date.now() + (a.relance?.jours || 10) * DAY);
+  modal(`<h3>${esc(a.titre)}</h3>
+    <p class="note">Destinataires : ${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(', ')}. Copiez le texte dans Cybermailer ; vous pouvez le modifier ici avant de copier.</p>
+    <div class="mail-box"><h3 class="sub">1. Espace programmateur (lien inclus dans le mailing)</h3><div id="scBox"></div></div>
+    <div class="mail-box"><h3 class="sub">2. Mailing</h3>
+      <label class="f">Objet<div class="linkbox"><input id="mObj"><button class="btn small" data-cp="mObj">Copier</button></div></label>
+      <label class="f">Message<textarea id="mBody" rows="12"></textarea></label><button class="btn small" data-cp="mBody">Copier le message</button></div>
+    <div class="mail-box"><h3 class="sub">3. Relance – à J+${a.relance?.jours || 10} (vers le ${dateCourte(relDate)}) aux structures sans réponse</h3>
+      <label class="f">Objet<div class="linkbox"><input id="rObj"><button class="btn small" data-cp="rObj">Copier</button></div></label>
+      <label class="f">Message<textarea id="rBody" rows="7"></textarea></label><button class="btn small" data-cp="rBody">Copier la relance</button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-close>Fermer</button></div>`, (m) => {
+    m.classList.add('wide');
+    const setTexts = () => {
+      const v = vars();
+      m.querySelector('#mObj').value = fill(a.objet, v); m.querySelector('#mBody').value = fill(a.corps, v);
+      m.querySelector('#rObj').value = fill(a.relance?.objet, v); m.querySelector('#rBody').value = fill(a.relance?.corps, v);
+    };
+    const drawSc = () => {
+      const box = m.querySelector('#scBox');
+      if (sc) {
+        box.innerHTML = `<div class="linkbox"><input readonly value="${esc(sc.url)}"><button class="btn small" data-cpv="${esc(sc.url)}">Copier</button></div>
+          <p class="note">« ${esc(sc.title)} » · ${plural(sc.offers.length, 'prestation')} · <a href="${esc(sc.url)}" target="_blank" rel="noopener">Voir comme le programmateur</a> · <a href="#/commercial/espaces">Modifier</a></p>`;
+        box.querySelector('[data-cpv]').onclick = (e) => copyText(e.target.dataset.cpv);
+        return;
+      }
+      const vis = offers.filter((o) => !o.hidden);
+      box.innerHTML = `<p class="note">Choisissez les prestations à présenter (pré-sélection d'après le conseil) :</p>
+        <div class="offer-pick">${vis.map((o) => `<label class="check"><input type="checkbox" value="${esc(o.id)}" ${suggested.has(o.id) ? 'checked' : ''}> ${KIND_ICON[o.kind] || ''} ${esc(o.title)}${o.extra?.prixDes ? ` <span class="note">dès ${euros(o.extra.prixDes)}</span>` : ''}</label>`).join('') || '<span class="note">Aucune prestation : importez celles du site (Catalogue).</span>'}</div>
+        <label class="check"><input type="checkbox" id="scPrices" checked> Afficher les prix « à partir de »</label>
+        <div class="row"><button class="btn primary small" id="scCreate">Créer l'espace et insérer le lien</button></div>`;
+      box.querySelector('#scCreate').onclick = async () => {
+        const ids = [...box.querySelectorAll('.offer-pick input:checked')].map((i) => i.value);
+        try {
+          const r = await api('showcase_save', {
+            title: showcaseTitle(a, annee),
+            intro: `Voici une sélection de spectacles et d'animations pour ${fill(a.evenement, { annee })}. Tout est adaptable à votre lieu et à votre budget, et nous créons aussi sur mesure.`,
+            offers: ids, show_prices: box.querySelector('#scPrices').checked, advice_id: a.id,
+          });
+          const list = await api('showcases_list');
+          S.splice(0, S.length, ...list);
+          sc = S.find((s) => s.id === r.id);
+          drawSc(); setTexts(); onChange?.(); toast('Espace créé, lien inséré dans le mailing');
+        } catch (e) { toast(e.message); }
+      };
+    };
+    drawSc(); setTexts();
+    m.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => copyText(m.querySelector(`#${b.dataset.cp}`).value)));
+  });
+}
+
+async function tabCalendar(box, ctx) {
+  const A = await advice();
+  const cur = new Date().getMonth() + 1;
+  box.innerHTML = `<p class="note">Quand agir pour chaque type de client (mois d'envoi du mailing, pas mois de l'événement). Cliquez sur une action pour préparer le mailing.</p>
+    <div class="month-grid">${MOIS.map((mn, i) => `<div class="month ${i + 1 === cur ? 'cur' : ''}"><h3>${capitalize(mn)}</h3>
+      ${A.actions.filter((a) => a.mois.includes(i + 1)).map((a) => `<a href="#/commercial/mois/${a.id}" class="mact ${a.conf}">${esc(a.titre)}</a>`).join('') || '<span class="note">—</span>'}</div>`).join('')}</div>
+    <p class="note">Couleurs : <span class="mact source">sourcé</span> <span class="mact pratique">usage du secteur</span> <span class="mact estimation">estimation à confirmer</span></p>`;
+}
+
+async function tabSegments(box) {
+  const A = await advice();
+  const groups = {};
+  Object.entries(A.segments).forEach(([k, s]) => { (groups[s.groupe] ||= []).push([k, s]); });
+  box.innerHTML = `<p class="note">Étude de marché par type de client (${esc(A.version)}) : qui décide, quand, avec quel budget, et quoi proposer. Les éléments « estimation » sont à confirmer par vos propres retours.</p>
+    ${Object.entries(groups).map(([g, list]) => `<h2 class="section">${esc(g)}</h2>${list.map(([k, s]) => {
+    const acts = A.actions.filter((a) => a.segments.includes(k));
+    const [cl, cc] = CONF[s.conf] || CONF.estimation;
+    return `<details class="card"><summary>${esc(s.label)} <span class="badge ${cc}">${cl}</span></summary><div class="card-body">
+      <dl class="kv"><dt>Qui décide</dt><dd>${esc(s.decideur)}</dd><dt>Budget</dt><dd>${esc(s.budget)}</dd><dt>Délai</dt><dd>${esc(s.delai)}</dd><dt>Temps forts</dt><dd>${esc(s.saison)}</dd>
+      <dt>À proposer</dt><dd>${s.prestations.map(esc).join(' · ')} · <i>créations sur mesure</i></dd><dt>Conseil</dt><dd>${esc(s.attention)}</dd>
+      <dt>Quand agir</dt><dd>${acts.map((a) => `<a href="#/commercial/mois/${a.id}">${esc(a.titre)}</a> (${a.mois.map((m) => MOIS[m - 1]).join(', ')})`).join('<br>') || '—'}</dd></dl>
+      ${s.sources.length ? `<p class="note">Sources : ${s.sources.map((x) => (A.sources[x] ? `<a href="${esc(A.sources[x][1])}" target="_blank" rel="noopener">${esc(A.sources[x][0])}</a>` : '')).join('<br>')}</p>` : ''}
+    </div></details>`;
+  }).join('')}`).join('')}`;
+}
+
+async function tabShowcases(box, ctx) {
+  const [S, O] = await Promise.all([api('showcases_list'), api('offers_list')]);
+  const titleOf = Object.fromEntries(O.offers.map((o) => [o.id, o.title]));
+  box.innerHTML = `<div class="row" style="margin-bottom:10px"><p class="note" style="flex:1;margin:0">Un espace est une page privée présentant une sélection de prestations, à envoyer par lien (mailing, e-mail). Vous voyez combien de personnes l'ont consulté et recevez leurs demandes.</p>
+    <button class="btn primary" id="newSc">+ Nouvel espace</button></div>
+    ${S.length ? S.map((s) => `<div class="card"><div class="card-body" style="padding-top:12px">
+      <div class="row"><b style="flex:1">${esc(s.title)}</b>${s.revoked ? '<span class="badge revoque">désactivé</span>' : ''}${s.expires_at && !s.revoked ? `<span class="note">expire le ${fmtD(s.expires_at)}</span>` : ''}</div>
+      <p class="note">${plural(s.offers.length, 'prestation')} : ${s.offers.map((id) => esc(titleOf[id] || '?')).join(', ')}<br>
+        ${plural(Number(s.views), 'consultation')} ${s.last_view_at ? `(dernière le ${fmtDT(s.last_view_at)})` : ''} · ${plural(Number(s.leads), 'demande')} · ${s.show_prices ? 'prix affichés' : 'prix masqués'} · créé le ${fmtD(s.created_at)}</p>
+      ${s.revoked ? '' : `<div class="linkbox"><input readonly value="${esc(s.url)}"><button class="btn small" data-cpv="${esc(s.url)}">Copier</button></div>
+      <div class="row"><a class="btn small" href="${esc(s.url)}" target="_blank" rel="noopener">Voir</a><button class="btn small" data-edit="${esc(s.id)}">Modifier</button><button class="btn small danger" data-rev="${esc(s.id)}">Désactiver le lien</button></div>`}
+    </div></div>`).join('') : '<div class="empty">Aucun espace pour l\'instant. Créez-en un ici ou depuis un conseil du mois.</div>'}`;
+  box.querySelectorAll('[data-cpv]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.cpv)));
+  box.querySelectorAll('[data-rev]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmBox('Désactiver ce lien ? Les personnes qui l\'ont reçu ne pourront plus ouvrir l\'espace.', 'Désactiver'))) return;
+    await api('showcase_revoke', { id: b.dataset.rev }); tabShowcases(box, ctx);
+  }));
+  const edit = (s) => showcaseDialog(s, O.offers, () => tabShowcases(box, ctx));
+  box.querySelector('#newSc').onclick = () => edit(null);
+  box.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => edit(S.find((s) => s.id === b.dataset.edit))));
+}
+
+function showcaseDialog(s, offers, done) {
+  const sel = new Set(s?.offers || []);
+  const vis = offers.filter((o) => !o.hidden);
+  modal(`<h3>${s ? 'Modifier l\'espace' : 'Nouvel espace programmateur'}</h3>
+    <label class="f">Titre (visible par le programmateur)<input id="scT" value="${esc(s?.title || '')}" placeholder="Ex. Noël 2027 – nos propositions"></label>
+    <label class="f">Message d'accueil<textarea id="scI" rows="3" placeholder="Quelques mots pour présenter la sélection">${esc(s?.intro || '')}</textarea></label>
+    <p class="note" style="margin-bottom:4px">Prestations présentées :</p>
+    <div class="offer-pick">${vis.map((o) => `<label class="check"><input type="checkbox" value="${esc(o.id)}" ${sel.has(o.id) ? 'checked' : ''}> ${KIND_ICON[o.kind] || ''} ${esc(o.title)}</label>`).join('') || '<span class="note">Importez d\'abord vos prestations (Catalogue).</span>'}</div>
+    <label class="check"><input type="checkbox" id="scP" ${!s || s.show_prices ? 'checked' : ''}> Afficher les prix « à partir de »</label>
+    <label class="f">Expire le <span class="hint">(facultatif)</span><input type="date" id="scE" value="${esc(s?.expires_at ? s.expires_at.slice(0, 10) : '')}"></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Annuler</button><button class="btn primary" id="scOk">Enregistrer</button></div>`, (m, close) => {
+    m.classList.add('wide');
+    m.querySelector('#scOk').onclick = async () => {
+      try {
+        const r = await api('showcase_save', {
+          id: s?.id || '', title: m.querySelector('#scT').value, intro: m.querySelector('#scI').value, advice_id: s?.advice_id || '',
+          offers: [...m.querySelectorAll('.offer-pick input:checked')].map((i) => i.value), show_prices: m.querySelector('#scP').checked, expires_at: m.querySelector('#scE').value,
+        });
+        close(); done();
+        if (!s) { copyText(r.url); toast('Espace créé : lien copié'); }
+      } catch (e) { toast(e.message); }
+    };
+  });
+}
+
+async function tabLeads(box, ctx) {
+  const L = await api('leads_list');
+  box.innerHTML = `<p class="note">Demandes envoyées depuis vos espaces programmateurs (bouton « Je suis intéressé »). Vous êtes aussi prévenu par e-mail.</p>
+    ${L.length ? L.map((l) => `<div class="card ${l.handled ? 'muted' : ''}"><div class="card-body" style="padding-top:12px">
+      <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="note">${fmtDT(l.created_at)}</span></div>
+      <p class="note">${esc(l.name)}${l.email ? ` · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}${l.phone ? ` · <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}
+        ${l.event_date ? `<br>Date souhaitée : ${esc(l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
+      ${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}
+      <div class="row"><button class="btn small primary" data-contract="${esc(l.id)}">Créer le contrat</button>
+        <label class="check"><input type="checkbox" data-done="${esc(l.id)}" ${l.handled ? 'checked' : ''}> Traitée</label>
+        <span class="spacer"></span><button class="btn small danger" data-del="${esc(l.id)}">Supprimer</button></div>
+    </div></div>`).join('') : '<div class="empty">Aucune demande pour l\'instant.</div>'}`;
+  box.querySelectorAll('[data-done]').forEach((c) => c.addEventListener('change', async () => { await api('lead_handled', { id: c.dataset.done, handled: c.checked }); tabLeads(box, ctx); }));
+  box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmBox('Supprimer définitivement cette demande et les coordonnées associées ?', 'Supprimer'))) return;
+    await api('lead_delete', { id: b.dataset.del }); tabLeads(box, ctx);
+  }));
+  box.querySelectorAll('[data-contract]').forEach((b) => b.addEventListener('click', async () => {
+    const l = L.find((x) => x.id === b.dataset.contract);
+    const O = l.offer_id ? (await api('offers_list')).offers.find((o) => o.id === l.offer_id) : null;
+    await ctx.createContractFrom({ org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: O, lieu: l.place || '', note: l.event_date || '' });
+    await api('lead_handled', { id: l.id, handled: true });
+  }));
+}
+
+// ------------------------------------------------------------ prestations importées du site
+
+export async function viewOffers(ctx) {
+  const box = ctx.box;
+  const [O, Dc] = await Promise.all([api('offers_list'), api('docs_list')]);
+  const fiches = Dc.docs.filter((d) => d.kind === 'fiche_technique');
+  box.innerHTML = `
+    <div class="row" style="margin-bottom:10px"><p class="note" style="flex:1;margin:0">Prestations importées de <b>${esc(O.site)}</b>${O.lastImport ? ` (dernière mise à jour le ${fmtDT(O.lastImport)})` : ''}. Le texte, les photos et les vidéos viennent du site ; complétez ici ce qu'il ne montre pas (prix, durée, fiche technique…). Ces informations sont conservées à chaque mise à jour.</p>
+      <button class="btn primary" id="imp">⟳ Importer / mettre à jour depuis le site</button><button class="btn" id="addOffer">+ Création sur mesure</button></div>
+    <div id="offers">${O.offers.length ? O.offers.map((o) => offerCard(o, fiches)).join('') : '<div class="empty">Aucune prestation : cliquez sur « Importer depuis le site ».</div>'}</div>`;
+  box.querySelector('#imp').onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Import en cours…';
+    try {
+      const r = await api('site_import');
+      toast(`${r.added} ajoutée(s), ${r.updated} mise(s) à jour${r.missing.length ? `, ${r.missing.length} absente(s) du site` : ''}`);
+    } catch (err) { toast(err.message); }
+    viewOffers(ctx);
+  };
+  box.querySelector('#addOffer').onclick = () => {
+    modal(`<h3>Création sur mesure</h3><p class="note">Une prestation qui n'est pas (encore) sur le site : création pour un client, conte de Noël sur mesure…</p>
+      <label class="f">Titre<input id="nT"></label><label class="f">Type<select id="nK">${Object.entries(O.kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="f">Catégories <span class="hint">(séparées par des virgules : Noël, Jeunesse, Contes…)</span><input id="nC"></label>
+      <label class="f">Présentation<textarea id="nS" rows="5"></textarea></label>
+      <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Annuler</button><button class="btn primary" id="nOk">Créer</button></div>`, (m, close) => {
+      m.querySelector('#nOk').onclick = async () => {
+        try {
+          await api('offer_save', { title: m.querySelector('#nT').value, kind: m.querySelector('#nK').value, summary: m.querySelector('#nS').value,
+            categories: m.querySelector('#nC').value.split(',').map((x) => x.trim()).filter(Boolean) });
+          close(); viewOffers(ctx);
+        } catch (e) { toast(e.message); }
+      };
+    });
+  };
+  box.querySelectorAll('[data-offer]').forEach((card) => {
+    const id = card.dataset.offer;
+    const o = O.offers.find((x) => x.id === id);
+    const save = async () => {
+      const extra = {}; card.querySelectorAll('[data-x]').forEach((i) => { extra[i.dataset.x] = i.value; });
+      try { await api('offer_save', { id, extra, hidden: card.querySelector('[data-hidden]').checked, kind: o.kind }); toast('Enregistré'); } catch (e) { toast(e.message); }
+    };
+    card.querySelector('[data-save]').onclick = save;
+    card.querySelector('[data-hidden]').onchange = save;
+    card.querySelector('[data-del]')?.addEventListener('click', async () => {
+      if (!(await confirmBox('Supprimer cette création sur mesure ?', 'Supprimer'))) return;
+      await api('offer_delete', { id }); viewOffers(ctx);
+    });
+    card.querySelector('[data-fiche]').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        await uploadDoc(f, { kind: 'fiche_technique', label: `Fiche technique – ${o.title}`, share: 'offre', offer_id: id });
+        toast('Fiche technique ajoutée'); viewOffers(ctx);
+      } catch (err) { toast(err.message); }
+    };
+  });
+}
+
+function offerCard(o, fiches) {
+  const x = o.extra || {};
+  const img = o.images?.[0]?.src;
+  const mine = fiches.filter((f) => f.offer_id === o.id);
+  return `<details class="card offer-card ${o.hidden ? 'muted' : ''}" data-offer="${esc(o.id)}"><summary>
+      ${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb ic">${KIND_ICON[o.kind] || ''}</span>`}
+      <span class="grow">${esc(o.title)}<br><span class="note">${esc((o.categories || []).join(' · '))}${x.prixDes ? ` · dès ${euros(x.prixDes)}` : ' · <i>prix à compléter</i>'}${mine.length ? ' · 📄 fiche technique' : ''}</span></span>
+      ${o.hidden ? '<span class="badge revoque">masquée</span>' : ''}${x.siteMissing ? '<span class="badge a_renvoyer">retirée du site</span>' : ''}${o.source === 'manuel' ? '<span class="badge envoye">sur mesure</span>' : ''}
+    </summary><div class="card-body"><div class="grid">
+      <label class="f">Prix « à partir de » (€)<input type="number" min="0" step="10" data-x="prixDes" value="${esc(x.prixDes ?? '')}" inputmode="decimal"></label>
+      <label class="f">Durée<input data-x="duree" value="${esc(x.duree || '')}" placeholder="Ex. 2 × 45 min, modulable"></label>
+      <label class="f">Nombre d'artistes<input data-x="nbArtistes" value="${esc(x.nbArtistes || '')}" placeholder="Ex. 3 comédiens"></label>
+      <label class="f">Public<input data-x="public" value="${esc(x.public || '')}" placeholder="Tout public, jeune public…"></label>
+      <label class="f">Interprété par <span class="hint">(contrat)</span><input data-x="intervenants" value="${esc(x.intervenants || '')}"></label>
+      <label class="f">Genre <span class="hint">(contrat)</span><input data-x="genre" value="${esc(x.genre || '')}" placeholder="${esc((o.categories || []).join(', '))}"></label>
+      <label class="f full">Besoins techniques<textarea data-x="besoins" rows="2" placeholder="Espace scénique, électricité, loge…">${esc(x.besoins || '')}</textarea></label>
+      <label class="f full">Texte pour l'espace programmateur <span class="hint">(vide = texte du site)</span><textarea data-x="texte" rows="4" placeholder="${esc((o.summary || '').slice(0, 300))}">${esc(x.texte || '')}</textarea></label>
+      <label class="f full">Notes internes <span class="hint">(jamais affichées)</span><textarea data-x="notes" rows="2">${esc(x.notes || '')}</textarea></label>
+      ${o.features?.length ? `<p class="note full">Points forts (site) : ${o.features.map(esc).join(' · ')}</p>` : ''}
+      <p class="note full">${plural(o.images?.length || 0, 'photo')} · ${plural(o.videos?.length || 0, 'vidéo')}${o.url ? ` · <a href="${esc(o.url)}" target="_blank" rel="noopener">voir sur le site</a>` : ''}</p>
+      <div class="full">${mine.map((f) => `<a class="btn small" href="${docUrl(f.id)}" target="_blank" rel="noopener">📄 ${esc(f.label)}</a>`).join(' ')}
+        <label class="btn small">+ Fiche technique (PDF)<input type="file" accept="application/pdf,image/*" data-fiche hidden></label></div>
+      <div class="full row"><button class="btn primary small" data-save>Enregistrer</button><label class="check"><input type="checkbox" data-hidden ${o.hidden ? 'checked' : ''}> Masquer (n'apparaît plus dans les espaces ni les conseils)</label>
+        ${o.source === 'manuel' ? '<span class="spacer"></span><button class="btn small danger" data-del>Supprimer</button>' : ''}</div>
+    </div></div></details>`;
+}
+
+// ------------------------------------------------------------ coffre-fort administratif
+
+function readFile(f) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Lecture du fichier impossible.')); r.readAsDataURL(f); });
+}
+async function uploadDoc(file, meta) {
+  if (file.size > 15 * 1024 * 1024) throw new Error('Fichier trop volumineux (15 Mo maximum).');
+  const content = await readFile(file);
+  return api('doc_upload', { ...meta, filename: file.name, content });
+}
+const addMonths = (n) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
+
+export async function viewDocuments() {
+  const [D, O] = await Promise.all([api('docs_list'), api('offers_list')]);
+  const offerTitle = Object.fromEntries(O.offers.map((o) => [o.id, o.title]));
+  const cur = D.docs.filter((d) => d.current), old = D.docs.filter((d) => !d.current);
+  const status = (d) => (d.valid_until === null ? '<span class="note">sans échéance</span>'
+    : d.expired ? `<span class="badge revoque">expiré le ${fmtD(d.valid_until)}</span>`
+      : d.daysLeft <= (D.kinds[d.kind]?.alerte || 0) ? `<span class="badge a_renvoyer">échéance le ${fmtD(d.valid_until)} (${d.daysLeft} j)</span>` : `<span class="badge signe">valide jusqu'au ${fmtD(d.valid_until)}</span>`);
+  app().innerHTML = `<h1>Documents administratifs</h1>
+    <p class="note">Le coffre-fort garde vos documents officiels et vous prévient avant leur échéance. Les documents partagés sont proposés au client sur sa page de signature (jamais un document expiré) : l'assurance avec tous les contrats, l'attestation de vigilance URSSAF et le Kbis avec les contrats d'au moins ${euros(D.seuil)} (obligation de vigilance du client), la fiche technique avec la prestation concernée.</p>
+    ${D.alerts.length ? `<div class="alerts" style="margin-bottom:14px">${D.alerts.map((a) => `<div class="alert-row ${a.lvl}"><span class="ic">${a.lvl === 'critical' ? '⛔' : a.lvl === 'warning' ? '⏳' : '📄'}</span><span><span class="t">${esc(a.t)}</span><br><span class="d">${esc(D.kinds[a.kind]?.aide || '')}</span></span></div>`).join('')}</div>` : ''}
+    <details class="card" open><summary>+ Ajouter un document</summary><div class="card-body"><div class="grid" id="up">
+      <label class="f">Type<select id="uK">${Object.entries(D.kinds).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></label>
+      <label class="f">Intitulé<input id="uL"></label>
+      <label class="f">Valide jusqu'au<input type="date" id="uV"></label>
+      <label class="f">Partage avec les clients<select id="uS">${Object.entries(D.shares).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label class="f" id="uOw" hidden>Prestation liée<select id="uO"><option value="">—</option>${O.offers.map((o) => `<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('')}</select></label>
+      <label class="f full">Fichier (PDF, JPEG, PNG – 15 Mo max)<input type="file" id="uF" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+      <p class="note full" id="uH"></p>
+      <div class="full"><button class="btn primary" id="uOk">Ajouter au coffre-fort</button></div></div></div></details>
+    <h2 class="section">Documents en vigueur</h2>
+    ${cur.length ? cur.map((d) => docRow(d, D, offerTitle, status)).join('') : '<div class="empty">Coffre-fort vide.</div>'}
+    ${old.length ? `<details style="margin-top:12px"><summary class="note" style="cursor:pointer">Anciennes versions (${old.length})</summary>${old.map((d) => docRow(d, D, offerTitle, status)).join('')}</details>` : ''}`;
+  const k = app().querySelector('#uK');
+  const onKind = () => {
+    const kd = D.kinds[k.value];
+    app().querySelector('#uL').value = kd.label;
+    app().querySelector('#uV').value = kd.mois ? addMonths(kd.mois) : '';
+    app().querySelector('#uS').value = kd.share;
+    app().querySelector('#uOw').hidden = k.value !== 'fiche_technique';
+    app().querySelector('#uH').textContent = kd.aide || '';
+  };
+  k.onchange = onKind; onKind();
+  app().querySelector('#uOk').onclick = async (e) => {
+    const f = app().querySelector('#uF').files[0];
+    if (!f) { toast('Choisissez un fichier'); return; }
+    e.target.disabled = true;
+    try {
+      await uploadDoc(f, { kind: k.value, label: app().querySelector('#uL').value, valid_until: app().querySelector('#uV').value, share: app().querySelector('#uS').value, offer_id: app().querySelector('#uO').value });
+      toast('Document ajouté'); viewDocuments();
+    } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  app().querySelectorAll('[data-doc]').forEach((row) => {
+    const id = row.dataset.doc;
+    row.querySelectorAll('select, input').forEach((i) => i.addEventListener('change', async () => {
+      try { await api('doc_update', { id, [i.dataset.f]: i.value }); toast('Enregistré'); viewDocuments(); } catch (err) { toast(err.message); }
+    }));
+    row.querySelector('[data-del]').onclick = async () => {
+      if (!(await confirmBox('Supprimer définitivement ce document ?', 'Supprimer'))) return;
+      await api('doc_delete', { id }); viewDocuments();
+    };
+  });
+}
+
+function docRow(d, D, offerTitle, status) {
+  return `<div class="card" data-doc="${esc(d.id)}"><div class="card-body" style="padding-top:12px">
+    <div class="row"><b style="flex:1">${d.mime === 'application/pdf' ? '📄' : '🖼'} ${esc(d.label)}</b>${status(d)}</div>
+    <p class="note">${esc(D.kinds[d.kind]?.label || d.kind)} · ${esc(d.filename)} · ${Math.max(1, Math.round(d.size / 1024))} Ko · ajouté le ${fmtD(d.created_at)}${d.offer_id ? ` · ${esc(offerTitle[d.offer_id] || '')}` : ''}</p>
+    <div class="row"><label class="f" style="margin:0">Valide jusqu'au<input type="date" data-f="valid_until" value="${esc(d.valid_until || '')}"></label>
+      <label class="f" style="margin:0">Partage<select data-f="share">${Object.entries(D.shares).map(([k, v]) => `<option value="${k}" ${k === d.share ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <span class="spacer"></span><a class="btn small" href="${docUrl(d.id)}" target="_blank" rel="noopener">Ouvrir</a><button class="btn small danger" data-del>Supprimer</button></div>
+  </div></div>`;
+}
+
+/** Catalogue : onglets « Prestations du site » / « Modèles de contrat ». */
+export async function catalogueTabs(sub, renderModels) {
+  const tab = sub === 'modeles' ? 'modeles' : 'site';
+  app().innerHTML = `<div class="toolbar"><h1 style="margin:0;flex:1">Catalogue</h1></div>
+    <nav class="tabs"><a href="#/catalogue/site" class="${tab === 'site' ? 'active' : ''}">Prestations du site</a><a href="#/catalogue/modeles" class="${tab === 'modeles' ? 'active' : ''}">Modèles de contrat</a></nav><div id="tab"></div>`;
+  const box = app().querySelector('#tab');
+  if (tab === 'site') return viewOffers({ box });
+  return renderModels(box);
+}

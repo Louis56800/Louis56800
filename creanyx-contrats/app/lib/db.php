@@ -142,6 +142,40 @@ SQL);
         $db->exec('PRAGMA user_version = 3');
         $db->commit();
     }
+    if ($v < 4) {
+        $db->exec(<<<'SQL'
+-- Prestations (importées du site creanyx.fr ou saisies) : présentées dans les espaces programmateurs.
+CREATE TABLE IF NOT EXISTS offers (
+  id TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT 'manuel', wp_type TEXT, wp_id INTEGER,
+  kind TEXT NOT NULL DEFAULT 'spectacle', title TEXT NOT NULL, url TEXT, categories TEXT NOT NULL DEFAULT '[]',
+  summary TEXT NOT NULL DEFAULT '', features TEXT NOT NULL DEFAULT '[]', images TEXT NOT NULL DEFAULT '[]', videos TEXT NOT NULL DEFAULT '[]',
+  extra TEXT NOT NULL DEFAULT '{}', hidden INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0,
+  imported_at TEXT, updated_at TEXT NOT NULL, UNIQUE (wp_type, wp_id)
+);
+-- Coffre-fort administratif : licences, assurance, Kbis, attestation de vigilance, fiches techniques…
+CREATE TABLE IF NOT EXISTS documents (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL,
+  size INTEGER NOT NULL, sha256 TEXT NOT NULL, valid_until TEXT, share TEXT NOT NULL DEFAULT 'jamais',
+  offer_id TEXT REFERENCES offers(id) ON DELETE SET NULL, created_at TEXT NOT NULL
+);
+-- Espaces programmateurs : sélection de prestations envoyée par lien privé.
+CREATE TABLE IF NOT EXISTS showcases (
+  id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, title TEXT NOT NULL, intro TEXT NOT NULL DEFAULT '',
+  offers TEXT NOT NULL DEFAULT '[]', show_prices INTEGER NOT NULL DEFAULT 1, advice_id TEXT,
+  created_at TEXT NOT NULL, expires_at TEXT, revoked INTEGER NOT NULL DEFAULT 0, last_view_at TEXT
+);
+CREATE TABLE IF NOT EXISTS showcase_views (
+  showcase_id TEXT NOT NULL REFERENCES showcases(id) ON DELETE CASCADE, day TEXT NOT NULL, vh TEXT NOT NULL,
+  PRIMARY KEY (showcase_id, day, vh)
+);
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY, showcase_id TEXT REFERENCES showcases(id) ON DELETE SET NULL, offer_id TEXT,
+  org TEXT, name TEXT, email TEXT, phone TEXT, event_date TEXT, place TEXT, message TEXT,
+  created_at TEXT NOT NULL, ip TEXT, handled INTEGER NOT NULL DEFAULT 0
+);
+PRAGMA user_version = 4;
+SQL);
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

@@ -68,9 +68,9 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     lieuSignature: settings.lieuSignature || 'Ploërmel',
     org: {
       type: 'entreprise', nom: '', adresse: '', cp: '', ville: '', representant: '', qualite: '',
-      email: '', telephone: '', siret: '', licence: '', chorusService: '', engagement: '',
+      email: '', telephone: '', siret: '', licence: '', chorusService: '', engagement: '', segment: '',
     },
-    presta: { titre: '', nature: 'spectacle', genre: '', intervenants: '', nbArtistes: '', description: '' },
+    presta: { titre: '', nature: 'spectacle', genre: '', intervenants: '', nbArtistes: '', description: '', offerId: '' },
     repr: {
       lieuNom: '', lieuAdresse: '', dates: [''], nbRepresentations: 1, horaires: '', duree: '',
       arrivee: '', repetition: '', pleinAir: false, sono: 'creanyx', lumiere: 'creanyx',
