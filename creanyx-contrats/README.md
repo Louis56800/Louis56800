@@ -18,7 +18,12 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - le client signe au doigt ou à la souris ;
   - certificat de preuve dans le PDF (horodatage, IP, navigateur, empreinte SHA-256) ;
   - le client peut demander une modification depuis le lien ; vous renvoyez une nouvelle version et l'ancien lien est désactivé.
-- E-mail de notification facultatif quand un client signe ou demande une modification.
+- **Plusieurs signataires** : représentant de l'organisateur + 2e signataire (ex. maire et régisseur) ou partie intervenante (contrat tripartite avec un partenaire). Chacun reçoit son propre lien ; le document est signé quand tous ont signé. Le PDF comporte un bloc de signature et une section de certificat par signataire.
+- **Avenants** : une fois le contrat signé, « Rédiger un avenant » ; vous modifiez les éléments concernés et l'avenant n°1, 2… est rédigé automatiquement (« nouveau » au lieu de « ancien », échéance et dates d'annulation recalculées). Le contrat signé reste intact ; chaque document signé a son PDF.
+- **Envoi automatique par e-mail** depuis votre adresse @creanyx.fr (SMTP Hostinger), avec copie cachée à vous-même, et **relances automatiques** des signataires (délai, intervalle et nombre réglables ; texte différent si le lien a déjà été ouvert ; arrêt à la signature, à l'expiration ou à la date de représentation).
+- **Agenda** : abonnement .ics (Calendrier iPhone/iPad/Mac, Outlook, Google) de toutes les représentations envoyées ou signées, mis à jour automatiquement.
+- **Export CSV** pour la comptabilité (Time, Excel, Numbers) : contrats signés par année, montants, échéances, signataires.
+- E-mail de notification quand un signataire signe ou demande une modification.
 
 ## Vue d'ensemble, contrats de test, archives
 
@@ -61,7 +66,9 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 | Installation | Protégée par un code d'installation à usage unique |
 | Données | Base SQLite stockée **hors de `public_html`** quand c'est possible ; sinon dossier protégé |
 | Contrats signés | Figés en base par des déclencheurs : ni modification, ni suppression |
-| Clients | N'accèdent qu'à leur contrat, via un jeton aléatoire de 192 bits ; lien valable 60 jours |
+| Clients | Chaque signataire n'accède qu'à son document, via un jeton personnel aléatoire de 192 bits ; lien valable 60 jours ; les preuves des autres signataires ne sont visibles qu'une fois le document entièrement signé |
+| Boîte e-mail | Mot de passe SMTP chiffré (AES-256-GCM, clé stockée à part dans le dossier de données), jamais renvoyé au navigateur |
+| Agenda, tâche planifiée | Accessibles uniquement avec une clé secrète (renouvelable dans Réglages) |
 
 ## Installation sur Hostinger (≈ 10 minutes)
 
@@ -77,6 +84,9 @@ Prérequis : l'archive `creanyx-contrat.zip` et le **code d'installation** (four
    - touchez « Activer Face ID ».
 6. Sur l'iPad (s'il n'est pas sur le même compte iCloud) et sur le PC, connectez-vous puis allez dans **Réglages → Sécurité → Ajouter cet appareil**.
 7. Dans **Réglages**, vérifiez l'adresse de CREANYX et indiquez un **e-mail de notification**.
+8. **Réglages → E-mails et relances** : adresse @creanyx.fr et mot de passe de la boîte (serveur `smtp.hostinger.com`, port 465, SSL), puis « Envoyer un e-mail de test ».
+9. **Tâche planifiée** (pour les relances même sans ouvrir l'outil) : hPanel → Avancé → **Tâches Cron** → toutes les heures, avec la commande affichée dans Réglages (`/usr/bin/php …/contrat/cron.php`, ou `wget` sur l'adresse secrète).
+10. **Réglages → Agenda** : « S'abonner sur cet appareil » sur l'iPhone.
 
 WordPress n'est pas modifié : un dossier réel dans `public_html` est servi directement, avant WordPress.
 
@@ -104,7 +114,9 @@ La base de données et les archives sont conservées, car elles se trouvent hors
 app/                        → devient public_html/contrat
   index.html                page de signature (clients)
   gestion/                  espace de gestion (renommé avec un nom secret par build.sh)
-  api.php                   API (authentification, données, signatures)
+  api.php                   API (authentification, données, signatures, e-mails)
+  agenda.php                abonnement agenda (.ics), protégé par clé
+  cron.php                  tâche planifiée : relances et archivage
   lib/                      code PHP interne (inaccessible depuis le web)
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer

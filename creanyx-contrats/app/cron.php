@@ -1,0 +1,24 @@
+<?php
+// Tâche planifiée : relances automatiques des signataires et archivage annuel.
+// Hostinger (hPanel → Avancé → Tâches Cron), toutes les heures :
+//   commande PHP :  /usr/bin/php <chemin>/public_html/contrat/cron.php
+//   ou par URL   :  https://creanyx.fr/contrat/cron.php?k=<clé>   (clé dans Réglages → E-mails)
+
+declare(strict_types=1);
+ini_set('display_errors', '0');
+require __DIR__ . '/lib/db.php';
+require __DIR__ . '/lib/archive.php';
+require __DIR__ . '/lib/mailer.php';
+
+header('Content-Type: text/plain; charset=utf-8');
+header('X-Robots-Tag: noindex, nofollow');
+if (PHP_SAPI !== 'cli') {
+    $key = meta_get('cron_key');
+    if (!$key || !is_string($_GET['k'] ?? null) || !hash_equals($key, $_GET['k'])) { usleep(300000); http_response_code(404); exit('Introuvable.'); }
+}
+meta_set('last_cron', now());
+$r = run_reminders(true);
+echo 'Relances envoyées : ' . $r['sent'] . ($r['failed'] ? " (échecs : {$r['failed']})" : '') . "\n";
+if (meta_get('last_archive_run') !== gmdate('Y-m-d') && class_exists('ZipArchive')) {
+    try { echo 'Contrats archivés : ' . archive_run() . "\n"; } catch (Throwable $e) { echo 'Archivage : ' . $e->getMessage() . "\n"; }
+}

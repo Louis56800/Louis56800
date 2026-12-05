@@ -263,3 +263,12 @@ table.plain td.n, table.plain th.n { text-align: right; font-variant-numeric: ta
 .rows .arow { flex-wrap: wrap; }
 .rows .arow .grow { min-width: 180px; }
 .rows .arow .acts { margin-left: auto; flex-wrap: nowrap; }
+
+/* ------------------------------------------------------------ signataires, avenants, liens */
+h3.sub { font-size: 14px; margin: 20px 0 6px; }
+.signer-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; background: #fbfaf7; }
+.signer-link { border-top: 1px solid var(--line); padding: 10px 0; }
+.signer-link .linkbox { margin: 8px 0; }
+.signer-link .row { align-items: flex-end; }
+.avenant-card { border-color: #e2c98f; background: #fffaf0; }
+[data-tiers][hidden] { display: none !important; }

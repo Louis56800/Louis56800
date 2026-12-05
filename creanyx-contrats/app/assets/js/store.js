@@ -41,6 +41,10 @@ export const store = {
   createRequest: (contractId, version, snapshot, docHash) => api('request_create', { contractId, version, snapshot, docHash }),
   revokeRequest: (id) => api('request_revoke', { id }),
 
+  emailRequest: (p) => api('request_email', p),
+  remindSigner: (signerId) => api('request_remind', { signerId }),
+  listEmails: (contractId) => api('emails_list', { contractId }),
+
   listChanges: (contractId) => api('changes_list', { contractId }),
   markChangeHandled: (id) => api('change_handled', { id }),
 

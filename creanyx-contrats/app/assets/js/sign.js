@@ -1,8 +1,8 @@
 // Page publique de signature (ouverte par le client via le lien secret).
 
 import { store } from './store.js';
-import { DEFAULT_SETTINGS, buildContract } from './contract.js';
-import { contractHTML, contractPDF, downloadPDF, fileName } from './render.js';
+import { buildFromSnapshot } from './contract.js';
+import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js';
 import { esc, canonicalJSON, sha256Hex, urlToDataURL } from './util.js';
 
 const root = document.getElementById('root');
@@ -18,14 +18,6 @@ async function imagesFor(snap) {
   return {
     logo: snap.settings.logo || await urlToDataURL(IMG.logo),
     signature: snap.settings.signature || await urlToDataURL(IMG.signature),
-  };
-}
-
-function signedInfo(req) {
-  return {
-    name: req.signer_name, qualite: req.signer_quality, email: req.signer_email, signature: req.signature_png,
-    signedAt: fmtDT(req.signed_at),
-    audit: { hash: req.doc_hash, requestId: req.id, createdAt: fmtDT(req.created_at), viewedAt: fmtDT(req.viewed_at), ip: req.signer_ip, userAgent: req.signer_ua },
   };
 }
 
@@ -92,47 +84,58 @@ async function main() {
     message('Lien introuvable', `Ce lien de signature n'existe pas ou a été supprimé.`, 'err');
     return;
   }
-  if (req.status === 'revoque') { message('Lien remplacé', 'Ce lien a été désactivé : une nouvelle version du contrat vous a probablement été envoyée. Utilisez le lien le plus récent ou contactez CREANYX.', 'warn'); return; }
+  if (req.status === 'revoque') { message('Lien remplacé', 'Ce lien a été désactivé : une nouvelle version du document vous a probablement été envoyée. Utilisez le lien le plus récent ou contactez CREANYX.', 'warn'); return; }
   if (req.status === 'expire') { message('Lien expiré', 'Ce lien de signature a expiré. Contactez CREANYX pour en recevoir un nouveau.', 'warn'); return; }
 
   const snap = req.snapshot;
-  const settings = { ...DEFAULT_SETTINGS, ...snap.settings };
   const integrity = (await sha256Hex(canonicalJSON(snap))) === req.doc_hash;
-  const doc = buildContract(snap.data, settings, { ref: snap.ref, version: snap.version });
-  const previewImg = { logo: snap.settings.logo || IMG.logo, signature: snap.settings.signature || IMG.signature };
-
   if (!integrity) { message('Document non vérifiable', "L'empreinte du document ne correspond pas. Ne signez pas et contactez CREANYX.", 'err'); return; }
+  const doc = buildFromSnapshot(snap);
+  const isAv = doc.kind === 'avenant';
+  const what = isAv ? `l'avenant n°${doc.number}` : 'le contrat';
+  const previewImg = { logo: snap.settings.logo || IMG.logo, signature: snap.settings.signature || IMG.signature };
+  const signed = signedFromRequest(req, fmtDT);
+  const me = req.signers[req.me] || {};
+  const others = req.signers.filter((x) => x.idx !== req.me);
+  const othersHTML = others.length ? `<div class="note" style="margin-top:8px">Signataires : ${req.signers.map((x) => `${x.status === 'signe' ? '✔' : '○'} ${esc(x.name || 'signataire')}${x.organisme ? ` (${esc(x.organisme)})` : ''}`).join(' · ')}</div>` : '';
+  const dlSigned = async () => downloadPDF(contractPDF(doc, await imagesFor(snap), signed), fileName(doc, '_SIGNE'));
 
   if (req.status === 'signe') {
-    root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ Contrat signé par <b>${esc(req.signer_name)}</b> le ${fmtDT(req.signed_at)}.</div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="dl">⬇ Télécharger le contrat signé (PDF)</button></div></div>
-      <div style="margin-top:18px">${contractHTML(doc, previewImg, { name: req.signer_name, qualite: req.signer_quality, signature: req.signature_png, signedAt: fmtDT(req.signed_at) })}</div>`;
-    root.querySelector('#dl').onclick = async () => downloadPDF(contractPDF(doc, await imagesFor(snap), signedInfo(req)), fileName(doc, '_SIGNE'));
+    root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ ${isAv ? `Avenant n°${doc.number}` : 'Contrat'} signé${req.signers.length > 1 ? ' par toutes les parties' : ` par <b>${esc(me.name)}</b>`} le ${fmtDT(req.signed_at)}.</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="dl">⬇ Télécharger ${what} signé (PDF)</button></div></div>
+      <div style="margin-top:18px">${contractHTML(doc, previewImg, signed)}</div>`;
+    root.querySelector('#dl').onclick = dlSigned;
+    return;
+  }
+  if (me.status === 'signe') {
+    root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ Vous avez signé ${what} le ${fmtDT(me.signed_at)}.
+      En attente ${others.filter((x) => x.status !== 'signe').length > 1 ? 'des autres signataires' : "de l'autre signataire"} : vous pourrez télécharger l'exemplaire complet depuis ce lien une fois toutes les signatures recueillies.</div>${othersHTML}</div>
+      <div style="margin-top:18px">${contractHTML(doc, previewImg, signed)}</div>`;
     return;
   }
 
-  const o = snap.data.org;
+  const org = me.organisme || snap.data.org.nom;
   root.innerHTML = `
-    <div class="steps"><span><b>1.</b> Lisez le contrat</span><span>·</span><span><b>2.</b> Signez en bas de page</span><span>·</span><span><b>3.</b> Téléchargez votre exemplaire</span></div>
+    <div class="steps"><span><b>1.</b> Lisez ${isAv ? "l'avenant" : 'le contrat'}</span><span>·</span><span><b>2.</b> Signez en bas de page</span><span>·</span><span><b>3.</b> Téléchargez votre exemplaire</span></div>
     <div class="sign-card" style="margin-top:12px">
-      <div class="row"><div><b>${esc(doc.title)}</b><div class="note">Réf. ${esc(snap.ref)} – version ${snap.version} – proposé par CREANYX à ${esc(o.nom)}</div></div>
-      <span class="spacer"></span><button class="btn small" id="dlDraft">⬇ PDF</button></div>
+      <div class="row"><div><b>${esc(doc.title)}</b><div class="note">Réf. ${esc(isAv ? doc.displayRef : `${snap.ref} – version ${snap.version}`)} – proposé par CREANYX à ${esc(snap.data.org.nom)}</div></div>
+      <span class="spacer"></span><button class="btn small" id="dlDraft">⬇ PDF</button></div>${othersHTML}
     </div>
-    <div style="margin-top:18px" id="doc">${contractHTML(doc, previewImg)}</div>
+    <div style="margin-top:18px" id="doc">${contractHTML(doc, previewImg, signed)}</div>
     <div class="sign-card" id="signCard">
-      <h2 style="margin-top:0">Signature</h2>
+      <h2 style="margin-top:0">Signature${req.signers.length > 1 ? ` – ${esc(org)}` : ''}</h2>
       <div class="grid">
-        <label class="f">Nom et prénom du signataire<input id="sName" value="${esc(o.representant || '')}" autocomplete="name"></label>
-        <label class="f">Qualité<input id="sQual" value="${esc(o.qualite || '')}" placeholder="Maire, Président(e)…"></label>
-        <label class="f full">E-mail<input id="sEmail" type="email" value="${esc(o.email || '')}" autocomplete="email"></label>
+        <label class="f">Nom et prénom du signataire<input id="sName" value="${esc(me.name || '')}" autocomplete="name"></label>
+        <label class="f">Qualité<input id="sQual" value="${esc(me.quality || '')}" placeholder="Maire, Président(e)…"></label>
+        <label class="f full">E-mail<input id="sEmail" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
       </div>
       <p class="note" style="margin:14px 0 6px">Signez dans le cadre ci-dessous (doigt, stylet ou souris) :</p>
       <div class="pad-wrap"><canvas id="pad"></canvas><div class="pad-hint" id="padHint">Signez ici</div></div>
       <div class="row" style="margin-top:6px"><button class="btn small" id="clear">Effacer</button></div>
-      <label class="check" style="margin-top:12px"><input type="checkbox" id="consent"> J'ai lu l'intégralité du contrat et j'en accepte les termes. Je suis habilité(e) à signer au nom de ${esc(o.nom)}.</label>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="consent"> J'ai lu l'intégralité du document et j'en accepte les termes. Je suis habilité(e) à signer au nom de ${esc(org)}.</label>
       <div id="err"></div>
       <div class="row" style="margin-top:12px">
-        <button class="btn gold" id="sign" style="flex:1" disabled>✍︎ Signer le contrat</button>
+        <button class="btn gold" id="sign" style="flex:1" disabled>✍︎ Signer ${isAv ? "l'avenant" : 'le contrat'}</button>
       </div>
       <p class="note" style="margin-top:14px">Une modification est nécessaire ? <a href="#" id="askChange">Demander une modification à CREANYX</a></p>
       <p class="note">Signature électronique (art. 1366 et 1367 du Code civil). La date, l'heure, votre adresse IP et l'empreinte du document sont enregistrées comme preuve.</p>
@@ -151,20 +154,21 @@ async function main() {
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Signature en cours…';
     try {
-      const signed = await store.submitSignature(token, {
+      const res = await store.submitSignature(token, {
         name: root.querySelector('#sName').value.trim(), quality: root.querySelector('#sQual').value.trim(),
         email: root.querySelector('#sEmail').value.trim(), signature: pad.toPNG(), docHash: req.doc_hash,
       });
       window.scrollTo(0, 0);
       await main();
-      if (signed) {
-        const ok = document.createElement('div');
-        ok.className = 'alert ok'; ok.textContent = 'Merci ! Le contrat est signé. CREANYX en est informé. Pensez à télécharger votre exemplaire.';
-        root.prepend(ok);
-      }
+      const ok = document.createElement('div');
+      ok.className = 'alert ok';
+      ok.textContent = res?.status === 'signe'
+        ? `Merci ! ${isAv ? "L'avenant" : 'Le contrat'} est signé. CREANYX en est informé. Pensez à télécharger votre exemplaire.`
+        : 'Merci ! Votre signature est enregistrée. CREANYX en est informé.';
+      root.prepend(ok);
     } catch (e) {
       root.querySelector('#err').innerHTML = `<div class="alert err" style="margin-top:10px">${esc(e.message)}</div>`;
-      btn.textContent = '✍︎ Signer le contrat'; refresh();
+      btn.textContent = `✍︎ Signer ${isAv ? "l'avenant" : 'le contrat'}`; refresh();
     }
   };
 
@@ -172,7 +176,7 @@ async function main() {
     e.preventDefault();
     const back = document.createElement('div'); back.className = 'modal-back';
     back.innerHTML = `<div class="modal"><h3>Demander une modification</h3>
-      <label class="f">Votre nom<input id="cA" value="${esc(o.representant || '')}"></label>
+      <label class="f">Votre nom<input id="cA" value="${esc(me.name || '')}"></label>
       <label class="f" style="margin-top:10px">Modification souhaitée<textarea id="cM" rows="5" placeholder="Ex. : l'horaire de passage est 19h et non 18h30…"></textarea></label>
       <div id="cErr"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="cX">Annuler</button><button class="btn primary" id="cS">Envoyer la demande</button></div></div>`;
@@ -183,7 +187,7 @@ async function main() {
         await store.requestChanges(token, back.querySelector('#cA').value.trim(), back.querySelector('#cM').value.trim());
         back.remove();
         const ok = document.createElement('div'); ok.className = 'alert ok';
-        ok.textContent = 'Votre demande a été transmise à CREANYX. Vous recevrez un nouveau lien avec le contrat mis à jour.';
+        ok.textContent = 'Votre demande a été transmise à CREANYX. Vous recevrez un nouveau lien avec le document mis à jour.';
         root.querySelector('#signCard').prepend(ok);
       } catch (err) { back.querySelector('#cErr').innerHTML = `<div class="alert err" style="margin-top:10px">${esc(err.message)}</div>`; }
     };

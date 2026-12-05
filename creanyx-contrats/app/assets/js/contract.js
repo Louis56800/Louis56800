@@ -81,8 +81,25 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     annulation: { j1: 30, pct1: 50, j2: 15, pct2: 100 },
     captation: 'communication',
     clausesParticulieres: '',
+    signataires: [], // signataires supplémentaires : { nom, qualite, email, partie: 'organisateur' | 'tiers', organisme, adresse, siret, role }
+    avenantNote: '', // objet / précisions de l'avenant en préparation (hors contenu contractuel)
   };
 }
+
+export const PARTIES = { organisateur: "Pour l'organisateur (2e signataire)", tiers: 'Partie intervenante (partenaire, co-organisateur…)' };
+
+/** Liste ordonnée des signataires côté client : représentant de l'organisateur, puis signataires supplémentaires. */
+export function signersOf(d) {
+  const o = d.org || {};
+  return [
+    { name: o.representant || '', qualite: o.qualite || '', email: o.email || '', party: 'organisateur', company: o.nom || "L'ORGANISATEUR" },
+    ...(d.signataires || []).map((x) => ({
+      name: x.nom || '', qualite: x.qualite || '', email: x.email || '', party: x.partie === 'tiers' ? 'tiers' : 'organisateur',
+      company: x.partie === 'tiers' ? (x.organisme || 'La partie intervenante') : (o.nom || "L'ORGANISATEUR"),
+    })),
+  ];
+}
+const tiersOf = (d) => (d.signataires || []).filter((x) => x.partie === 'tiers');
 
 // ---------------------------------------------------------------- calculs
 
@@ -125,6 +142,11 @@ export function validate(d) {
     warnings.push(`Le contrat est rédigé moins de ${d.annulation.j1} jours avant la représentation : le barème d'annulation s'applique dès la signature.`);
   }
   if (Number(d.annulation.j2) >= Number(d.annulation.j1)) errors.push("Barème d'annulation incohérent (le 2e palier doit être plus proche de la date).");
+  (d.signataires || []).forEach((x, i) => {
+    if (!(x.nom || '').trim()) errors.push(`Signataire supplémentaire n° ${i + 2} : nom manquant.`);
+    if (x.partie === 'tiers' && !(x.organisme || '').trim()) errors.push(`Signataire supplémentaire n° ${i + 2} : organisme de la partie intervenante manquant.`);
+    if (!(x.email || '').trim()) warnings.push(`Signataire « ${x.nom || i + 2} » : pas d'e-mail (le lien devra lui être transmis à la main).`);
+  });
   return { errors, warnings };
 }
 
@@ -207,6 +229,7 @@ export function buildContract(d, s, meta = {}) {
     { h: 'Il est exposé ce qui suit :' },
     { p: `A – CREANYX dispose du droit d'exploitation ${DS} « **${nomPresta(d)}** ». Elle s'est assuré le concours des artistes et des techniciens nécessaires à sa préparation et à sa représentation.` },
     { p: `B – L'ORGANISATEUR dispose du lieu de représentation en ordre de marche${d.repr.loges ? ', de loges attenantes' : ''}${d.repr.parking ? ' et d\'une ou plusieurs places de stationnement à proximité' : ''}, et a la capacité juridique d'y accueillir ${LS}.` },
+    ...tiersOf(d).map((x, i) => ({ p: `${String.fromCharCode(67 + i)} – Intervient également au présent contrat : **${x.organisme || '[organisme]'}**${x.adresse ? `, ${x.adresse}` : ''}${x.siret ? `, SIRET ${x.siret}` : ''}, représenté(e) par ${x.nom || '[nom]'}${x.qualite ? `, en qualité de ${x.qualite}` : ''} (ci-après « la partie intervenante »)${x.role ? `, intervenant en tant que ${x.role}` : ''}. La partie intervenante déclare avoir pris connaissance de l'ensemble du présent contrat et en accepte les stipulations qui la concernent.` })),
     { h: 'Ceci exposé, il a été arrêté et convenu ce qui suit :' },
   ];
 
@@ -343,6 +366,7 @@ export function buildContract(d, s, meta = {}) {
     seller, buyer, recap, intro, articles,
     sellerSign: { company: `${s.forme} ${s.raisonSociale}`, name: s.president, qualite: s.qualite },
     buyerSign: { company: o.nom || "L'ORGANISATEUR", name: o.representant || '', qualite: o.qualite || '' },
+    signers: signersOf(d),
     footer: `${s.forme} ${s.raisonSociale} – ${s.adresse}, ${s.cp} ${s.ville} – SIRET ${s.siret} – Licences ${s.licence2} / ${s.licence3}`,
   };
 }
@@ -356,4 +380,116 @@ export function richSegments(text) {
     else out.push({ text: part });
   });
   return out;
+}
+
+// ---------------------------------------------------------------- avenants
+
+const fmtBool = (v) => (v ? 'oui' : 'non');
+const fmtDates = (arr) => (arr || []).filter(Boolean).map((x) => dateCourte(parseISO(x))).join(', ') || '—';
+const fmtTxt = (v) => (String(v ?? '').trim() || '—');
+const DELAIS = { '30j': '30 jours après la représentation', '30jfdm': '30 jours fin de mois' };
+const CAPTATION = { communication: 'photos et courtes vidéos autorisées pour la communication', interdite: 'captation interdite sans accord écrit' };
+
+/** Champs suivis pour rédiger automatiquement les modifications d'un avenant. */
+const DIFF_FIELDS = [
+  ['org.nom', "Dénomination de L'ORGANISATEUR"], ['org.type', "Type d'organisateur", (v) => ORG_TYPES[v] || v],
+  ['org.adresse', "Adresse de L'ORGANISATEUR"], ['org.cp', 'Code postal'], ['org.ville', 'Ville'],
+  ['org.representant', "Représentant de L'ORGANISATEUR"], ['org.qualite', 'Qualité du représentant'],
+  ['org.email', 'E-mail'], ['org.telephone', 'Téléphone'], ['org.siret', 'SIRET'], ['org.licence', 'Licence de spectacles'],
+  ['org.chorusService', 'Code service Chorus Pro'], ['org.engagement', "N° d'engagement"],
+  ['presta.titre', 'Titre du spectacle / de la prestation'], ['presta.nature', 'Nature', (v) => (v === 'animation' ? 'animation' : 'spectacle')],
+  ['presta.genre', 'Genre'], ['presta.intervenants', 'Interprètes'], ['presta.description', 'Description de la prestation', fmtTxt, true],
+  ['repr.lieuNom', 'Lieu de représentation'], ['repr.lieuAdresse', 'Adresse du lieu'], ['repr.dates', 'Date(s) de représentation', fmtDates],
+  ['repr.nbRepresentations', 'Nombre de représentations'], ['repr.horaires', 'Horaires'], ['repr.duree', 'Durée'],
+  ['repr.arrivee', 'Arrivée / mise à disposition du lieu'], ['repr.repetition', 'Répétition'],
+  ['repr.pleinAir', 'Représentation en plein air', fmtBool], ['repr.sono', 'Sonorisation', (v) => CHARGE[v] || v],
+  ['repr.lumiere', 'Lumière', (v) => CHARGE[v] || v], ['repr.ficheTechnique', 'Fiche technique annexée', fmtBool],
+  ['repr.loges', 'Loge fournie', fmtBool], ['repr.parking', 'Stationnement à proximité', fmtBool],
+  ['prix.montant', 'Prix de cession', (v) => `${euros(Number(v) || 0)} (${eurosEnLettres(Number(v) || 0)})`],
+  ['prix.delai', 'Délai de paiement', (v) => DELAIS[v] || v],
+  ['vhr.transport', 'Transport', (v) => VHR[v] || v], ['vhr.repas', 'Repas', (v) => VHR[v] || v], ['vhr.hebergement', 'Hébergement', (v) => VHR[v] || v],
+  ['vhr.precisions', 'Précisions sur les défraiements', fmtTxt, true],
+  ['annulation.j1', "Délai d'annulation sans frais (jours)"], ['annulation.pct1', "Indemnité d'annulation (1er palier, %)"],
+  ['annulation.j2', "Délai du 2e palier d'annulation (jours)"], ['annulation.pct2', "Indemnité d'annulation (2e palier, %)"],
+  ['captation', 'Captation', (v) => CAPTATION[v] || v], ['clausesParticulieres', 'Clauses particulières', fmtTxt, true],
+];
+
+function get(o, path) { return path.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
+const norm = (v) => (Array.isArray(v) ? JSON.stringify(v.filter(Boolean)) : String(v ?? '').trim());
+
+/** Différences entre l'état signé (base) et l'état actuel, en phrases. */
+export function diffContract(base, cur) {
+  const out = [];
+  DIFF_FIELDS.forEach(([path, label, fmt = fmtTxt, long = false]) => {
+    const a = get(base, path), b = get(cur, path);
+    if (norm(a) === norm(b)) return;
+    if (long) out.push({ label, text: `${label} : ${String(b ?? '').trim() ? `remplacé(e)s par le texte suivant : « ${String(b).trim()} »` : 'supprimé(e)s'}` });
+    else out.push({ label, text: `${label} : « ${fmt(b)} » au lieu de « ${fmt(a)} »` });
+  });
+  return out;
+}
+
+/**
+ * Avenant n°N : modifications du contrat signé.
+ * @param snap { number, ref, contractSignedAt (ISO), baseData, data, settings, version }
+ */
+export function buildAvenant(snap, s) {
+  const d = snap.data, base = snap.baseData;
+  const contract = buildContract(d, s, { ref: snap.ref, version: snap.version });
+  const changes = diffContract(base, d);
+  const c = computeDates(d), cb = computeDates(base);
+  const signedOn = snap.contractSignedAt ? dateLongue(new Date(snap.contractSignedAt), { jour: false }) : '[date de signature]';
+  const articles = [];
+  const art = (title, blocks) => articles.push({ title, blocks: blocks.filter(Boolean) });
+  const note = String(snap.note || '').trim();
+
+  art('Objet', [
+    { p: `Le présent avenant a pour objet de modifier le contrat de cession du droit d'exploitation ${duSpectacle(d)} « **${nomPresta(d)}** », réf. ${snap.ref}, conclu entre les parties et signé le ${signedOn}${snap.number > 1 ? `, tel que modifié par ${snap.number === 2 ? "l'avenant n°1" : `les avenants n°1 à ${snap.number - 1}`}` : ''} (ci-après « le Contrat »).` },
+    ...(note ? note.split(/\n\s*\n/).map((p) => ({ p: p.trim() })) : []),
+  ]);
+  const consequences = [];
+  if (c.echeance && (!cb.echeance || c.echeance.getTime() !== cb.echeance.getTime())) consequences.push(`l'échéance de paiement est fixée au **${dateCourte(c.echeance)}**`);
+  if (c.first && (!cb.first || c.first.getTime() !== cb.first.getTime())) consequences.push(`les dates limites d'annulation sont recalculées : sans indemnité jusqu'au ${dateCourte(c.limite1)}, ${d.annulation.pct2} % du prix à partir du ${dateCourte(c.limite2)}`);
+  art('Modifications', [
+    changes.length ? { p: 'Les stipulations du Contrat sont modifiées comme suit :' } : { p: note ? "Les modifications sont décrites à l'article 1 du présent avenant." : 'Aucune modification de fond (avenant de régularisation).' },
+    changes.length ? { ul: changes.map((x) => x.text) } : null,
+    consequences.length ? { p: `En conséquence, ${consequences.join(' ; ')}.` } : null,
+  ]);
+  art('Autres stipulations', [
+    { p: "Toutes les autres clauses du Contrat demeurent inchangées et continuent de produire leurs pleins effets. En cas de contradiction entre le Contrat et le présent avenant, les stipulations du présent avenant prévalent." },
+    { p: "Le présent avenant fait partie intégrante du Contrat. Il prend effet à la date de sa signature par l'ensemble des parties." },
+  ]);
+  art('Signature électronique', [
+    { p: "Les parties conviennent de conclure le présent avenant par voie électronique. Conformément aux articles 1366 et 1367 du Code civil, l'écrit et la signature électroniques ont la même valeur probante que l'écrit et la signature sur support papier. Le dossier de preuve (horodatage, adresse IP, empreinte numérique SHA-256 du document) est conservé par CREANYX et annexé à l'avenant signé." },
+  ]);
+  articles.forEach((x, i) => { x.title = `Article ${i + 1} – ${x.title}`; });
+
+  return {
+    ...contract,
+    kind: 'avenant',
+    number: snap.number,
+    title: `Avenant n°${snap.number} au contrat de cession du droit d'exploitation d'un spectacle`,
+    displayRef: `${snap.ref}-A${snap.number}`,
+    recap: [
+      ['Contrat modifié', `Réf. ${snap.ref}, signé le ${signedOn}`],
+      ['Spectacle / prestation', nomPresta(d)],
+      [c.dates.length > 1 ? 'Dates' : 'Date', capitalize(listeDates(c))],
+      ['Lieu', lieuComplet(d)],
+      ['Prix de cession', `${euros(Number(d.prix.montant) || 0)} net`],
+      ['Nombre de modifications', String(changes.length)],
+    ],
+    intro: [
+      ...contract.intro.filter((b) => b.p && /Intervient également/.test(b.p)).map((b) => ({ p: b.p.replace(/^[A-Z] – /, '').replace('au présent contrat', 'au présent avenant') })),
+    ],
+    afterRecap: [{ h: 'Il a été convenu ce qui suit :' }],
+    articles,
+    changes,
+  };
+}
+
+/** Document (contrat ou avenant) à partir du contenu figé envoyé à la signature. */
+export function buildFromSnapshot(snap) {
+  const s = { ...DEFAULT_SETTINGS, ...snap.settings };
+  if (snap.kind === 'avenant') return buildAvenant(snap, s);
+  return buildContract(snap.data, s, { ref: snap.ref, version: snap.version });
 }

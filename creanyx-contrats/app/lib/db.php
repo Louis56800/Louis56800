@@ -97,6 +97,67 @@ BEGIN SELECT RAISE(ABORT, 'Le mode test ne peut plus être changé après un env
 PRAGMA user_version = 2;
 SQL);
     }
+    if ($v < 3) {
+        $db->beginTransaction();
+        $cols = array_column($db->query('PRAGMA table_info(sign_requests)')->fetchAll(), 'name');
+        if (!in_array('kind', $cols, true)) $db->exec("ALTER TABLE sign_requests ADD COLUMN kind TEXT NOT NULL DEFAULT 'contrat'");
+        if (!in_array('amend_no', $cols, true)) $db->exec('ALTER TABLE sign_requests ADD COLUMN amend_no INTEGER');
+        $db->exec(<<<'SQL'
+-- Signataires d'une demande (plusieurs possibles : maire + régisseur, partenaire…), chacun avec son lien.
+CREATE TABLE IF NOT EXISTS signers (
+  id TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES sign_requests(id) ON DELETE CASCADE,
+  idx INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,
+  name TEXT, quality TEXT, email TEXT, party TEXT NOT NULL DEFAULT 'organisateur', organisme TEXT,
+  status TEXT NOT NULL DEFAULT 'en_attente' CHECK (status IN ('en_attente','signe')),
+  viewed_at TEXT, signature_png TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT,
+  emailed_at TEXT, reminders INTEGER NOT NULL DEFAULT 0, last_reminder_at TEXT
+);
+CREATE INDEX IF NOT EXISTS sg_request ON signers(request_id);
+CREATE TABLE IF NOT EXISTS email_log (
+  id INTEGER PRIMARY KEY, at TEXT NOT NULL, contract_id TEXT, request_id TEXT, signer_id TEXT,
+  kind TEXT NOT NULL, to_addr TEXT, subject TEXT, ok INTEGER NOT NULL, error TEXT
+);
+CREATE INDEX IF NOT EXISTS el_contract ON email_log(contract_id);
+DROP TRIGGER IF EXISTS sg_no_update_signed;
+DROP TRIGGER IF EXISTS sg_no_delete_signed;
+CREATE TRIGGER sg_no_update_signed BEFORE UPDATE ON signers WHEN OLD.status = 'signe'
+BEGIN SELECT RAISE(ABORT, 'Une signature ne peut pas être modifiée.'); END;
+CREATE TRIGGER sg_no_delete_signed BEFORE DELETE ON signers
+WHEN OLD.status = 'signe'
+ AND EXISTS (SELECT 1 FROM sign_requests r JOIN contracts c ON c.id = r.contract_id WHERE r.id = OLD.request_id AND c.is_test = 0)
+ AND NOT EXISTS (SELECT 1 FROM meta WHERE k = 'archiving' AND v = '1')
+BEGIN SELECT RAISE(ABORT, 'Une signature ne peut pas être supprimée.'); END;
+SQL);
+        // Reprise des demandes existantes (un seul signataire, champs intégrés à la demande).
+        $ins = $db->prepare('INSERT OR IGNORE INTO signers(id, request_id, idx, token, name, quality, email, party, organisme, status, viewed_at, signature_png, signed_at, signer_ip, signer_ua)
+            VALUES(?,?,0,?,?,?,?,?,?,?,?,?,?,?,?)');
+        foreach ($db->query('SELECT * FROM sign_requests')->fetchAll() as $r) {
+            $org = (json_decode($r['snapshot'], true) ?: [])['data']['org'] ?? [];
+            $signed = $r['status'] === 'signe';
+            $ins->execute([$r['id'], $r['id'], $r['token'],
+                $signed ? $r['signer_name'] : ($org['representant'] ?? ''), $signed ? $r['signer_quality'] : ($org['qualite'] ?? ''),
+                $signed ? $r['signer_email'] : ($org['email'] ?? ''), 'organisateur', $org['nom'] ?? '',
+                $signed ? 'signe' : 'en_attente', $r['viewed_at'], $r['signature_png'], $r['signed_at'], $r['signer_ip'], $r['signer_ua']]);
+        }
+        $db->exec('PRAGMA user_version = 3');
+        $db->commit();
+    }
+}
+
+function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
+function uuid4(): string {
+    $b = random_bytes(16); $b[6] = chr(ord($b[6]) & 0x0f | 0x40); $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+}
+function settings_data(): array {
+    $v = db()->query('SELECT data FROM settings WHERE id = 1')->fetchColumn();
+    return $v ? (json_decode($v, true) ?: []) : [];
+}
+/** Clé secrète générée à la demande (agenda, tâche planifiée). */
+function meta_secret(string $k, bool $renew = false): string {
+    $v = meta_get($k);
+    if (!$v || $renew) { $v = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '='); meta_set($k, $v); }
+    return $v;
 }
 
 function meta_get(string $k): ?string {

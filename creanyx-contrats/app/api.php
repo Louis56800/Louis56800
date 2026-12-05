@@ -9,6 +9,7 @@ ini_set('serialize_precision', '-1');
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/webauthn.php';
 require __DIR__ . '/lib/archive.php';
+require __DIR__ . '/lib/mailer.php';
 
 const IDLE_TIMEOUT = 4 * 3600;      // déconnexion après 4 h d'inactivité
 const ABSOLUTE_TIMEOUT = 24 * 3600; // et au plus tard après 24 h
@@ -23,11 +24,6 @@ final class ApiError extends Exception {
     public function __construct(string $m, public int $http = 400) { parent::__construct($m); }
 }
 
-function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
-function uuid4(): string {
-    $b = random_bytes(16); $b[6] = chr(ord($b[6]) & 0x0f | 0x40); $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
-    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
-}
 function client_ip(): string {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
     $fwd = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')[0]);
@@ -137,36 +133,68 @@ try {
         $token = (string)($in['token'] ?? '');
         if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
         $db = db();
-        $get = function () use ($db, $token) {
-            $s = $db->prepare('SELECT * FROM sign_requests WHERE token = ?'); $s->execute([$token]);
-            return $s->fetch() ?: null;
+        // Chaque signataire a son propre lien (jeton) ; la demande regroupe le document figé.
+        $load = function () use ($db, $token): array {
+            $s = $db->prepare('SELECT * FROM signers WHERE token = ?'); $s->execute([$token]);
+            $sg = $s->fetch();
+            if (!$sg) return [null, null];
+            $s = $db->prepare('SELECT * FROM sign_requests WHERE id = ?'); $s->execute([$sg['request_id']]);
+            return [$sg, $s->fetch() ?: null];
         };
-        $r = $get();
-        if ($action === 'sign_get') {
-            if (!$r) out(null);
-            if ($r['status'] === 'en_attente' && !$r['viewed_at']) {
-                $db->prepare('UPDATE sign_requests SET viewed_at = ? WHERE id = ?')->execute([now(), $r['id']]); $r = $get();
-            }
-            $pub = $r; unset($pub['token'], $pub['snapshot']);
+        $public = function (array $sg, array $r) use ($db): never {
+            $pub = array_intersect_key($r, array_flip(['id', 'kind', 'amend_no', 'version', 'status', 'doc_hash', 'created_at', 'expires_at', 'viewed_at', 'signed_at']));
             if ($pub['status'] === 'en_attente' && $pub['expires_at'] < now()) $pub['status'] = 'expire';
+            $s = $db->prepare('SELECT * FROM signers WHERE request_id = ? ORDER BY idx'); $s->execute([$r['id']]);
+            $complete = $r['status'] === 'signe';
+            $pub['signers'] = array_map(function ($x) use ($complete, $sg) {
+                // Les données de preuve des autres signataires ne sont visibles qu'une fois le document entièrement signé.
+                $keep = ['idx', 'name', 'quality', 'party', 'organisme', 'status', 'signed_at'];
+                if ($complete || $x['id'] === $sg['id']) array_push($keep, 'email', 'viewed_at', 'signature_png', 'signer_ip', 'signer_ua');
+                return array_intersect_key($x, array_flip($keep));
+            }, $s->fetchAll());
+            $pub['me'] = (int)$sg['idx'];
             out_raw($pub, ['snapshot' => $r['snapshot']]);
+        };
+        [$sg, $r] = $load();
+        if ($action === 'sign_get') {
+            if (!$sg || !$r) out(null);
+            if ($r['status'] === 'en_attente' && !$sg['viewed_at']) {
+                $db->prepare('UPDATE signers SET viewed_at = ? WHERE id = ?')->execute([now(), $sg['id']]);
+                if (!$r['viewed_at']) $db->prepare('UPDATE sign_requests SET viewed_at = ? WHERE id = ?')->execute([now(), $r['id']]);
+                [$sg, $r] = $load();
+            }
+            $public($sg, $r);
         }
-        if (!$r || $r['status'] !== 'en_attente' || $r['expires_at'] < now()) throw new ApiError("Ce lien n'est plus valide.");
+        if (!$sg || !$r || $r['status'] !== 'en_attente' || $r['expires_at'] < now()) throw new ApiError("Ce lien n'est plus valide.");
         if ($action === 'sign_submit') {
+            if ($sg['status'] === 'signe') throw new ApiError('Vous avez déjà signé ce document.');
             if (!hash_equals($r['doc_hash'], (string)($in['docHash'] ?? ''))) throw new ApiError('Le document a été modifié depuis son affichage. Veuillez recharger la page.');
             $name = trim((string)($in['name'] ?? ''));
             $sig = (string)($in['signature'] ?? '');
             if (mb_strlen($name) < 2) throw new ApiError('Nom du signataire manquant.');
-            if (!str_starts_with($sig, 'data:image/png;base64,') || strlen($sig) > 600000) throw new ApiError('Signature invalide.');
+            if (!preg_match('~^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$~', $sig) || strlen($sig) > 600000) throw new ApiError('Signature invalide.');
+            $png = base64_decode(substr($sig, 22), true);
+            if ($png === false || !str_starts_with($png, "\x89PNG\r\n\x1a\n")) throw new ApiError('Signature invalide.');
+            $email = trim((string)($in['email'] ?? ''));
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ApiError('Adresse e-mail invalide.');
             $db->beginTransaction();
-            $db->prepare("UPDATE sign_requests SET status='signe', signer_name=?, signer_quality=?, signer_email=?, signature_png=?, signed_at=?, signer_ip=?, signer_ua=? WHERE id=? AND status='en_attente'")
-                ->execute([mb_substr($name, 0, 200), mb_substr(trim((string)($in['quality'] ?? '')), 0, 200), mb_substr(trim((string)($in['email'] ?? '')), 0, 200),
-                    $sig, now(), client_ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400), $r['id']]);
-            $db->prepare("UPDATE contracts SET status='signe', updated_at=? WHERE id=?")->execute([now(), $r['contract_id']]);
+            $db->prepare("UPDATE signers SET status='signe', name=?, quality=?, email=?, signature_png=?, signed_at=?, signer_ip=?, signer_ua=? WHERE id=? AND status='en_attente'")
+                ->execute([mb_substr($name, 0, 200), mb_substr(trim((string)($in['quality'] ?? '')), 0, 200), mb_substr($email, 0, 200),
+                    $sig, now(), client_ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400), $sg['id']]);
+            $s = $db->prepare('SELECT * FROM signers WHERE request_id = ? ORDER BY idx'); $s->execute([$r['id']]);
+            $all = $s->fetchAll();
+            $done = count(array_filter($all, fn($x) => $x['status'] === 'signe'));
+            $complete = $done === count($all);
+            if ($complete) {
+                $first = $all[0];
+                $db->prepare("UPDATE sign_requests SET status='signe', signer_name=?, signer_quality=?, signer_email=?, signed_at=?, signer_ip=?, signer_ua=?, signature_png=? WHERE id=? AND status='en_attente'")
+                    ->execute([implode(', ', array_column($all, 'name')), $first['quality'], $first['email'], now(), $first['signer_ip'], $first['signer_ua'], $first['signature_png'], $r['id']]);
+                $db->prepare("UPDATE contracts SET status='signe', updated_at=? WHERE id=?")->execute([now(), $r['contract_id']]);
+            }
             $db->commit();
-            notify_signature($r, $name);
-            $r = $get(); $pub = $r; unset($pub['token'], $pub['snapshot']);
-            out_raw($pub, ['snapshot' => $r['snapshot']]);
+            [$sg, $r] = $load();
+            notify_signature($r, $sg, $complete, $done, count($all));
+            $public($sg, $r);
         }
         if ($action === 'sign_changes') {
             $msg = trim((string)($in['message'] ?? ''));
@@ -174,8 +202,8 @@ try {
             $s = $db->prepare('SELECT COUNT(*) FROM change_requests WHERE request_id = ?'); $s->execute([$r['id']]);
             if ($s->fetchColumn() >= 20) throw new ApiError('Trop de demandes pour ce lien.');
             $db->prepare('INSERT INTO change_requests(id, contract_id, request_id, author, message, created_at) VALUES(?,?,?,?,?,?)')
-                ->execute([uuid4(), $r['contract_id'], $r['id'], mb_substr(trim((string)($in['author'] ?? '')), 0, 200), mb_substr($msg, 0, 4000), now()]);
-            $db->prepare("UPDATE contracts SET status='modification_demandee', updated_at=? WHERE id=?")->execute([now(), $r['contract_id']]);
+                ->execute([uuid4(), $r['contract_id'], $r['id'], mb_substr(trim((string)($in['author'] ?? '')) ?: (string)$sg['name'], 0, 200), mb_substr($msg, 0, 4000), now()]);
+            $db->prepare('UPDATE contracts SET status=?, updated_at=? WHERE id=?')->execute([$r['kind'] === 'avenant' ? 'avenant' : 'modification_demandee', now(), $r['contract_id']]);
             notify_change($r, $msg);
             out(true);
         }
@@ -288,6 +316,29 @@ try {
         $s = $db->prepare('SELECT * FROM contracts WHERE id = ?'); $s->execute([$id]);
         $r = $s->fetch(); return $r ? $decodeContract($r) : null;
     };
+    $signersOf = function (string $requestId, bool $full = true) use ($db): array {
+        $cols = $full ? '*' : 'id, idx, name, quality, email, party, organisme, status, viewed_at, signed_at, emailed_at, reminders, last_reminder_at';
+        $s = $db->prepare("SELECT $cols FROM signers WHERE request_id = ? ORDER BY idx"); $s->execute([$requestId]);
+        return $s->fetchAll();
+    };
+    $withSigners = fn(array $r) => array_merge($decode($r, ['snapshot']), ['signers' => $signersOf($r['id'])]);
+    $summary = function () use ($db, $decodeContract, $signersOf) {
+        $reqs = $db->query('SELECT id, contract_id, kind, amend_no, version, status, created_at, expires_at, viewed_at, signed_at, signer_name FROM sign_requests')->fetchAll();
+        foreach ($reqs as &$r) $r['signers'] = $signersOf($r['id'], false);
+        return [
+            'contracts' => array_map($decodeContract, $db->query('SELECT * FROM contracts')->fetchAll()),
+            'requests' => $reqs,
+            'changes' => array_map(fn($r) => array_merge($r, ['handled' => (bool)$r['handled']]), $db->query('SELECT * FROM change_requests')->fetchAll()),
+        ];
+    };
+    $pendingSigner = function (string $id) use ($db): array {
+        $s = $db->prepare("SELECT s.*, r.snapshot, r.contract_id, r.status AS rstatus, r.expires_at FROM signers s JOIN sign_requests r ON r.id = s.request_id WHERE s.id = ?");
+        $s->execute([$id]); $sg = $s->fetch();
+        if (!$sg) throw new ApiError('Signataire introuvable.', 404);
+        if ($sg['rstatus'] !== 'en_attente' || $sg['expires_at'] < now()) throw new ApiError("Ce lien n'est plus actif.");
+        if ($sg['status'] === 'signe') throw new ApiError('Ce signataire a déjà signé.');
+        return $sg;
+    };
     $jsonText = function ($v): string {
         $t = json_encode($v, JSON_FLAGS);
         if ($t === false || strlen($t) > 3_000_000) throw new ApiError('Données invalides ou trop volumineuses.');
@@ -310,7 +361,7 @@ try {
         case 'contract_save':
             $c = $in['contract'] ?? [];
             $id = (string)($c['id'] ?? '');
-            $status = in_array($c['status'] ?? '', ['brouillon', 'envoye', 'a_renvoyer', 'modification_demandee', 'signe'], true) ? $c['status'] : 'brouillon';
+            $status = in_array($c['status'] ?? '', ['brouillon', 'envoye', 'a_renvoyer', 'modification_demandee', 'signe', 'avenant', 'avenant_envoye'], true) ? $c['status'] : 'brouillon';
             $isTest = !empty($c['is_test']) ? 1 : 0;
             if ($id && $contract($id)) {
                 $db->prepare('UPDATE contracts SET ref = ?, status = ?, version = ?, data = ?, is_test = ?, updated_at = ? WHERE id = ?')
@@ -327,21 +378,105 @@ try {
 
         case 'requests_list':
             $s = $db->prepare('SELECT * FROM sign_requests WHERE contract_id = ? ORDER BY created_at DESC'); $s->execute([(string)($in['contractId'] ?? '')]);
-            out(array_map(fn($r) => $decode($r, ['snapshot']), $s->fetchAll()));
+            out(array_map($withSigners, $s->fetchAll()));
         case 'request_create':
             $cid = (string)($in['contractId'] ?? '');
-            if (!$contract($cid)) throw new ApiError('Contrat introuvable.', 404);
-            $snap = $jsonText($in['snapshot'] ?? null);
+            $c = $contract($cid);
+            if (!$c) throw new ApiError('Contrat introuvable.', 404);
+            $snapArr = $in['snapshot'] ?? null;
+            if (!is_array($snapArr) || !is_array($snapArr['data'] ?? null)) throw new ApiError('Contenu invalide.');
+            $snap = $jsonText($snapArr);
             $hash = (string)($in['docHash'] ?? '');
             if (!preg_match('/^[0-9a-f]{64}$/', $hash)) throw new ApiError('Empreinte invalide.');
+            // Après la signature du contrat, tout nouvel envoi est un avenant numéroté.
+            $s = $db->prepare("SELECT kind, COUNT(*) n FROM sign_requests WHERE contract_id = ? AND status = 'signe' GROUP BY kind"); $s->execute([$cid]);
+            $counts = array_column($s->fetchAll(), 'n', 'kind');
+            $kind = !empty($counts['contrat']) ? 'avenant' : 'contrat';
+            $amendNo = $kind === 'avenant' ? (int)($counts['avenant'] ?? 0) + 1 : null;
+            if (($snapArr['kind'] ?? 'contrat') !== $kind || ($kind === 'avenant' && (int)($snapArr['number'] ?? 0) !== $amendNo)) {
+                throw new ApiError($kind === 'avenant' ? "Le contrat est déjà signé : rechargez la page pour rédiger l'avenant n°$amendNo." : 'Type de document incohérent : rechargez la page.', 409);
+            }
+            // Signataires : représentant de l'organisateur, puis signataires supplémentaires.
+            $d = $snapArr['data'];
+            $list = [['name' => $d['org']['representant'] ?? '', 'quality' => $d['org']['qualite'] ?? '', 'email' => $d['org']['email'] ?? '', 'party' => 'organisateur', 'organisme' => $d['org']['nom'] ?? '']];
+            foreach (array_slice(is_array($d['signataires'] ?? null) ? $d['signataires'] : [], 0, 8) as $x) {
+                $tiers = ($x['partie'] ?? '') === 'tiers';
+                $list[] = ['name' => $x['nom'] ?? '', 'quality' => $x['qualite'] ?? '', 'email' => $x['email'] ?? '', 'party' => $tiers ? 'tiers' : 'organisateur',
+                    'organisme' => $tiers ? ($x['organisme'] ?? '') : ($d['org']['nom'] ?? '')];
+            }
             $db->beginTransaction();
             $db->prepare("UPDATE sign_requests SET status = 'revoque' WHERE contract_id = ? AND status = 'en_attente'")->execute([$cid]);
             $id = uuid4();
-            $db->prepare('INSERT INTO sign_requests(id, contract_id, token, version, snapshot, doc_hash, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?)')
-                ->execute([$id, $cid, b64u_enc(random_bytes(24)), (int)($in['version'] ?? 1), $snap, $hash, now(), gmdate('Y-m-d\TH:i:s\Z', time() + 60 * 86400)]);
+            $db->prepare('INSERT INTO sign_requests(id, contract_id, token, version, snapshot, doc_hash, created_at, expires_at, kind, amend_no) VALUES(?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$id, $cid, 'req_' . b64u_enc(random_bytes(24)), (int)($in['version'] ?? 1), $snap, $hash, now(), gmdate('Y-m-d\TH:i:s\Z', time() + 60 * 86400), $kind, $amendNo]);
+            $ins = $db->prepare('INSERT INTO signers(id, request_id, idx, token, name, quality, email, party, organisme) VALUES(?,?,?,?,?,?,?,?,?)');
+            foreach ($list as $i => $x) {
+                $ins->execute([uuid4(), $id, $i, b64u_enc(random_bytes(24)), mb_substr(trim((string)$x['name']), 0, 200), mb_substr(trim((string)$x['quality']), 0, 200),
+                    mb_substr(trim((string)$x['email']), 0, 200), $x['party'], mb_substr(trim((string)$x['organisme']), 0, 200)]);
+            }
             $db->commit();
+            public_base();
             $s = $db->prepare('SELECT * FROM sign_requests WHERE id = ?'); $s->execute([$id]);
-            out($decode($s->fetch(), ['snapshot']));
+            out($withSigners($s->fetch()));
+
+        // --- e-mails aux signataires
+        case 'request_email':
+            $subject = trim(str_replace(["\r", "\n"], ' ', (string)($in['subject'] ?? '')));
+            $body = trim((string)($in['body'] ?? ''));
+            if ($subject === '' || mb_strlen($body) < 10) throw new ApiError('Objet ou message vide.');
+            if (mb_strlen($body) > 10000 || mb_strlen($subject) > 250) throw new ApiError('Message trop long.');
+            $results = [];
+            $self = smtp_config()['from'] ?: (settings_data()['emailNotification'] ?? '');
+            foreach ((array)($in['signers'] ?? []) as $x) {
+                $sg = $pendingSigner((string)($x['id'] ?? ''));
+                $email = trim((string)($x['email'] ?? $sg['email']));
+                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $results[] = ['id' => $sg['id'], 'ok' => false, 'error' => 'Adresse e-mail invalide.']; continue; }
+                if ($email !== $sg['email']) { $db->prepare('UPDATE signers SET email = ? WHERE id = ?')->execute([$email, $sg['id']]); $sg['email'] = $email; }
+                $r = ['id' => $sg['request_id'], 'contract_id' => $sg['contract_id'], 'snapshot' => $sg['snapshot']];
+                $res = send_sign_email($r, $sg, $subject, $body, 'envoi', !empty($in['copy']) && $self ? ['bcc' => [$self]] : []);
+                $results[] = ['id' => $sg['id'], 'email' => $email] + $res;
+            }
+            if (!$results) throw new ApiError('Aucun destinataire sélectionné.');
+            out($results);
+        case 'request_remind':
+            $sg = $pendingSigner((string)($in['signerId'] ?? ''));
+            if (!filter_var($sg['email'], FILTER_VALIDATE_EMAIL)) throw new ApiError('Pas d\'adresse e-mail pour ce signataire.');
+            [$subject, $body] = reminder_text($sg, json_decode($sg['snapshot'], true) ?: [], settings_data());
+            $res = send_sign_email(['id' => $sg['request_id'], 'contract_id' => $sg['contract_id'], 'snapshot' => $sg['snapshot']], $sg, $subject, $body . "\n\n{lien}", 'relance');
+            if (!$res['ok']) throw new ApiError('Envoi impossible : ' . $res['error']);
+            out(true);
+        case 'emails_list':
+            $s = $db->prepare('SELECT * FROM email_log WHERE contract_id = ? ORDER BY at DESC LIMIT 100'); $s->execute([(string)($in['contractId'] ?? '')]);
+            out($s->fetchAll());
+
+        // --- configuration e-mail, relances, tâche planifiée, agenda
+        case 'mail_get':
+            $base = public_base();
+            out([
+                'smtp' => smtp_config(), 'reminders' => reminder_config(),
+                'cron' => ['url' => $base . 'cron.php?k=' . meta_secret('cron_key'), 'command' => '/usr/bin/php ' . __DIR__ . '/cron.php', 'last' => meta_get('last_cron')],
+                'agenda' => ['url' => $base . 'agenda.php?k=' . meta_secret('agenda_key')],
+                'log' => $db->query('SELECT * FROM email_log ORDER BY at DESC LIMIT 15')->fetchAll(),
+            ]);
+        case 'mail_save':
+            if (isset($in['smtp']) && is_array($in['smtp'])) smtp_save($in['smtp']);
+            if (isset($in['reminders']) && is_array($in['reminders'])) meta_set('reminders', json_encode(array_intersect_key($in['reminders'], REMINDER_DEFAULTS)));
+            out(['smtp' => smtp_config(), 'reminders' => reminder_config()]);
+        case 'mail_test':
+            $to = trim((string)($in['to'] ?? ''));
+            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) throw new ApiError('Adresse de test invalide.');
+            $res = send_mail([$to], 'Test d\'envoi – CREANYX Contrats', "Bonjour,\n\nCet e-mail confirme que l'outil de contrats CREANYX peut envoyer des e-mails depuis votre adresse.\n\nCREANYX Contrats",
+                email_html("Bonjour,\n\nCet e-mail confirme que l'outil de contrats CREANYX peut envoyer des e-mails depuis votre adresse.", null, '', settings_data()), ['log' => ['kind' => 'test']]);
+            if (!$res['ok']) throw new ApiError('Échec : ' . $res['error']);
+            out(['via' => smtp_config()['configured'] ? 'smtp' : 'mail']);
+        case 'secret_renew':
+            $k = ['agenda' => 'agenda_key', 'cron' => 'cron_key'][(string)($in['which'] ?? '')] ?? null;
+            if (!$k) throw new ApiError('Clé inconnue.');
+            meta_secret($k, true);
+            out(true);
+        case 'reminders_run':
+            out(run_reminders(true));
+
         case 'request_revoke':
             $db->prepare("UPDATE sign_requests SET status = 'revoque' WHERE id = ? AND status = 'en_attente'")->execute([(string)($in['id'] ?? '')]);
             out(true);
@@ -357,7 +492,8 @@ try {
             out([
                 'exportedAt' => now(),
                 'contracts' => array_map($decodeContract, $db->query('SELECT * FROM contracts')->fetchAll()),
-                'requests' => array_map(fn($r) => $decode($r, ['snapshot']), $db->query('SELECT * FROM sign_requests')->fetchAll()),
+                'requests' => array_map($withSigners, $db->query('SELECT * FROM sign_requests')->fetchAll()),
+                'emails' => $db->query('SELECT * FROM email_log')->fetchAll(),
                 'changes' => $db->query('SELECT * FROM change_requests')->fetchAll(),
                 'settings' => json_decode($db->query('SELECT data FROM settings WHERE id = 1')->fetchColumn() ?: '{}'),
             ]);
@@ -368,13 +504,17 @@ try {
             if (meta_get('last_archive_run') !== gmdate('Y-m-d')) {
                 try { $archived = archive_run(); } catch (Throwable $e) { $archiveError = $e->getMessage(); error_log('[crx] archive: ' . $archiveError); }
             }
-            out([
-                'contracts' => array_map($decodeContract, $db->query('SELECT * FROM contracts')->fetchAll()),
-                'requests' => $db->query('SELECT id, contract_id, version, status, created_at, expires_at, viewed_at, signed_at, signer_name FROM sign_requests')->fetchAll(),
-                'changes' => array_map(fn($r) => array_merge($r, ['handled' => (bool)$r['handled']]), $db->query('SELECT * FROM change_requests')->fetchAll()),
-                'archived' => $archived, 'archiveError' => $archiveError,
+            public_base();
+            $reminders = null;
+            try { $reminders = run_reminders(); } catch (Throwable $e) { error_log('[crx] relances: ' . $e->getMessage()); }
+            out($summary() + [
+                'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders,
+                'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
                 'archives' => class_exists('ZipArchive') ? archive_list() : [],
             ]);
+
+        case 'overview':
+            out($summary());
 
         // --- archives
         case 'archives_list':
@@ -436,30 +576,4 @@ try {
 } catch (Throwable $e) {
     error_log('[crx] ' . $e->getMessage());
     out('Erreur serveur : ' . $e->getMessage(), 500);
-}
-
-// ------------------------------------------------------------------ notifications e-mail
-
-function settings_data(): array {
-    $v = db()->query('SELECT data FROM settings WHERE id = 1')->fetchColumn();
-    return $v ? (json_decode($v, true) ?: []) : [];
-}
-function send_notification(string $subject, string $body): void {
-    $s = settings_data();
-    $to = trim((string)($s['emailNotification'] ?? ''));
-    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
-    $host = preg_replace('/^www\./', '', strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost')));
-    $headers = "From: CREANYX Contrats <no-reply@$host>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-    @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
-}
-function test_prefix(array $snap): string { return !empty($snap['data']['test']) ? '[TEST] ' : ''; }
-function notify_signature(array $r, string $name): void {
-    $snap = json_decode($r['snapshot'], true);
-    send_notification(test_prefix($snap) . "Contrat signé – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
-        "Bonne nouvelle : le contrat {$snap['ref']} (version {$r['version']}) a été signé par $name le " . date('d/m/Y à H:i') . ".\n\nLe PDF signé est disponible dans l'outil de gestion.");
-}
-function notify_change(array $r, string $msg): void {
-    $snap = json_decode($r['snapshot'], true);
-    send_notification(test_prefix($snap) . "Demande de modification – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
-        "Le client demande une modification du contrat {$snap['ref']} :\n\n$msg\n\nModifiez le contrat dans l'outil puis renvoyez-le pour signature.");
 }

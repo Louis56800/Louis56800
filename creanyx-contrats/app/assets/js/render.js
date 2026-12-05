@@ -14,12 +14,37 @@ function blockHTML(b) {
   return '';
 }
 
+const refLine = (doc) => (doc.kind === 'avenant' ? `Réf. ${doc.displayRef} – ` : (doc.ref ? `Réf. ${doc.ref} – version ${doc.version} – ` : ''));
+const docSigners = (doc) => doc.signers || [{ ...doc.buyerSign, party: 'organisateur' }];
+
 /**
- * @param doc  résultat de buildContract
+ * Normalise une demande de signature (serveur ou archive) pour le rendu :
+ * { signedAt, complete, signers: [{ name, qualite, email, signature, signedAt, viewedAt, ip, userAgent } | null], audit }.
+ * Les anciennes demandes (un seul signataire, champs intégrés) sont reprises telles quelles.
+ */
+export function signedFromRequest(req, fmt) {
+  const list = req.signers?.length ? req.signers : [{
+    name: req.signer_name, quality: req.signer_quality, email: req.signer_email, signature_png: req.signature_png,
+    signed_at: req.signed_at, viewed_at: req.viewed_at, signer_ip: req.signer_ip, signer_ua: req.signer_ua, status: req.status === 'signe' ? 'signe' : 'en_attente',
+  }];
+  return {
+    complete: req.status === 'signe',
+    signedAt: req.status === 'signe' ? fmt(req.signed_at) : '',
+    signers: list.map((x) => (x.status === 'signe' ? {
+      name: x.name, qualite: x.quality, email: x.email, signature: x.signature_png, signedAt: fmt(x.signed_at),
+      viewedAt: fmt(x.viewed_at), ip: x.signer_ip, userAgent: x.signer_ua, organisme: x.organisme,
+    } : null)),
+    audit: { hash: req.doc_hash, requestId: req.id, createdAt: fmt(req.created_at) },
+  };
+}
+
+/**
+ * @param doc  résultat de buildContract / buildAvenant
  * @param img  { logo, signature } (URL ou data URL)
- * @param signed  { name, qualite, signature, signedAt } facultatif
+ * @param signed  résultat de signedFromRequest (facultatif)
  */
 export function contractHTML(doc, img, signed = null) {
+  const sg = docSigners(doc);
   return `
   <article class="paper ${doc.test ? 'is-test' : ''}">
     ${doc.test ? '<div class="c-test-banner">🧪 CONTRAT DE TEST – SPÉCIMEN SANS VALEUR JURIDIQUE</div>' : ''}
@@ -37,24 +62,30 @@ export function contractHTML(doc, img, signed = null) {
       </div>
     </header>
     <h1 class="c-title">${esc(doc.title)}</h1>
-    <div class="c-meta">${doc.ref ? `Réf. ${esc(doc.ref)} – version ${doc.version} – ` : ''}Rédigé le ${esc(doc.redaction)}</div>
+    <div class="c-meta">${esc(refLine(doc))}Rédigé le ${esc(doc.redaction)}</div>
     ${doc.intro.slice(0, 3).map(blockHTML).join('')}
     ${doc.intro.slice(3).map(blockHTML).join('')}
     <table class="c-recap">${doc.recap.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+    ${(doc.afterRecap || []).map(blockHTML).join('')}
     ${doc.articles.map((a) => `<section class="c-art"><h2>${esc(a.title)}</h2>${a.blocks.map(blockHTML).join('')}</section>`).join('')}
     <section class="c-sign">
-      <p>Fait à ${esc(doc.lieuSignature)}${signed?.signedAt ? `, le ${esc(signed.signedAt)}` : ''}, par voie électronique.</p>
+      <p>Fait à ${esc(doc.lieuSignature)}${signed?.signedAt ? `, le ${esc(signed.signedAt)}` : ''}, par voie électronique, en ${sg.length + 1} exemplaires électroniques.</p>
       <div class="c-sign-grid">
         <div>
           <div class="c-strong">Pour CREANYX</div>
           <div class="c-small">${esc(doc.sellerSign.name)}, ${esc(doc.sellerSign.qualite)}</div>
           <div class="c-sign-box"><img src="${esc(img.signature)}" alt="Signature CREANYX"><img class="c-sign-logo" src="${esc(img.logo)}" alt=""></div>
         </div>
-        <div>
-          <div class="c-strong">Pour ${esc(doc.buyerSign.company)}</div>
-          <div class="c-small">${esc(signed?.name || doc.buyerSign.name)}${(signed?.qualite || doc.buyerSign.qualite) ? `, ${esc(signed?.qualite || doc.buyerSign.qualite)}` : ''}</div>
-          <div class="c-sign-box">${signed?.signature ? `<img src="${esc(signed.signature)}" alt="Signature organisateur">` : '<span class="c-placeholder">Signature électronique de l\'organisateur</span>'}</div>
-        </div>
+        ${sg.map((p, i) => {
+    const x = signed?.signers?.[i];
+    const qual = x?.qualite || p.qualite;
+    return `<div>
+          <div class="c-strong">Pour ${esc(p.company)}${p.party === 'tiers' ? ' <span class="c-small">(partie intervenante)</span>' : ''}</div>
+          <div class="c-small">${esc(x?.name || p.name)}${qual ? `, ${esc(qual)}` : ''}</div>
+          <div class="c-sign-box">${x?.signature ? `<img src="${esc(x.signature)}" alt="Signature ${esc(x.name)}">` : '<span class="c-placeholder">Signature électronique</span>'}</div>
+          ${x ? `<div class="c-small">Signé le ${esc(x.signedAt)}</div>` : ''}
+        </div>`;
+  }).join('')}
       </div>
     </section>
     <footer class="c-foot">${esc(doc.footer)}</footer>
@@ -103,7 +134,7 @@ export function contractPDF(doc, img, signed = null) {
   });
   content.push({ text: doc.title.toUpperCase(), style: 'title', margin: [0, 22, 0, 4] });
   content.push({
-    text: `${doc.ref ? `Réf. ${doc.ref} – version ${doc.version} – ` : ''}Rédigé le ${doc.redaction}`,
+    text: `${refLine(doc)}Rédigé le ${doc.redaction}`,
     style: 'tiny', alignment: 'center', margin: [0, 0, 0, 12],
   });
   doc.intro.forEach((b) => content.push(blockPDF(b)));
@@ -119,49 +150,41 @@ export function contractPDF(doc, img, signed = null) {
     },
     margin: [0, 4, 0, 14],
   });
+  (doc.afterRecap || []).forEach((b) => content.push(blockPDF(b)));
   doc.articles.forEach((a) => {
     content.push({ text: a.title, style: 'h2', margin: [0, 8, 0, 4], headlineLevel: 1 });
     a.blocks.forEach((b) => content.push(blockPDF(b)));
   });
 
   const signedAt = signed?.signedAt;
+  const cells = [{
+    stack: [
+      { text: 'Pour CREANYX', style: 'party' },
+      { text: `${doc.sellerSign.name}, ${doc.sellerSign.qualite}`, style: 'tiny', margin: [0, 0, 0, 6] },
+      { columns: [{ image: img.signature, width: 130 }, { image: img.logo, width: 55, margin: [8, 4, 0, 0] }] },
+    ],
+  }];
+  docSigners(doc).forEach((p, i) => {
+    const x = signed?.signers?.[i];
+    cells.push({
+      stack: [
+        { text: `Pour ${p.company}${p.party === 'tiers' ? ' (partie intervenante)' : ''}`, style: 'party' },
+        { text: [x?.name || p.name, x?.qualite || p.qualite].filter(Boolean).join(', ') || ' ', style: 'tiny', margin: [0, 0, 0, 6] },
+        x?.signature ? { image: x.signature, fit: [190, 75] } : { text: 'Signature :\n\n\n', style: 'tiny', color: '#999999' },
+        x ? { text: `Signé électroniquement le ${x.signedAt}`, style: 'tiny', color: '#555555', margin: [0, 4, 0, 0] } : '',
+      ],
+    });
+  });
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 2) {
+    rows.push({ unbreakable: true, columns: [{ width: '*', ...cells[i] }, cells[i + 1] ? { width: '*', ...cells[i + 1] } : { width: '*', text: '' }], columnGap: 30, margin: [0, 0, 0, 14] });
+  }
   content.push({
-    unbreakable: true,
+    unbreakable: cells.length <= 2,
     margin: [0, 16, 0, 0],
     stack: [
-      { text: `Fait à ${doc.lieuSignature}${signedAt ? `, le ${signedAt}` : ''}, par voie électronique.`, style: 'body', margin: [0, 0, 0, 10] },
-      {
-        columns: [
-          {
-            width: '*',
-            stack: [
-              { text: 'Pour CREANYX', style: 'party' },
-              { text: `${doc.sellerSign.name}, ${doc.sellerSign.qualite}`, style: 'tiny', margin: [0, 0, 0, 6] },
-              {
-                columns: [
-                  { image: img.signature, width: 130 },
-                  { image: img.logo, width: 55, margin: [8, 4, 0, 0] },
-                ],
-              },
-            ],
-          },
-          {
-            width: '*',
-            stack: [
-              { text: `Pour ${doc.buyerSign.company}`, style: 'party' },
-              {
-                text: [signed?.name || doc.buyerSign.name, signed?.qualite || doc.buyerSign.qualite].filter(Boolean).join(', ') || ' ',
-                style: 'tiny', margin: [0, 0, 0, 6],
-              },
-              signed?.signature
-                ? { image: signed.signature, fit: [190, 75] }
-                : { text: 'Signature :\n\n\n', style: 'tiny', color: '#999999' },
-              signed ? { text: `Signé électroniquement le ${signed.signedAt}`, style: 'tiny', color: '#555555', margin: [0, 4, 0, 0] } : '',
-            ],
-          },
-        ],
-        columnGap: 30,
-      },
+      { text: `Fait à ${doc.lieuSignature}${signedAt ? `, le ${signedAt}` : ''}, par voie électronique, en ${cells.length} exemplaires électroniques.`, style: 'body', margin: [0, 0, 0, 10] },
+      ...rows,
     ],
   });
 
@@ -169,40 +192,44 @@ export function contractPDF(doc, img, signed = null) {
     const a = signed.audit;
     content.push({ text: 'Certificat de signature électronique', style: 'title', pageBreak: 'before', margin: [0, 0, 0, 12] });
     content.push({ text: 'Dossier de preuve établi conformément aux articles 1366 et 1367 du Code civil (signature électronique simple au sens du règlement (UE) n° 910/2014 « eIDAS »).', style: 'body', margin: [0, 0, 0, 10] });
-    content.push({
-      table: {
-        widths: [160, '*'],
-        body: [
-          ['Document', `${doc.title} – réf. ${doc.ref} – version ${doc.version}`],
-          ['Empreinte SHA-256 du contenu', a.hash],
-          ['Identifiant de la demande', a.requestId || '—'],
-          ['Lien émis le', a.createdAt || '—'],
-          ['Document consulté le', a.viewedAt || '—'],
-          ['Signataire', `${signed.name}${signed.qualite ? `, ${signed.qualite}` : ''}`],
-          ['E-mail déclaré', signed.email || '—'],
-          ['Organisme', doc.buyerSign.company],
-          ['Signé le', signed.signedAt],
-          ['Adresse IP', a.ip || '—'],
-          ['Navigateur', a.userAgent || '—'],
-          ['Consentement', "Le signataire a coché « J'ai lu l'intégralité du contrat et j'en accepte les termes » avant de signer."],
-        ].map(([k, v]) => [{ text: k, style: 'recapKey' }, { text: String(v), style: 'recapVal' }]),
-      },
-      layout: 'lightHorizontalLines',
+    const table = (body) => ({
+      table: { widths: [160, '*'], body: body.map(([k, v]) => [{ text: k, style: 'recapKey' }, { text: String(v ?? '—'), style: 'recapVal' }]) },
+      layout: 'lightHorizontalLines', margin: [0, 0, 0, 12],
     });
-    content.push({ text: "L'empreinte SHA-256 identifie de manière unique le contenu du contrat présenté au signataire ; toute modification ultérieure du contenu produirait une empreinte différente.", style: 'tiny', margin: [0, 10, 0, 0] });
+    content.push(table([
+      ['Document', `${doc.title} – ${doc.kind === 'avenant' ? `réf. ${doc.displayRef}` : `réf. ${doc.ref} – version ${doc.version}`}`],
+      ['Empreinte SHA-256 du contenu', a.hash],
+      ['Identifiant de la demande', a.requestId || '—'],
+      ['Liens émis le', a.createdAt || '—'],
+      ['Statut', signed.complete ? `Signé par toutes les parties (${signedAt})` : 'Signatures en cours'],
+    ]));
+    docSigners(doc).forEach((p, i) => {
+      const x = signed.signers?.[i];
+      content.push({ text: `Signataire ${i + 1} – ${p.company}${p.party === 'tiers' ? ' (partie intervenante)' : ''}`, style: 'h2', margin: [0, 4, 0, 4] });
+      content.push(table(x ? [
+        ['Nom', `${x.name}${x.qualite ? `, ${x.qualite}` : ''}`],
+        ['E-mail déclaré', x.email || '—'],
+        ['Document consulté le', x.viewedAt || '—'],
+        ['Signé le', x.signedAt],
+        ['Adresse IP', x.ip || '—'],
+        ['Navigateur', x.userAgent || '—'],
+        ['Consentement', `Le signataire a coché « J'ai lu l'intégralité du document et j'en accepte les termes » avant de signer, via un lien personnel.`],
+      ] : [['Statut', 'Non signé']]));
+    });
+    content.push({ text: "L'empreinte SHA-256 identifie de manière unique le contenu présenté aux signataires ; toute modification ultérieure du contenu produirait une empreinte différente.", style: 'tiny', margin: [0, 6, 0, 0] });
   }
 
   return {
     watermark: doc.test ? { text: 'SPÉCIMEN – TEST', color: '#b3261e', opacity: 0.12, bold: true, angle: -45 } : undefined,
     pageSize: 'A4',
     pageMargins: [50, 45, 50, 55],
-    info: { title: `${doc.title} – ${doc.ref}`, author: 'CREANYX', subject: doc.buyerSign.company },
+    info: { title: `${doc.title} – ${doc.displayRef || doc.ref}`, author: 'CREANYX', subject: doc.buyerSign.company },
     content,
     footer: (page, count) => ({
       margin: [50, 15, 50, 0],
       columns: [
         { text: doc.footer, style: 'foot', width: '*' },
-        { text: `${doc.ref ? `${doc.ref} v${doc.version} – ` : ''}${page}/${count}`, style: 'foot', alignment: 'right', width: 90 },
+        { text: `${doc.kind === 'avenant' ? `${doc.displayRef} – ` : (doc.ref ? `${doc.ref} v${doc.version} – ` : '')}${page}/${count}`, style: 'foot', alignment: 'right', width: 90 },
       ],
     }),
     defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.25, color: '#1a1a1a' },
@@ -242,5 +269,5 @@ export function pdfBlob(def) {
 
 export function fileName(doc, suffix = '') {
   const safe = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  return `${doc.test ? 'TEST_' : ''}Contrat_${safe(doc.ref || 'CREANYX')}_${safe(doc.buyerSign.company)}${suffix}.pdf`;
+  return `${doc.test ? 'TEST_' : ''}${doc.kind === 'avenant' ? `Avenant${doc.number}` : 'Contrat'}_${safe(doc.ref || 'CREANYX')}_${safe(doc.buyerSign.company)}${suffix}.pdf`;
 }

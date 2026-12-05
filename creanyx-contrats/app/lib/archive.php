@@ -62,10 +62,16 @@ function archive_run(): int {
         foreach ($contracts as $c) {
             $data = json_decode($c['data'], true) ?: [];
             $s = $db->prepare('SELECT * FROM sign_requests WHERE contract_id = ? ORDER BY created_at'); $s->execute([$c['id']]);
-            $requests = array_map(function ($r) { $r['snapshot_json'] = $r['snapshot']; unset($r['snapshot']); return $r; }, $s->fetchAll());
+            $sg = $db->prepare('SELECT * FROM signers WHERE request_id = ? ORDER BY idx');
+            $requests = array_map(function ($r) use ($sg) {
+                $r['snapshot_json'] = $r['snapshot']; unset($r['snapshot']);
+                $sg->execute([$r['id']]); $r['signers'] = $sg->fetchAll();
+                return $r;
+            }, $s->fetchAll());
             $s = $db->prepare('SELECT * FROM change_requests WHERE contract_id = ? ORDER BY created_at'); $s->execute([$c['id']]);
             $changes = $s->fetchAll();
-            $signed = array_values(array_filter($requests, fn($r) => $r['status'] === 'signe'));
+            $signed = array_values(array_filter($requests, fn($r) => $r['status'] === 'signe' && ($r['kind'] ?? 'contrat') === 'contrat'));
+            $amends = count(array_filter($requests, fn($r) => $r['status'] === 'signe' && ($r['kind'] ?? '') === 'avenant'));
             $file = archive_safe(($c['ref'] ?: $c['id']) . '_' . ($data['org']['nom'] ?? '')) . '.json';
             $payload = [
                 'format' => 'creanyx-contrat-archive/1',
@@ -81,7 +87,7 @@ function archive_run(): int {
                 'id' => $c['id'], 'ref' => $c['ref'], 'file' => $file, 'status' => $c['status'],
                 'client' => $data['org']['nom'] ?? '', 'prestation' => $data['presta']['titre'] ?? '',
                 'date' => $c['_last'], 'montant' => (float)($data['prix']['montant'] ?? 0),
-                'signed_at' => $signed ? end($signed)['signed_at'] : null, 'signer' => $signed ? end($signed)['signer_name'] : null,
+                'signed_at' => $signed ? end($signed)['signed_at'] : null, 'signer' => $signed ? end($signed)['signer_name'] : null, 'avenants' => $amends,
             ];
             $written[$c['id']] = $file;
         }
