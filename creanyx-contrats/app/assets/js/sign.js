@@ -1,10 +1,11 @@
 // Page publique de signature (ouverte par le client via le lien secret).
 
-import { store } from './store.js';
-import { buildFromSnapshot } from './contract.js';
-import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js';
-import { esc, canonicalJSON, sha256Hex, urlToDataURL } from './util.js';
+import { store } from './store.js?v=dev';
+import { buildFromSnapshot } from './contract.js?v=dev';
+import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js?v=dev';
+import { esc, canonicalJSON, sha256Hex, urlToDataURL } from './util.js?v=dev';
 
+window.__crxStarted = true;
 const root = document.getElementById('root');
 const token = decodeURIComponent(window.location.hash.replace(/^#/, '').trim());
 const IMG = { logo: new URL('../img/logo.png', import.meta.url).toString(), signature: new URL('../img/signature.png', import.meta.url).toString() };

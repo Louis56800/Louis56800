@@ -1,3 +1,4 @@
 dist/
 app/lib/setup-code.php
 app/data/
+app/lib/version.php

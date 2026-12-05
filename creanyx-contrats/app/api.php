@@ -216,7 +216,8 @@ try {
 
     switch ($action) {
         case 'auth_status':
-            out(['installed' => is_installed(), 'authenticated' => !empty($_SESSION['auth']),
+            $ver = @include __DIR__ . '/lib/version.php';
+            out(['version' => is_string($ver) ? $ver : 'dev', 'installed' => is_installed(), 'authenticated' => !empty($_SESSION['auth']),
                 'passwordOk' => !empty($_SESSION['pwd_ok']), 'enroll' => !empty($_SESSION['enroll']) && can_enroll(), 'passkeys' => is_installed() ? count(passkey_list()) : 0]);
 
         case 'setup':

@@ -1,7 +1,7 @@
 // Rendus du contrat : HTML (aperçu à l'écran) et PDF (pdfmake).
 
-import { esc } from './util.js';
-import { richSegments as rich } from './contract.js';
+import { esc } from './util.js?v=dev';
+import { richSegments as rich } from './contract.js?v=dev';
 
 function richHTML(text) {
   return rich(text).map((s) => (s.bold ? `<strong>${esc(s.text)}</strong>` : esc(s.text))).join('');

@@ -1,6 +1,6 @@
 // Accès aux données : API PHP hébergée avec l'outil (api.php), sur creanyx.fr.
 
-import { DEFAULT_SETTINGS } from './contract.js';
+import { DEFAULT_SETTINGS } from './contract.js?v=dev';
 
 const API = new URL('../../api.php', import.meta.url).toString();
 

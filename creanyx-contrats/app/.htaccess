@@ -11,6 +11,13 @@ DirectoryIndex index.html
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 </IfModule>
+# Toujours vérifier la dernière version des fichiers de l'outil (pas de cache LiteSpeed / navigateur périmé)
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|webmanifest|php)$">
+    Header always set Cache-Control "no-cache"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
 # Fichiers internes jamais accessibles depuis le web
 <FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|md|sh)$">
   <IfModule mod_authz_core.c>

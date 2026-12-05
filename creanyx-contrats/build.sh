@@ -14,10 +14,14 @@ cp -r app/. "$OUT/contrat/"
 mv "$OUT/contrat/gestion" "$OUT/contrat/$SLUG"
 php -r 'echo "<?php\n// Empreinte du code d installation (usage unique).\nreturn " . var_export(password_hash($argv[1], PASSWORD_DEFAULT), true) . ";\n";' "$CODE" > "$OUT/contrat/lib/setup-code.php"
 rm -f "$OUT/contrat/lib/setup-code.example.php"
+# Numéro de version : force le rechargement de tous les fichiers après une mise à jour (caches navigateur / LiteSpeed).
+VER=$(date -u +%Y%m%d-%H%M)
+find "$OUT/contrat" -type f \( -name '*.js' -o -name '*.html' \) -exec sed -i "s/?v=dev/?v=$VER/g; s/CRX_BUILD = 'dev'/CRX_BUILD = '$VER'/; s/crx-contrats-dev/crx-contrats-$VER/" {} +
+printf "<?php\nreturn '%s';\n" "$VER" > "$OUT/contrat/lib/version.php"
 (cd "$OUT" && rm -f creanyx-contrat.zip && zip -qr creanyx-contrat.zip contrat)
 
 cat <<INFO
-Archive : $OUT/creanyx-contrat.zip
+Archive : $OUT/creanyx-contrat.zip (version $VER)
 Espace de gestion : https://creanyx.fr/contrat/$SLUG/
 Lien client type  : https://creanyx.fr/contrat/#<jeton>
 Code d'installation : $CODE

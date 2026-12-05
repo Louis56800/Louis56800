@@ -4,7 +4,7 @@
 
 import {
   parseISO, todayISO, addDays, endOfMonth, dateLongue, dateCourte, capitalize, euros, eurosEnLettres,
-} from './util.js';
+} from './util.js?v=dev';
 
 export const DEFAULT_SETTINGS = {
   forme: 'SASU',

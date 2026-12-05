@@ -2,17 +2,19 @@
 
 import {
   store, api, registerPasskey, loginWithPasskey, passkeysSupported, deviceName,
-} from './store.js';
+} from './store.js?v=dev';
 import {
   DEFAULT_SETTINGS, ORG_TYPES, PARTIES, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
-} from './contract.js';
-import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js';
+} from './contract.js?v=dev';
+import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js?v=dev';
 import {
   esc, euros, dateCourte, dateLongue, parseISO, getPath, setPath, debounce, deepClone, canonicalJSON, sha256Hex,
   urlToDataURL, uuid,
-} from './util.js';
+} from './util.js?v=dev';
 
+window.__crxStarted = true;
 const app = document.getElementById('app');
+let serverVersion = 'dev';
 const STATUS = {
   brouillon: 'Brouillon', envoye: 'Envoyé – en attente', a_renvoyer: 'Modifié – à renvoyer',
   modification_demandee: 'Modification demandée', signe: 'Signé',
@@ -1121,7 +1123,7 @@ async function viewSettings() {
       <p class="note">Téléchargez régulièrement une copie de toutes vos données (contrats, preuves de signature, réglages).</p>
       <button class="btn" id="export">⬇ Exporter toutes les données (JSON)</button>
     </div></details>
-    <div class="row"><button class="btn danger" id="logout">Se déconnecter</button></div>`;
+    <div class="row"><button class="btn danger" id="logout">Se déconnecter</button><span class="spacer"></span><span class="note">Version ${esc(serverVersion)}</span></div>`;
 
   const save = debounce(() => store.saveSettings(settings).then(() => toast('Réglages enregistrés')), 700);
   app.querySelector('#sf').addEventListener('input', (e) => { settings[e.target.dataset.k] = e.target.value; save(); });
@@ -1309,6 +1311,11 @@ function loginFlow() {
 
 async function authenticate() {
   const st = await api('auth_status');
+  serverVersion = st.version || 'dev';
+  // Fichiers du navigateur plus anciens que ceux du serveur : on propose de recharger proprement.
+  if (serverVersion !== 'dev' && window.CRX_BUILD && window.CRX_BUILD !== 'dev' && window.CRX_BUILD !== serverVersion) {
+    window.__crxStarted = false; window.crxBoot?.fail(`version du navigateur ${window.CRX_BUILD}, version du serveur ${serverVersion}`);
+  }
   if (!st.installed) { await setupFlow(); return; }
   if (st.authenticated) return;
   if (st.enroll) { await enrollFlow(); return; }
