@@ -334,6 +334,7 @@ export function buildContract(d, s, meta = {}) {
   articles.forEach((x, i) => { x.title = `Article ${i + 1} – ${x.title}`; });
 
   return {
+    test: Boolean(d.test),
     title: "Contrat de cession du droit d'exploitation d'un spectacle",
     ref: meta.ref || '',
     version: meta.version || 1,

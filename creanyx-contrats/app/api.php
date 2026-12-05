@@ -8,6 +8,7 @@ ini_set('display_errors', '0');
 ini_set('serialize_precision', '-1');
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/webauthn.php';
+require __DIR__ . '/lib/archive.php';
 
 const IDLE_TIMEOUT = 4 * 3600;      // déconnexion après 4 h d'inactivité
 const ABSOLUTE_TIMEOUT = 24 * 3600; // et au plus tard après 24 h
@@ -282,9 +283,10 @@ try {
     require_auth();
     $db = db();
     $decode = fn($row, array $jsonCols) => array_merge($row, array_combine($jsonCols, array_map(fn($c) => json_decode($row[$c] ?? 'null'), $jsonCols)));
-    $contract = function (string $id) use ($db, $decode) {
+    $decodeContract = fn($r) => array_merge($decode($r, ['data']), ['is_test' => (bool)$r['is_test']]);
+    $contract = function (string $id) use ($db, $decodeContract) {
         $s = $db->prepare('SELECT * FROM contracts WHERE id = ?'); $s->execute([$id]);
-        $r = $s->fetch(); return $r ? $decode($r, ['data']) : null;
+        $r = $s->fetch(); return $r ? $decodeContract($r) : null;
     };
     $jsonText = function ($v): string {
         $t = json_encode($v, JSON_FLAGS);
@@ -302,20 +304,21 @@ try {
             out(true);
 
         case 'contracts_list':
-            out(array_map(fn($r) => $decode($r, ['data']), $db->query('SELECT * FROM contracts ORDER BY updated_at DESC')->fetchAll()));
+            out(array_map($decodeContract, $db->query('SELECT * FROM contracts ORDER BY updated_at DESC')->fetchAll()));
         case 'contract_get':
             out($contract((string)($in['id'] ?? '')));
         case 'contract_save':
             $c = $in['contract'] ?? [];
             $id = (string)($c['id'] ?? '');
             $status = in_array($c['status'] ?? '', ['brouillon', 'envoye', 'a_renvoyer', 'modification_demandee', 'signe'], true) ? $c['status'] : 'brouillon';
+            $isTest = !empty($c['is_test']) ? 1 : 0;
             if ($id && $contract($id)) {
-                $db->prepare('UPDATE contracts SET ref = ?, status = ?, version = ?, data = ?, updated_at = ? WHERE id = ?')
-                    ->execute([(string)($c['ref'] ?? ''), $status, (int)($c['version'] ?? 1), $jsonText($c['data'] ?? []), now(), $id]);
+                $db->prepare('UPDATE contracts SET ref = ?, status = ?, version = ?, data = ?, is_test = ?, updated_at = ? WHERE id = ?')
+                    ->execute([(string)($c['ref'] ?? ''), $status, (int)($c['version'] ?? 1), $jsonText($c['data'] ?? []), $isTest, now(), $id]);
             } else {
                 $id = uuid4();
-                $db->prepare('INSERT INTO contracts(id, ref, status, version, data, created_at, updated_at) VALUES(?,?,?,?,?,?,?)')
-                    ->execute([$id, (string)($c['ref'] ?? ''), $status, (int)($c['version'] ?? 1), $jsonText($c['data'] ?? []), now(), now()]);
+                $db->prepare('INSERT INTO contracts(id, ref, status, version, data, is_test, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?)')
+                    ->execute([$id, (string)($c['ref'] ?? ''), $status, (int)($c['version'] ?? 1), $jsonText($c['data'] ?? []), $isTest, now(), now()]);
             }
             out($contract($id));
         case 'contract_delete':
@@ -353,11 +356,55 @@ try {
         case 'export':
             out([
                 'exportedAt' => now(),
-                'contracts' => array_map(fn($r) => $decode($r, ['data']), $db->query('SELECT * FROM contracts')->fetchAll()),
+                'contracts' => array_map($decodeContract, $db->query('SELECT * FROM contracts')->fetchAll()),
                 'requests' => array_map(fn($r) => $decode($r, ['snapshot']), $db->query('SELECT * FROM sign_requests')->fetchAll()),
                 'changes' => $db->query('SELECT * FROM change_requests')->fetchAll(),
                 'settings' => json_decode($db->query('SELECT data FROM settings WHERE id = 1')->fetchColumn() ?: '{}'),
             ]);
+
+        // --- vue d'ensemble
+        case 'dashboard':
+            $archived = 0; $archiveError = null;
+            if (meta_get('last_archive_run') !== gmdate('Y-m-d')) {
+                try { $archived = archive_run(); } catch (Throwable $e) { $archiveError = $e->getMessage(); error_log('[crx] archive: ' . $archiveError); }
+            }
+            out([
+                'contracts' => array_map($decodeContract, $db->query('SELECT * FROM contracts')->fetchAll()),
+                'requests' => $db->query('SELECT id, contract_id, version, status, created_at, expires_at, viewed_at, signed_at, signer_name FROM sign_requests')->fetchAll(),
+                'changes' => array_map(fn($r) => array_merge($r, ['handled' => (bool)$r['handled']]), $db->query('SELECT * FROM change_requests')->fetchAll()),
+                'archived' => $archived, 'archiveError' => $archiveError,
+                'archives' => class_exists('ZipArchive') ? archive_list() : [],
+            ]);
+
+        // --- archives
+        case 'archives_list':
+            $pending = array_map(fn($c) => ['ref' => $c['ref'], 'date' => $c['_last']], archive_candidates());
+            out(['archives' => archive_list(), 'pending' => $pending, 'zip' => class_exists('ZipArchive'), 'delayDays' => ARCHIVE_DELAY_DAYS]);
+        case 'archive_run':
+            out(['archived' => archive_run()]);
+        case 'archive_index':
+            $zip = archive_open((int)($in['year'] ?? 0));
+            $idx = json_decode($zip->getFromName('index.json') ?: '[]', true); $zip->close();
+            out($idx);
+        case 'archive_item':
+            $zip = archive_open((int)($in['year'] ?? 0));
+            $file = basename((string)($in['file'] ?? ''));
+            $raw = $zip->getFromName($file); $zip->close();
+            if ($raw === false) throw new ApiError('Contrat introuvable dans l\'archive.', 404);
+            out(json_decode($raw));
+        case 'archive_download':
+            $year = (int)($in['year'] ?? 0);
+            $path = archive_path($year);
+            if (!is_file($path)) throw new ApiError('Archive introuvable.', 404);
+            header('Content-Type: application/zip');
+            header("Content-Disposition: attachment; filename=\"contrats-$year.zip\"");
+            header('Content-Length: ' . filesize($path));
+            readfile($path); exit;
+
+        // --- contrats de test
+        case 'tests_purge':
+            $n = $db->exec('DELETE FROM contracts WHERE is_test = 1');
+            out(['deleted' => $n]);
 
         // --- sécurité du compte
         case 'security_get':
@@ -384,6 +431,8 @@ try {
     if (preg_match('/((?:Un|Une|Le) [^:]*ne peut pas.*)$/u', $m, $mm)) out($mm[1], 409);
     error_log('[crx] ' . $m);
     out('Erreur de base de données.', 500);
+} catch (RuntimeException $e) {
+    out($e->getMessage(), 400);
 } catch (Throwable $e) {
     error_log('[crx] ' . $e->getMessage());
     out('Erreur serveur : ' . $e->getMessage(), 500);
@@ -403,13 +452,14 @@ function send_notification(string $subject, string $body): void {
     $headers = "From: CREANYX Contrats <no-reply@$host>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
     @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
 }
+function test_prefix(array $snap): string { return !empty($snap['data']['test']) ? '[TEST] ' : ''; }
 function notify_signature(array $r, string $name): void {
     $snap = json_decode($r['snapshot'], true);
-    send_notification("Contrat signé – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
+    send_notification(test_prefix($snap) . "Contrat signé – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
         "Bonne nouvelle : le contrat {$snap['ref']} (version {$r['version']}) a été signé par $name le " . date('d/m/Y à H:i') . ".\n\nLe PDF signé est disponible dans l'outil de gestion.");
 }
 function notify_change(array $r, string $msg): void {
     $snap = json_decode($r['snapshot'], true);
-    send_notification("Demande de modification – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
+    send_notification(test_prefix($snap) . "Demande de modification – {$snap['ref']} – " . ($snap['data']['org']['nom'] ?? ''),
         "Le client demande une modification du contrat {$snap['ref']} :\n\n$msg\n\nModifiez le contrat dans l'outil puis renvoyez-le pour signature.");
 }

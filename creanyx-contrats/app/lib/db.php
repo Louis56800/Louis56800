@@ -27,6 +27,7 @@ function db(): PDO {
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
     migrate($pdo);
+    upgrade($pdo);
     return $pdo;
 }
 
@@ -58,18 +59,44 @@ CREATE TABLE IF NOT EXISTS change_requests (
 );
 CREATE INDEX IF NOT EXISTS cr_contract ON change_requests(contract_id);
 
--- Une demande signée est figée et indestructible.
-CREATE TRIGGER IF NOT EXISTS sr_no_update_signed BEFORE UPDATE ON sign_requests WHEN OLD.status = 'signe'
+SQL);
+}
+
+/** Évolutions du schéma, appliquées une seule fois (PRAGMA user_version). */
+function upgrade(PDO $db): void {
+    $v = (int)$db->query('PRAGMA user_version')->fetchColumn();
+    if ($v < 2) {
+        $cols = array_column($db->query('PRAGMA table_info(contracts)')->fetchAll(), 'name');
+        if (!in_array('is_test', $cols, true)) $db->exec('ALTER TABLE contracts ADD COLUMN is_test INTEGER NOT NULL DEFAULT 0');
+        $db->exec(<<<'SQL'
+DROP TRIGGER IF EXISTS sr_no_update_signed;
+DROP TRIGGER IF EXISTS sr_no_content_change;
+DROP TRIGGER IF EXISTS sr_no_delete_signed;
+DROP TRIGGER IF EXISTS c_no_delete_signed;
+-- Une demande signée est figée.
+CREATE TRIGGER sr_no_update_signed BEFORE UPDATE ON sign_requests WHEN OLD.status = 'signe'
 BEGIN SELECT RAISE(ABORT, 'Une demande signée ne peut pas être modifiée.'); END;
-CREATE TRIGGER IF NOT EXISTS sr_no_content_change BEFORE UPDATE ON sign_requests
+CREATE TRIGGER sr_no_content_change BEFORE UPDATE ON sign_requests
 WHEN NEW.snapshot IS NOT OLD.snapshot OR NEW.doc_hash IS NOT OLD.doc_hash OR NEW.token IS NOT OLD.token
 BEGIN SELECT RAISE(ABORT, 'Le contenu envoyé à la signature ne peut pas être modifié.'); END;
-CREATE TRIGGER IF NOT EXISTS sr_no_delete_signed BEFORE DELETE ON sign_requests WHEN OLD.status = 'signe'
+-- Suppression d'une demande signée : interdite, sauf contrat de test ou archivage (copie vérifiée dans le ZIP).
+CREATE TRIGGER sr_no_delete_signed BEFORE DELETE ON sign_requests
+WHEN OLD.status = 'signe'
+ AND EXISTS (SELECT 1 FROM contracts WHERE id = OLD.contract_id AND is_test = 0)
+ AND NOT EXISTS (SELECT 1 FROM meta WHERE k = 'archiving' AND v = '1')
 BEGIN SELECT RAISE(ABORT, 'Une demande signée ne peut pas être supprimée.'); END;
-CREATE TRIGGER IF NOT EXISTS c_no_delete_signed BEFORE DELETE ON contracts
-WHEN EXISTS (SELECT 1 FROM sign_requests WHERE contract_id = OLD.id AND status = 'signe')
+CREATE TRIGGER c_no_delete_signed BEFORE DELETE ON contracts
+WHEN OLD.is_test = 0
+ AND EXISTS (SELECT 1 FROM sign_requests WHERE contract_id = OLD.id AND status = 'signe')
+ AND NOT EXISTS (SELECT 1 FROM meta WHERE k = 'archiving' AND v = '1')
 BEGIN SELECT RAISE(ABORT, 'Un contrat signé ne peut pas être supprimé.'); END;
+-- Un contrat réel signé ne peut pas devenir « test » (ce qui permettrait de le supprimer).
+CREATE TRIGGER c_no_test_flip BEFORE UPDATE OF is_test ON contracts
+WHEN NEW.is_test <> OLD.is_test AND EXISTS (SELECT 1 FROM sign_requests WHERE contract_id = OLD.id)
+BEGIN SELECT RAISE(ABORT, 'Le mode test ne peut plus être changé après un envoi pour signature.'); END;
+PRAGMA user_version = 2;
 SQL);
+    }
 }
 
 function meta_get(string $k): ?string {

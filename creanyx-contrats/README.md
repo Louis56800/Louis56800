@@ -20,6 +20,34 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - le client peut demander une modification depuis le lien ; vous renvoyez une nouvelle version et l'ancien lien est désactivé.
 - E-mail de notification facultatif quand un client signe ou demande une modification.
 
+## Vue d'ensemble, contrats de test, archives
+
+- **Vue d'ensemble** (page d'accueil) :
+  - indicateurs : contrats signés dans l'année, en attente de signature, représentations à 30 jours, délai moyen de signature ;
+  - liste **À traiter**, triée par urgence ;
+  - histogramme des montants signés par mois ;
+  - prochaines représentations, échéances de paiement, activité récente.
+- **Alertes automatiques** :
+  - représentation dans moins de 14 jours alors que le contrat n'est pas signé ;
+  - modification demandée par le client ;
+  - contrat à renvoyer ;
+  - lien qui expire bientôt ;
+  - lien jamais ouvert après 3 jours, ou ouvert mais non signé après 5 jours ;
+  - brouillon proche de la date ;
+  - échéance de paiement dépassée.
+- **Contrats de test** (bouton 🧪) :
+  - référence `TEST-AAAA-NNN` ;
+  - filigrane « SPÉCIMEN » sur l'aperçu, le PDF et la page client ;
+  - exclus des statistiques ;
+  - supprimables même signés, et supprimés automatiquement après un an ;
+  - un contrat réel ne peut plus passer en test une fois envoyé.
+- **Archivage annuel** :
+  - un contrat dont la dernière représentation date de plus d'un an est déplacé dans `contrats-AAAA.zip`, une archive par année de représentation, rangée à côté de la base ;
+  - chaque archive contient le JSON complet de chaque contrat : données, versions envoyées, preuves de signature, demandes de modification ;
+  - l'archive est relue et vérifiée avant que le contrat soit retiré de la base active ;
+  - l'archivage se déclenche une fois par jour à l'ouverture de la vue d'ensemble, ou à la main dans **Contrats → Archives** ;
+  - depuis les archives, vous pouvez consulter un contrat, retélécharger le PDF signé ou télécharger le ZIP de l'année.
+
 ## Sécurité
 
 | Protection | Détail |
@@ -59,7 +87,11 @@ WordPress n'est pas modifié : un dossier réel dans `public_html` est servi dir
 
 ### Mettre à jour l'outil
 
-Régénérez l'archive avec le même nom de dossier (`ADMIN_SLUG=espace-xxxx ./build.sh`), puis remplacez les fichiers de `public_html/contrat` **sauf** le dossier `data/` s'il existe. La base de données est conservée, car elle se trouve hors du dossier.
+1. Régénérez l'archive avec le même nom de dossier : `ADMIN_SLUG=espace-xxxx ./build.sh`.
+2. Importez le ZIP dans `public_html`, puis extrayez-le en **remplaçant** les fichiers existants.
+3. Ne supprimez jamais un éventuel dossier `contrat/data/`.
+
+La base de données et les archives sont conservées, car elles se trouvent hors du dossier. Le schéma de la base est mis à jour automatiquement.
 
 ### Sauvegarde
 

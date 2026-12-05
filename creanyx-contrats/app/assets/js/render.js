@@ -21,7 +21,8 @@ function blockHTML(b) {
  */
 export function contractHTML(doc, img, signed = null) {
   return `
-  <article class="paper">
+  <article class="paper ${doc.test ? 'is-test' : ''}">
+    ${doc.test ? '<div class="c-test-banner">🧪 CONTRAT DE TEST – SPÉCIMEN SANS VALEUR JURIDIQUE</div>' : ''}
     <header class="c-head">
       <div class="c-seller">
         <img class="c-logo" src="${esc(img.logo)}" alt="CREANYX">
@@ -192,6 +193,7 @@ export function contractPDF(doc, img, signed = null) {
   }
 
   return {
+    watermark: doc.test ? { text: 'SPÉCIMEN – TEST', color: '#b3261e', opacity: 0.12, bold: true, angle: -45 } : undefined,
     pageSize: 'A4',
     pageMargins: [50, 45, 50, 55],
     info: { title: `${doc.title} – ${doc.ref}`, author: 'CREANYX', subject: doc.buyerSign.company },
@@ -240,5 +242,5 @@ export function pdfBlob(def) {
 
 export function fileName(doc, suffix = '') {
   const safe = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  return `Contrat_${safe(doc.ref || 'CREANYX')}_${safe(doc.buyerSign.company)}${suffix}.pdf`;
+  return `${doc.test ? 'TEST_' : ''}Contrat_${safe(doc.ref || 'CREANYX')}_${safe(doc.buyerSign.company)}${suffix}.pdf`;
 }

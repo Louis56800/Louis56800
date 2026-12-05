@@ -64,12 +64,20 @@ function setNav(name) {
 
 function firstDate(c) { return computeDates(c.data).first; }
 
-async function nextRef() {
+async function nextRef(test = false) {
   const year = new Date().getFullYear();
-  const prefix = `${settings.refPrefix || 'CRX'}-${year}-`;
+  const prefix = `${test ? 'TEST' : (settings.refPrefix || 'CRX')}-${year}-`;
   const nums = (await store.listContracts()).map((c) => c.ref || '').filter((r) => r.startsWith(prefix))
     .map((r) => parseInt(r.slice(prefix.length), 10)).filter((n) => !Number.isNaN(n));
   return `${prefix}${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`;
+}
+
+/** Crée un contrat (réel ou de test) et ouvre l'éditeur. */
+async function createContract(test = false) {
+  const data = newContractData(settings);
+  data.test = test;
+  const c = await store.saveContract({ ref: await nextRef(test), status: 'brouillon', version: 1, is_test: test, data });
+  window.location.hash = `#/c/${c.id}`;
 }
 
 function signLink(token) {
@@ -116,7 +124,7 @@ async function route() {
   const [, view, id] = hash.split('/');
   window.scrollTo(0, 0);
   try {
-    if (!view) { setNav('contrats'); await viewList(); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await viewCatalogue(); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await viewCatalogue(); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -130,24 +138,28 @@ async function viewList() {
   app.innerHTML = `
     <div class="toolbar">
       <h1 style="margin:0;flex:1">Contrats</h1>
+      <a class="btn" href="#/archives">🗄 Archives</a>
+      <button class="btn" id="newTest" title="Contrat d'essai : filigrane SPÉCIMEN, hors statistiques, supprimable">🧪 Contrat test</button>
       <button class="btn primary" id="new">+ Nouveau contrat</button>
     </div>
     <div class="toolbar">
       <input type="search" id="q" placeholder="Rechercher (client, prestation, référence)…">
       <select id="fs" style="max-width:220px"><option value="">Tous les statuts</option>
         ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <label class="check" style="min-height:0"><input type="checkbox" id="showTests" checked> Afficher les tests</label>
     </div>
     <div id="list"></div>`;
   const render = () => {
     const q = app.querySelector('#q').value.trim().toLowerCase();
     const fs = app.querySelector('#fs').value;
-    const rows = contracts.filter((c) => (!fs || c.status === fs) && (!q || [c.ref, c.data.org?.nom, c.data.presta?.titre, c.data.repr?.lieuNom]
+    const showTests = app.querySelector('#showTests').checked;
+    const rows = contracts.filter((c) => (showTests || !c.is_test) && (!fs || c.status === fs) && (!q || [c.ref, c.data.org?.nom, c.data.presta?.titre, c.data.repr?.lieuNom]
       .join(' ').toLowerCase().includes(q)));
     app.querySelector('#list').innerHTML = rows.length ? `<div class="list">${rows.map((c) => {
       const d = firstDate(c);
       return `<a class="item" href="#/c/${c.id}">
         <div class="row"><span class="t">${esc(c.data.org?.nom || 'Sans organisateur')}</span><span class="spacer"></span>
-        <span class="badge ${c.status}">${STATUS[c.status] || c.status}</span></div>
+        ${c.is_test ? '<span class="badge test">🧪 Test</span>' : ''}<span class="badge ${c.status}">${STATUS[c.status] || c.status}</span></div>
         <div class="s">${esc(c.data.presta?.titre || '—')}</div>
         <div class="meta"><span>${d ? dateCourte(d) : 'Date à définir'} · ${euros(c.data.prix?.montant)}</span><span class="note">${esc(c.ref || '')}</span></div>
       </a>`;
@@ -155,10 +167,9 @@ async function viewList() {
   };
   app.querySelector('#q').addEventListener('input', render);
   app.querySelector('#fs').addEventListener('change', render);
-  app.querySelector('#new').addEventListener('click', async () => {
-    const c = await store.saveContract({ ref: await nextRef(), status: 'brouillon', version: 1, data: newContractData(settings) });
-    window.location.hash = `#/c/${c.id}`;
-  });
+  app.querySelector('#showTests').addEventListener('change', render);
+  app.querySelector('#new').addEventListener('click', () => createContract(false));
+  app.querySelector('#newTest').addEventListener('click', () => createContract(true));
   render();
 }
 
@@ -194,18 +205,24 @@ async function viewEditor(id) {
   all.forEach((c) => { const o = c.data.org; if (o?.nom && !seen.has(o.nom) && c.id !== id) { seen.add(o.nom); pastOrgs.push(o); } });
 
   const d = contract.data;
+  d.test = Boolean(contract.is_test);
   const locked = contract.status === 'signe';
+  const hasRequests = (await store.listRequests(contract.id)).length > 0;
 
   app.innerHTML = `
     <div class="editor-head">
-      <a class="btn small" href="#/">‹ Contrats</a>
+      <a class="btn small" href="#/contrats">‹ Contrats</a>
       <h1>${esc(contract.ref || 'Contrat')}</h1>
+      ${contract.is_test ? '<span class="badge test">🧪 Test</span>' : ''}
       <span class="badge ${contract.status}" id="statusBadge">${STATUS[contract.status]}</span>
       <span class="spacer"></span>
       <span class="savestate" id="saveState"></span>
     </div>
     <div class="editor">
       <div>
+        ${contract.is_test ? `<div class="alert err">🧪 <b>Contrat de test.</b> Filigrane « SPÉCIMEN » sur l'aperçu, le PDF et la page client ; non compté dans les statistiques ; supprimable même signé.
+          ${hasRequests ? '' : '<br><button class="btn small" id="toReal" style="margin-top:8px">Transformer en vrai contrat</button>'}</div>`
+    : (hasRequests ? '' : '<div class="row" style="margin-bottom:10px"><button class="btn small" id="toTest">🧪 Passer en contrat de test</button></div>')}
         <div id="sigPanel"></div>
         <form id="form" autocomplete="off" onsubmit="return false">
         <fieldset ${locked ? 'disabled' : ''}>
@@ -295,8 +312,7 @@ async function viewEditor(id) {
             </div>`)}
         </fieldset>
         </form>
-        ${locked ? '' : '<div class="row" style="margin-top:8px"><button class="btn danger small" id="del">Supprimer ce contrat</button><button class="btn small" id="dup">Dupliquer</button></div>'}
-        ${locked ? '<div class="row" style="margin-top:8px"><button class="btn small" id="dup">Dupliquer</button></div>' : ''}
+        <div class="row" style="margin-top:8px">${!locked || contract.is_test ? '<button class="btn danger small" id="del">Supprimer ce contrat</button>' : ''}<button class="btn small" id="dup">Dupliquer</button></div>
       </div>
       <div class="preview-pane" id="previewPane">
         <button class="btn preview-close only-mobile" id="closePreview">✕ Fermer</button>
@@ -532,16 +548,26 @@ async function viewEditor(id) {
   // --- suppression / duplication
   app.querySelector('#del')?.addEventListener('click', async () => {
     const reqs = await store.listRequests(contract.id);
-    if (reqs.some((r) => r.status === 'signe')) { toast('Un contrat signé ne peut pas être supprimé'); return; }
+    if (!contract.is_test && reqs.some((r) => r.status === 'signe')) { toast('Un contrat signé ne peut pas être supprimé'); return; }
     if (!(await confirmBox('Supprimer définitivement ce contrat ?', 'Supprimer'))) return;
     await store.deleteContract(contract.id);
-    window.location.hash = '#/';
+    window.location.hash = '#/contrats';
   });
+  const switchTest = async (test) => {
+    contract.is_test = test; d.test = test;
+    if (test || contract.ref.startsWith('TEST-')) contract.ref = await nextRef(test);
+    contract.data = d;
+    contract = await store.saveContract(contract);
+    toast(test ? 'Contrat passé en mode test' : 'Contrat transformé en vrai contrat');
+    viewEditor(contract.id);
+  };
+  app.querySelector('#toTest')?.addEventListener('click', () => switchTest(true));
+  app.querySelector('#toReal')?.addEventListener('click', () => switchTest(false));
   app.querySelector('#dup')?.addEventListener('click', async () => {
     const data = deepClone(d);
     data.redactionDate = new Date().toISOString().slice(0, 10);
     data.repr.dates = [''];
-    const c = await store.saveContract({ ref: await nextRef(), status: 'brouillon', version: 1, data });
+    const c = await store.saveContract({ ref: await nextRef(contract.is_test), status: 'brouillon', version: 1, is_test: contract.is_test, data });
     toast('Contrat dupliqué (dates à compléter)');
     window.location.hash = `#/c/${c.id}`;
   });
@@ -550,6 +576,244 @@ async function viewEditor(id) {
   updateConditional();
   renderPreview();
   await renderSigPanel();
+}
+
+// ------------------------------------------------------------ vue d'ensemble
+
+const DAY = 864e5;
+const daysBetween = (a, b) => Math.round((b - a) / DAY);
+const startOfToday = () => { const t = new Date(); t.setHours(12, 0, 0, 0); return t; };
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+async function viewDashboard() {
+  const D = await api('dashboard');
+  if (D.archived) toast(`${plural(D.archived, 'contrat')} de plus d'un an archivé(s) automatiquement`);
+  const today = startOfToday();
+  const real = D.contracts.filter((c) => !c.is_test).map((c) => ({ ...c, cd: computeDates(c.data), montant: Number(c.data.prix?.montant) || 0 }));
+  const reqsBy = {}; D.requests.forEach((r) => { (reqsBy[r.contract_id] ||= []).push(r); });
+  const realIds = new Set(real.map((c) => c.id));
+  const byId = Object.fromEntries(D.contracts.map((c) => [c.id, c]));
+  const pendingReq = (c) => (reqsBy[c.id] || []).find((r) => r.status === 'en_attente');
+  const year = today.getFullYear();
+
+  // --- indicateurs
+  const signedAt = (c) => (reqsBy[c.id] || []).filter((r) => r.status === 'signe').map((r) => r.signed_at).sort().pop();
+  const signedYear = real.filter((c) => c.status === 'signe' && signedAt(c) && new Date(signedAt(c)).getFullYear() === year);
+  const waiting = real.filter((c) => pendingReq(c) && c.status !== 'signe');
+  const upcoming = real.filter((c) => c.cd.first && c.cd.last >= today && daysBetween(today, c.cd.first) <= 30);
+  const nextShow = real.filter((c) => c.cd.first && c.cd.first >= today).sort((a, b) => a.cd.first - b.cd.first)[0];
+  const signedReqs = D.requests.filter((r) => r.status === 'signe' && realIds.has(r.contract_id));
+  const delays = signedReqs.map((r) => (new Date(r.signed_at) - new Date(r.created_at)) / DAY);
+  const avgDelay = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : null;
+  const sum = (arr) => arr.reduce((a, c) => a + c.montant, 0);
+
+  // --- alertes
+  const alerts = [];
+  const link = (c) => `#/c/${c.id}`;
+  const who = (c) => `${esc(c.data.org?.nom || 'Sans organisateur')} · ${esc(c.ref || '')}`;
+  if (D.archiveError) alerts.push({ lvl: 'critical', ic: '⛔', t: 'Archivage automatique impossible', d: esc(D.archiveError), href: '#/archives' });
+  real.forEach((c) => {
+    const pr = pendingReq(c);
+    const f = c.cd.first;
+    const dTo = f ? daysBetween(today, f) : null;
+    if (f && dTo >= 0 && dTo <= 14 && c.status !== 'signe') alerts.push({ lvl: 'critical', ic: '⛔', t: `Représentation dans ${plural(dTo, 'jour')}, contrat non signé`, d: who(c), href: link(c), k: dTo });
+    if (c.status === 'modification_demandee') alerts.push({ lvl: 'warning', ic: '✏️', t: 'Modification demandée par le client', d: who(c), href: link(c), k: 20 });
+    if (c.status === 'a_renvoyer') alerts.push({ lvl: 'warning', ic: '↻', t: 'Contrat modifié, à renvoyer pour signature', d: who(c), href: link(c), k: 21 });
+    if (pr) {
+      const exp = daysBetween(today, new Date(pr.expires_at));
+      if (exp <= 7) alerts.push({ lvl: 'warning', ic: '⏳', t: `Lien de signature expirant dans ${plural(Math.max(exp, 0), 'jour')}`, d: who(c), href: link(c), k: 22 });
+      if (!pr.viewed_at && daysBetween(new Date(pr.created_at), today) >= 3) alerts.push({ lvl: 'info', ic: '✉️', t: `Envoyé il y a ${plural(daysBetween(new Date(pr.created_at), today), 'jour')}, jamais ouvert : relancer ?`, d: who(c), href: link(c), k: 40 });
+      else if (pr.viewed_at && daysBetween(new Date(pr.viewed_at), today) >= 5) alerts.push({ lvl: 'info', ic: '👁', t: `Consulté il y a ${plural(daysBetween(new Date(pr.viewed_at), today), 'jour')}, pas encore signé`, d: who(c), href: link(c), k: 41 });
+    }
+    if (c.status === 'brouillon' && f && dTo > 14 && dTo <= 45) alerts.push({ lvl: 'info', ic: '📝', t: `Brouillon : représentation dans ${plural(dTo, 'jour')}`, d: who(c), href: link(c), k: 42 });
+    if (c.status === 'signe' && c.cd.echeance) {
+      const late = daysBetween(c.cd.echeance, today);
+      if (late > 0 && late <= 30) alerts.push({ lvl: 'info', ic: '€', t: `Échéance de paiement dépassée de ${plural(late, 'jour')} (${euros(c.montant)}) : vérifiez le règlement`, d: who(c), href: link(c), k: 43 });
+    }
+  });
+  const rank = { critical: 0, warning: 1, info: 2, good: 3 };
+  alerts.sort((a, b) => rank[a.lvl] - rank[b.lvl] || (a.k ?? 99) - (b.k ?? 99));
+  if (D.archived) alerts.push({ lvl: 'good', ic: '🗄', t: `${plural(D.archived, 'contrat')} archivé(s) automatiquement`, d: 'Contrats dont la représentation date de plus d\'un an', href: '#/archives' });
+  const LVL = { critical: 'Urgent', warning: 'À faire', info: 'À suivre', good: 'Info' };
+
+  // --- prochaines dates & échéances
+  const nextShows = real.filter((c) => c.cd.first && c.cd.last >= today && daysBetween(today, c.cd.first) <= 90).sort((a, b) => a.cd.first - b.cd.first).slice(0, 8);
+  const nextPay = real.filter((c) => c.status === 'signe' && c.cd.echeance && c.cd.echeance >= today && daysBetween(today, c.cd.echeance) <= 60).sort((a, b) => a.cd.echeance - b.cd.echeance);
+
+  // --- activité récente
+  const ev = [];
+  D.requests.forEach((r) => {
+    const c = byId[r.contract_id]; if (!c) return;
+    ev.push({ at: r.created_at, ic: '✉️', t: `Envoyé pour signature (v${r.version})`, c });
+    if (r.viewed_at) ev.push({ at: r.viewed_at, ic: '👁', t: 'Consulté par le client', c });
+    if (r.signed_at) ev.push({ at: r.signed_at, ic: '✔', t: `Signé par ${r.signer_name}`, c });
+  });
+  D.changes.forEach((x) => { const c = byId[x.contract_id]; if (c) ev.push({ at: x.created_at, ic: '✏️', t: 'Modification demandée', c }); });
+  ev.sort((a, b) => b.at.localeCompare(a.at));
+
+  const testCount = D.contracts.filter((c) => c.is_test).length;
+  app.innerHTML = `
+    <div class="toolbar"><h1 style="margin:0;flex:1">Vue d'ensemble</h1>
+      <button class="btn" id="newTest">🧪 Contrat test</button><button class="btn primary" id="new">+ Nouveau contrat</button></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Contrats signés en ${year}</div><div class="v">${euros(sum(signedYear)).replace(',00', '')}</div><div class="s">${plural(signedYear.length, 'contrat')}</div></div>
+      <div class="kpi"><div class="l">En attente de signature</div><div class="v">${waiting.length}</div><div class="s">${euros(sum(waiting))}</div></div>
+      <div class="kpi"><div class="l">Représentations (30 jours)</div><div class="v">${upcoming.length}</div><div class="s">${nextShow ? `Prochaine : ${dateCourte(nextShow.cd.first)}` : 'Aucune de prévue'}</div></div>
+      <div class="kpi"><div class="l">Délai moyen de signature</div><div class="v">${avgDelay === null ? '—' : avgDelay < 1 ? '< 1 j' : `${Math.round(avgDelay)} j`}</div><div class="s">${delays.length ? `sur ${plural(delays.length, 'signature')}` : 'pas encore de signature'}</div></div>
+    </div>
+    <div class="dash">
+      <div>
+        <section class="panel"><h2>À traiter ${alerts.filter((a) => a.lvl !== 'good').length ? `<span class="count">${alerts.filter((a) => a.lvl !== 'good').length}</span>` : ''}</h2>
+          <div class="alerts">${alerts.length ? alerts.map((a) => `<a class="alert-row ${a.lvl}" href="${a.href}"><span class="ic" aria-hidden="true">${a.ic}</span>
+            <span><span class="t">${LVL[a.lvl]} · ${a.t}</span><br><span class="d">${a.d}</span></span></a>`).join('')
+    : '<div class="alert-row good"><span class="ic">✔</span><span><span class="t">Rien à signaler</span><br><span class="d">Tous les contrats sont à jour.</span></span></div>'}</div>
+        </section>
+        <section class="panel" style="margin-top:16px"><div class="chart-head"><h2 style="margin:0">Montants signés par mois de représentation</h2>
+          <span class="note"><button class="btn small" id="yPrev" aria-label="Année précédente">‹</button> <b id="yLbl"></b> <button class="btn small" id="yNext" aria-label="Année suivante">›</button></span></div>
+          <div class="chart" id="chart"></div>
+          <details><summary class="note" style="cursor:pointer;margin-top:6px">Voir le tableau</summary><div id="chartTable"></div></details>
+        </section>
+      </div>
+      <div>
+        <section class="panel"><h2>Prochaines représentations</h2><div class="rows">${nextShows.length ? nextShows.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.first)}</span>
+          <span class="grow">${esc(c.data.org?.nom || '—')}<br><span class="note">${esc(c.data.presta?.titre || '')}</span></span><span class="badge ${c.status}">${STATUS[c.status]}</span></a>`).join('') : '<div class="r note">Aucune représentation dans les 90 prochains jours.</div>'}</div></section>
+        <section class="panel" style="margin-top:16px"><h2>Échéances de paiement à venir</h2><div class="rows">${nextPay.length ? nextPay.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.echeance)}</span>
+          <span class="grow">${esc(c.data.org?.nom || '—')}</span><span class="amt">${euros(c.montant)}</span></a>`).join('') : '<div class="r note">Aucune échéance dans les 60 prochains jours.</div>'}</div></section>
+        <section class="panel" style="margin-top:16px"><h2>Activité récente</h2><div class="rows">${ev.length ? ev.slice(0, 8).map((e) => `<a href="#/c/${e.c.id}"><span class="when">${dateCourte(new Date(e.at))}</span>
+          <span class="grow"><span aria-hidden="true">${e.ic}</span> ${esc(e.t)}<br><span class="note">${esc(e.c.data.org?.nom || '')}${e.c.is_test ? ' · 🧪 test' : ''}</span></span></a>`).join('') : '<div class="r note">Pas encore d\'activité.</div>'}</div></section>
+        <p class="note" style="margin-top:12px">${testCount ? `${plural(testCount, 'contrat')} de test exclu(s) des statistiques. ` : ''}${D.archives.length ? `<a href="#/archives">${plural(D.archives.reduce((a, x) => a + x.count, 0), 'contrat')} archivé(s)</a>.` : ''}</p>
+      </div>
+    </div>`;
+  app.querySelector('#new').addEventListener('click', () => createContract(false));
+  app.querySelector('#newTest').addEventListener('click', () => createContract(true));
+
+  let shownYear = year;
+  const drawChart = () => {
+    app.querySelector('#yLbl').textContent = shownYear;
+    const months = Array.from({ length: 12 }, () => ({ total: 0, n: 0 }));
+    real.filter((c) => c.status === 'signe' && c.cd.first?.getFullYear() === shownYear).forEach((c) => { const m = months[c.cd.first.getMonth()]; m.total += c.montant; m.n += 1; });
+    barChart(app.querySelector('#chart'), months.map((m, i) => ({ label: MOIS_COURTS[i], value: m.total, n: m.n })));
+    app.querySelector('#chartTable').innerHTML = `<table class="plain"><tr><th>Mois</th><th class="n">Contrats</th><th class="n">Montant signé</th></tr>
+      ${months.map((m, i) => `<tr><td>${MOIS_COURTS[i]}</td><td class="n">${m.n}</td><td class="n">${euros(m.total)}</td></tr>`).join('')}
+      <tr><th>Total</th><th class="n">${months.reduce((a, m) => a + m.n, 0)}</th><th class="n">${euros(months.reduce((a, m) => a + m.total, 0))}</th></tr></table>`;
+  };
+  app.querySelector('#yPrev').onclick = () => { shownYear -= 1; drawChart(); };
+  app.querySelector('#yNext').onclick = () => { shownYear += 1; drawChart(); };
+  drawChart();
+}
+
+/** Histogramme une série (montants par mois) : barres fines, coins arrondis côté valeur, infobulle au survol. */
+function barChart(box, data) {
+  const W = 640, H = 200, padL = 46, padB = 22, padT = 24;
+  const max = Math.max(...data.map((d) => d.value), 0);
+  const step = max <= 0 ? 500 : [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find((s) => max / s <= 4) || 20000;
+  const top = Math.max(step, Math.ceil(max / step) * step);
+  const y = (v) => padT + (H - padT - padB) * (1 - v / top);
+  const band = (W - padL) / data.length, bw = Math.min(24, band * 0.55);
+  const fmt = (v) => (v >= 10000 ? `${Math.round(v / 1000)} k€` : `${v.toLocaleString('fr-FR')} €`);
+  const ticks = []; for (let v = 0; v <= top; v += step) ticks.push(v);
+  const iMax = max > 0 ? data.findIndex((d) => d.value === max) : -1;
+  const bar = (d, i) => {
+    if (!d.value) return '';
+    const x = padL + band * i + (band - bw) / 2, y0 = y(0), y1 = y(d.value), r = Math.min(4, (y0 - y1) / 2);
+    return `<path d="M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + bw - r} Q${x + bw},${y1} ${x + bw},${y1 + r} V${y0} Z" fill="#b07a2a"/>`;
+  };
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Montants signés par mois">
+    ${ticks.map((v) => `<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#ebe9e4" stroke-width="1"/>
+      <text x="${padL - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b6b6b">${fmt(v)}</text>`).join('')}
+    ${data.map(bar).join('')}
+    ${iMax >= 0 ? `<text x="${padL + band * iMax + band / 2}" y="${y(max) - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#141414">${fmt(max)}</text>` : ''}
+    ${data.map((d, i) => `<text x="${padL + band * i + band / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="#6b6b6b">${d.label}</text>`).join('')}
+    ${data.map((d, i) => `<rect data-i="${i}" x="${padL + band * i}" y="${padT}" width="${band}" height="${H - padT - padB}" fill="transparent"/>`).join('')}
+  </svg>${max <= 0 ? '<p class="note" style="text-align:center;margin:-110px 0 90px;pointer-events:none">Aucun contrat signé pour cette année.</p>' : ''}<div class="tip" hidden></div>`;
+  const tip = box.querySelector('.tip'), svg = box.querySelector('svg');
+  const show = (i) => {
+    const d = data[i], r = svg.getBoundingClientRect(), k = r.width / W;
+    tip.innerHTML = `<b>${d.label}</b> · ${euros(d.value)}<br>${plural(d.n, 'contrat')}`;
+    tip.style.left = `${(padL + band * i + band / 2) * k}px`;
+    tip.style.top = `${y(d.value) * k}px`;
+    tip.hidden = false;
+  };
+  box.querySelectorAll('rect[data-i]').forEach((el) => {
+    el.addEventListener('pointerenter', () => show(+el.dataset.i));
+    el.addEventListener('click', () => show(+el.dataset.i));
+  });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; });
+}
+
+// ------------------------------------------------------------ archives
+
+async function viewArchives(year) {
+  const A = await api('archives_list');
+  const sizeTxt = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(b / 1e3))} Ko`);
+  app.innerHTML = `
+    <div class="editor-head"><a class="btn small" href="#/contrats">‹ Contrats</a><h1>Archives</h1></div>
+    <p class="note">Chaque contrat dont la dernière représentation date de plus d'un an est déplacé automatiquement dans l'archive de son année
+      (<i>contrats-AAAA.zip</i>) : données, versions envoyées, preuves de signature et demandes de modification. Les archives restent consultables ici
+      et le PDF signé peut être retéléchargé à tout moment.</p>
+    ${A.zip ? '' : '<div class="alert err">L\'extension PHP « zip » n\'est pas active sur l\'hébergement : activez-la dans hPanel → Avancé → Configuration PHP → Extensions.</div>'}
+    ${A.pending.length ? `<div class="alert info">${plural(A.pending.length, 'contrat')} à archiver (${A.pending.map((p) => esc(p.ref)).join(', ')}).
+      <button class="btn small" id="runArchive" style="margin-left:8px">Archiver maintenant</button></div>` : ''}
+    <div class="list" style="margin-bottom:18px">${A.archives.length ? A.archives.map((a) => `<a class="item" href="#/archives/${a.year}">
+      <div class="row"><span class="t">🗄 contrats-${a.year}.zip</span><span class="spacer"></span>${+year === a.year ? '<span class="badge envoye">ouverte</span>' : ''}</div>
+      <div class="meta"><span>${plural(a.count, 'contrat')}</span><span class="note">${sizeTxt(a.size)}</span></div></a>`).join('')
+    : '<div class="empty">Aucune archive pour l\'instant. La première sera créée un an après vos premières représentations.</div>'}</div>
+    <div id="archiveContent"></div>`;
+  app.querySelector('#runArchive')?.addEventListener('click', async () => {
+    try { const r = await api('archive_run'); toast(`${plural(r.archived, 'contrat')} archivé(s)`); viewArchives(year); } catch (e) { toast(e.message); }
+  });
+  if (!year) return;
+  const idx = await api('archive_index', { year: +year });
+  const box = app.querySelector('#archiveContent');
+  box.innerHTML = `<div class="panel"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Contrats ${esc(year)}</h2><span class="spacer"></span>
+      <button class="btn small" id="dlZip">⬇ Télécharger contrats-${esc(year)}.zip</button></div>
+    <input type="search" id="aq" placeholder="Rechercher…" style="margin-bottom:8px"><div class="rows" id="arows"></div></div>`;
+  const render = () => {
+    const q = box.querySelector('#aq').value.trim().toLowerCase();
+    box.querySelector('#arows').innerHTML = idx.filter((e) => !q || [e.ref, e.client, e.prestation].join(' ').toLowerCase().includes(q)).map((e) => `
+      <div class="r arow"><span class="when">${dateCourte(parseISO(e.date))}</span>
+        <span class="grow"><b>${esc(e.client || '—')}</b> · ${esc(e.ref || '')}<br><span class="note">${esc(e.prestation)} · ${euros(e.montant)}${e.signed_at ? ` · signé par ${esc(e.signer)} le ${dateCourte(new Date(e.signed_at))}` : ` · ${STATUS[e.status] || e.status}`}</span></span>
+        <span class="row acts"><button class="btn small" data-view="${esc(e.file)}">Voir</button><button class="btn small primary" data-pdf="${esc(e.file)}">⬇ PDF${e.signed_at ? ' signé' : ''}</button></span></div>`).join('') || '<div class="r note">Aucun résultat.</div>';
+    box.querySelectorAll('[data-pdf]').forEach((b) => b.addEventListener('click', () => archivePDF(+year, b.dataset.pdf)));
+    box.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => archiveView(+year, b.dataset.view)));
+  };
+  box.querySelector('#aq').addEventListener('input', render);
+  box.querySelector('#dlZip').addEventListener('click', async () => {
+    const res = await fetch(new URL('../../api.php?a=archive_download', import.meta.url), {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CRX': '1' }, body: JSON.stringify({ year: +year }),
+    });
+    if (!res.ok) { toast('Téléchargement impossible'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = `contrats-${year}.zip`; a.click();
+  });
+  render();
+}
+
+async function archiveEntry(year, file) {
+  const x = await api('archive_item', { year, file });
+  const requests = x.requests.map((r) => ({ ...r, snapshot: JSON.parse(r.snapshot_json) }));
+  return { contract: { ...x.contract, data: JSON.parse(x.contract.data_json) }, requests, changes: x.changes, archivedAt: x.archived_at };
+}
+
+async function archivePDF(year, file) {
+  const { contract, requests } = await archiveEntry(year, file);
+  const signed = [...requests].reverse().find((r) => r.status === 'signe');
+  if (signed) { await downloadSignedPDF(signed); return; }
+  const doc = buildContract(contract.data, settings, { ref: contract.ref, version: contract.version });
+  await downloadPDF(contractPDF(doc, { logo: await urlToDataURL(images().logo), signature: await urlToDataURL(images().signature) }), fileName(doc));
+}
+
+async function archiveView(year, file) {
+  const { contract, requests, changes, archivedAt } = await archiveEntry(year, file);
+  const signed = [...requests].reverse().find((r) => r.status === 'signe');
+  const snap = signed?.snapshot;
+  const doc = snap ? buildContract(snap.data, { ...DEFAULT_SETTINGS, ...snap.settings }, { ref: snap.ref, version: snap.version })
+    : buildContract(contract.data, settings, { ref: contract.ref, version: contract.version });
+  modal(`<div class="row"><h3 style="margin:0">${esc(contract.ref)}</h3><span class="spacer"></span><button class="btn small" data-close>Fermer</button></div>
+    <p class="note">Archivé le ${fmtDT(archivedAt)} · ${plural(requests.length, 'envoi')} · ${plural(changes.length, 'demande')} de modification</p>
+    ${requests.map((r) => `<div class="req">v${r.version} · envoyé le ${fmtDT(r.created_at)} · <b>${{ en_attente: 'en attente', signe: 'signé', revoque: 'désactivé' }[r.status]}</b>${r.signed_at ? ` par ${esc(r.signer_name)} le ${fmtDT(r.signed_at)} (IP ${esc(r.signer_ip)})` : ''}</div>`).join('')}
+    <div style="zoom:.6;margin-top:10px">${contractHTML(doc, snap ? { logo: snap.settings.logo || defaultImages.logo, signature: snap.settings.signature || defaultImages.signature } : images(),
+    signed ? { name: signed.signer_name, qualite: signed.signer_quality, signature: signed.signature_png, signedAt: fmtDT(signed.signed_at) } : null)}</div>`, (m) => { m.style.maxWidth = '900px'; });
 }
 
 // ------------------------------------------------------------ catalogue
@@ -628,6 +892,10 @@ async function viewSettings() {
       </div>
       <p class="note">Préférez une image PNG à fond transparent.</p>
     </div></div></details>
+    <details class="card"><summary>Contrats de test</summary><div class="card-body">
+      <p class="note">Les contrats de test portent un filigrane « SPÉCIMEN », sont exclus des statistiques et supprimés automatiquement après un an.</p>
+      <button class="btn danger" id="purgeTests">Supprimer tous les contrats de test</button>
+    </div></details>
     <details class="card"><summary>Sauvegarde</summary><div class="card-body">
       <p class="note">Téléchargez régulièrement une copie de toutes vos données (contrats, preuves de signature, réglages).</p>
       <button class="btn" id="export">⬇ Exporter toutes les données (JSON)</button>
@@ -650,6 +918,10 @@ async function viewSettings() {
     const dump = await store.exportAll();
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `creanyx-contrats-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  });
+  app.querySelector('#purgeTests').addEventListener('click', async () => {
+    if (!(await confirmBox('Supprimer tous les contrats de test (y compris signés) ?', 'Supprimer'))) return;
+    const { deleted } = await api('tests_purge'); toast(`${deleted} contrat(s) de test supprimé(s)`);
   });
   app.querySelector('#logout').addEventListener('click', async () => { await api('logout'); window.location.reload(); });
 
