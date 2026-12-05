@@ -34,8 +34,20 @@
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
   window.crxBoot = { fail, hardReload };
+  // Après le démarrage : toute erreur imprévue est affichée (plus d'action qui « ne fait rien »).
+  function notice(msg) {
+    const t = document.createElement('div');
+    t.setAttribute('role', 'status');
+    t.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9999;background:#b3261e;color:#fff;border-radius:12px;padding:12px 14px;font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    t.textContent = `Une erreur est survenue : ${msg}`;
+    t.onclick = () => t.remove();
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 9000);
+  }
+  window.crxBoot.notice = notice;
+  window.addEventListener('unhandledrejection', (e) => { if (window.__crxStarted) notice(String(e.reason && e.reason.message || e.reason)); });
   window.addEventListener('error', (e) => {
-    if (window.__crxStarted) return; // après le démarrage, l'application gère ses propres erreurs
+    if (window.__crxStarted) { if (e.message) notice(e.message); return; }
     fail(e.message || (e.target && e.target.src ? `fichier introuvable : ${e.target.src}` : 'erreur de chargement'));
   }, true);
   window.addEventListener('unhandledrejection', (e) => { if (!window.__crxStarted) fail(String(e.reason && e.reason.message || e.reason)); });

@@ -325,3 +325,26 @@ function notify_change(array $r, string $msg): void {
         "Le client demande une modification " . (($snap['kind'] ?? '') === 'avenant' ? "de l'avenant n°{$snap['number']} au contrat" : 'du contrat') . " {$snap['ref']} :\n\n$msg\n\nModifiez-le dans l'outil puis renvoyez-le pour signature.",
         ['contract_id' => $r['contract_id'], 'request_id' => $r['id']]);
 }
+
+/** Document signé par tous : chaque signataire reçoit le lien vers son exemplaire (consultable et téléchargeable). */
+function send_signed_copies(array $r): void {
+    if (!smtp_config()['configured'] || !public_base()) return;
+    $snap = json_decode($r['snapshot'], true) ?: [];
+    $s = settings_data();
+    $what = ($snap['kind'] ?? 'contrat') === 'avenant' ? "l'avenant n°" . ($snap['number'] ?? '') . ' au contrat' : 'le contrat de cession';
+    $first = first_show_date($snap);
+    $about = '« ' . ($snap['data']['presta']['titre'] ?? '') . ' »' . ($first ? ' du ' . date_fr($first) : '');
+    $st = db()->prepare('SELECT * FROM signers WHERE request_id = ? ORDER BY idx'); $st->execute([$r['id']]);
+    foreach ($st->fetchAll() as $sg) {
+        if (!filter_var($sg['email'], FILTER_VALIDATE_EMAIL)) continue;
+        $name = trim((string)$sg['name']);
+        $body = 'Bonjour' . ($name !== '' ? " $name" : '') . ",\n\nMerci ! $what pour $about est signé par toutes les parties.\n\n"
+            . "Votre exemplaire signé, avec son certificat de signature, est disponible à tout moment depuis ce lien :\n\n{lien}\n\n"
+            . "Bien cordialement,\n" . ($s['president'] ?? 'Louis CALMEAU') . "\n" . ($s['raisonSociale'] ?? 'CREANYX');
+        $url = sign_url($sg['token']);
+        $text = str_replace('{lien}', $url, $body);
+        send_mail([$sg['email']], 'Signé – votre exemplaire – ' . snapshot_title($snap), $text,
+            email_html(trim(str_replace($url, '', $text)), $url, 'Télécharger mon exemplaire signé', $s),
+            ['replyTo' => smtp_config()['from'], 'log' => ['contract_id' => $r['contract_id'], 'request_id' => $r['id'], 'signer_id' => $sg['id'], 'kind' => 'confirmation']]);
+    }
+}

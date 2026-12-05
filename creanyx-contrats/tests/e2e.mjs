@@ -55,6 +55,17 @@ const smtp = net.createServer((sock) => {
   });
 });
 await new Promise((r) => smtp.listen(2525, '127.0.0.1', r));
+// Téléchargement PDF : direct sur ordinateur, via la fenêtre « Votre PDF est prêt » sur mobile.
+const dlPdf = async (pg, sel) => {
+  const ev = pg.waitForEvent('download');
+  await pg.click(sel);
+  const modal = await pg.waitForSelector('.pdf-ready a[download]', { timeout: 4000 }).catch(() => null);
+  if (modal) { await modal.click(); }
+  const d = await ev;
+  if (modal) { await pg.click('.pdf-ready [data-act=close]'); await pg.waitForSelector('.pdf-ready', { state: 'detached' }); }
+  return d;
+};
+
 const waitMail = async (pred, what) => {
   for (let i = 0; i < 50; i++) { const m = mails.find(pred); if (m) return m; await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`e-mail non reçu : ${what}`);
@@ -224,7 +235,7 @@ await page.waitForTimeout(1500);
 if (!(await page.textContent('#computedPay')).includes('13 février 2027')) throw new Error('échéance inattendue');
 step('contrat saisi, échéance calculée');
 
-const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pdf')]);
+const dl = await dlPdf(page, '#pdf');
 await dl.saveAs(`${OUT}/contrat.pdf`);
 step(`PDF : ${dl.suggestedFilename()}`);
 
@@ -278,11 +289,13 @@ await client.mouse.up();
 await client.check('#consent');
 await client.click('#sign');
 await client.waitForSelector('text=Contrat signé par');
-const [dl2] = await Promise.all([client.waitForEvent('download'), client.click('#dl')]);
+const dl2 = await dlPdf(client, '#dl');
 await dl2.saveAs(`${OUT}/contrat-signe.pdf`);
 step(`client : signé, PDF ${dl2.suggestedFilename()}`);
 
 await waitMail((m) => m.rcpt.includes('louis@example.org') && m.subject.startsWith('Signé'), 'notification de signature');
+const cp = await waitMail((m) => m.rcpt.includes('mairie@example.org') && m.subject.startsWith('Signé – votre exemplaire'), 'exemplaire signé au client');
+if (!linkIn(cp)) throw new Error('lien absent de l’e-mail d’exemplaire');
 await page.reload();
 await page.waitForSelector('[data-dlreq]');
 step('statut Signé côté gestion, notification reçue');
@@ -312,7 +325,7 @@ await signAt(client, avLink);
 await client.waitForSelector('text=Avenant n°1 signé');
 const avText = await client.textContent('#root');
 if (!avText.includes('« 700,00 € (sept-cents euros) » au lieu de « 550,00 €')) throw new Error("texte de l'avenant inattendu");
-const [dlAv] = await Promise.all([client.waitForEvent('download'), client.click('#dl')]);
+const dlAv = await dlPdf(client, '#dl');
 await dlAv.saveAs(`${OUT}/avenant-signe.pdf`);
 if (!/^Avenant1_/.test(dlAv.suggestedFilename())) throw new Error(`nom du PDF d'avenant : ${dlAv.suggestedFilename()}`);
 if (!pdfText(`${OUT}/avenant-signe.pdf`).includes('AVENANT N°1')) throw new Error('PDF avenant incorrect');
@@ -363,7 +376,7 @@ step('relance automatique envoyée au seul signataire en retard, une seule fois'
 
 await signAt(client, links3[1]);
 await client.waitForSelector('text=signé par toutes les parties');
-const [dl3] = await Promise.all([client.waitForEvent('download'), client.click('#dl')]);
+const dl3 = await dlPdf(client, '#dl');
 await dl3.saveAs(`${OUT}/contrat-3-signataires.pdf`);
 const t3 = pdfText(`${OUT}/contrat-3-signataires.pdf`);
 for (const x of ['Signataire 1', 'Signataire 2', 'Signataire 3 – Comité des fêtes', 'Paul PARTENAIRE', 'Claire RÉGIE']) if (!t3.includes(x)) throw new Error(`certificat : « ${x} » absent`);
@@ -399,7 +412,7 @@ if (!testRef.startsWith('TEST-')) throw new Error(`référence test inattendue $
 const signer2 = await cctx.newPage(); watch(signer2, 'client2');
 await sendAndSign(page, signer2);
 if (!(await signer2.locator('.c-test-banner').count())) throw new Error('bandeau test absent côté client');
-const [dlT] = await Promise.all([signer2.waitForEvent('download'), signer2.click('#dl')]);
+const dlT = await dlPdf(signer2, '#dl');
 await dlT.saveAs(`${OUT}/test-signe.pdf`);
 await page.reload(); await page.waitForSelector('[data-dlreq]');
 await page.click('#del'); await page.click('.modal #ok');
@@ -419,7 +432,7 @@ await page.waitForSelector('text=contrats-2025.zip');
 await page.click('text=contrats-2025.zip');
 await page.waitForSelector(`text=${oldRef}`);
 await page.screenshot({ path: `${OUT}/6-archives.png` });
-const [dlA] = await Promise.all([page.waitForEvent('download'), page.click('[data-pdf]')]);
+const dlA = await dlPdf(page, '[data-pdf]');
 await dlA.saveAs(`${OUT}/archive-signe.pdf`);
 const [dlZ] = await Promise.all([page.waitForEvent('download'), page.click('#dlZip')]);
 await dlZ.saveAs(`${OUT}/contrats-2025.zip`);

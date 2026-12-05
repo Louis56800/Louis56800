@@ -103,7 +103,8 @@ async function main() {
 
   if (req.status === 'signe') {
     root.innerHTML = `<div class="sign-card"><div class="alert ok" style="margin:0">✔ ${isAv ? `Avenant n°${doc.number}` : 'Contrat'} signé${req.signers.length > 1 ? ' par toutes les parties' : ` par <b>${esc(me.name)}</b>`} le ${fmtDT(req.signed_at)}.</div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="dl">⬇ Télécharger ${what} signé (PDF)</button></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="dl">⬇ Télécharger ${what} signé (PDF)</button></div>
+      <p class="note" style="margin-top:10px">Ce lien reste valable : vous pourrez retélécharger votre exemplaire à tout moment. Si rien ne se passe, ouvrez le lien dans Safari ou Chrome (et non dans l'application de messagerie).</p></div>
       <div style="margin-top:18px">${contractHTML(doc, previewImg, signed)}</div>`;
     root.querySelector('#dl').onclick = dlSigned;
     return;

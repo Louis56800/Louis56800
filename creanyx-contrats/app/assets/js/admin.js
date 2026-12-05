@@ -399,7 +399,7 @@ async function viewEditor(id) {
     </div>
     <div class="actionbar">
       <button class="btn only-mobile" id="openPreview">👁 Aperçu</button>
-      <button class="btn" id="pdf">⬇ PDF</button>
+      <button class="btn" id="pdf">⬇ PDF${locked ? ' signé' : ''}</button>
       <button class="btn gold" id="send" ${locked ? 'hidden' : ''}>✍︎ Envoyer<span class="hide-sm"> ${amending ? "l'avenant" : 'pour signature'}</span></button>
     </div>`;
 
@@ -648,7 +648,7 @@ async function viewEditor(id) {
   }
 
   // --- panneau signature : documents signés, liens en cours, demandes de modification, historique
-  const KIND_MAIL = { envoi: 'Envoi', relance: 'Relance', notification: 'Notification', test: 'Test' };
+  const KIND_MAIL = { envoi: 'Envoi', relance: 'Relance', notification: 'Notification', test: 'Test', confirmation: 'Exemplaire signé envoyé' };
   async function renderSigPanel() {
     const box = app.querySelector('#sigPanel');
     const [reqs, changes, emails] = await Promise.all([store.listRequests(contract.id), store.listChanges(contract.id), store.listEmails(contract.id)]);

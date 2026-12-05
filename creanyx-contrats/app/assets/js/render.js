@@ -248,18 +248,44 @@ export function contractPDF(doc, img, signed = null) {
   };
 }
 
-/** Génère et télécharge (ou ouvre) le PDF. Sur iOS, l'ouverture dans un onglet permet « Partager ». */
-export function downloadPDF(def, filename) {
-  return new Promise((resolve) => {
-    // eslint-disable-next-line no-undef
-    pdfMake.createPdf(def).getBlob((blob) => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      resolve(blob);
-    });
-  });
+const isMobile = () => /iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * Génère le PDF puis le propose.
+ * Ordinateur : téléchargement direct.
+ * iPhone / iPad / Android : fenêtre « PDF prêt » avec Enregistrer/Partager (menu iOS), Télécharger et Ouvrir.
+ * Le téléchargement direct échoue sans message dans une application ajoutée à l'écran d'accueil
+ * et dans les navigateurs intégrés (Gmail, Messenger…).
+ */
+export async function downloadPDF(def, filename) {
+  const blob = await pdfBlob(def);
+  const url = URL.createObjectURL(blob);
+  if (!isMobile()) {
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return blob;
+  }
+  const file = typeof File === 'function' ? new File([blob], filename, { type: 'application/pdf' }) : null;
+  const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
+  document.querySelector('.pdf-ready')?.closest('.modal-back')?.remove();
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `<div class="modal pdf-ready" role="dialog"><h3 style="margin-top:0">📄 Votre PDF est prêt</h3>
+    <p class="note" style="word-break:break-all">${esc(filename)} · ${Math.max(1, Math.round(blob.size / 1024))} Ko</p>
+    <div class="pdf-actions">
+      ${canShare ? '<button class="btn primary" data-act="share">Enregistrer / Partager…</button>' : ''}
+      <a class="btn ${canShare ? '' : 'primary'}" href="${url}" download="${esc(filename)}">⬇ Télécharger</a>
+      <a class="btn" href="${url}" target="_blank" rel="noopener">Ouvrir</a>
+      <button class="btn" data-act="close">Fermer</button>
+    </div>
+    <p class="note" style="margin-top:10px">Sur iPhone : « Enregistrer / Partager » puis « Enregistrer dans Fichiers », Mail ou AirDrop.</p></div>`;
+  const close = () => { back.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  back.querySelector('[data-act="close"]').onclick = close;
+  back.querySelector('[data-act="share"]')?.addEventListener('click', () => navigator.share({ files: [file], title: filename }).catch(() => {}));
+  document.body.appendChild(back);
+  return blob;
 }
 
 export function pdfBlob(def) {

@@ -194,6 +194,7 @@ try {
             $db->commit();
             [$sg, $r] = $load();
             notify_signature($r, $sg, $complete, $done, count($all));
+            if ($complete) { try { send_signed_copies($r); } catch (Throwable $e) { error_log('[crx] copies: ' . $e->getMessage()); } }
             $public($sg, $r);
         }
         if ($action === 'sign_changes') {
