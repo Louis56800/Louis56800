@@ -120,7 +120,8 @@ app/                        → devient public_html/contrat
   lib/                      code PHP interne (inaccessible depuis le web)
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer
-tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature)
+tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants)
+tests/pentest.mjs           test d'intrusion (50 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
 

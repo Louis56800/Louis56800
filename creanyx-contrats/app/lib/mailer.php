@@ -143,7 +143,7 @@ function send_mail(array $to, string $subject, string $text, ?string $html = nul
     $log = $opt['log'] ?? [];
     if (!$to) return ['ok' => false, 'error' => 'Aucun destinataire valide.'];
     $c = smtp_config(true);
-    $host = preg_replace('/^www\./', '', strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? meta_get('public_host') ?? 'localhost'))));
+    $host = preg_replace('/^www\./', '', (string)(meta_get('public_host') ?: (meta_get('rp_id') ?: 'localhost')));
     $from = $c['configured'] ? $c['from'] : "no-reply@$host";
     $domain = substr(strrchr($from, '@'), 1) ?: $host;
     $boundary = 'crx' . bin2hex(random_bytes(8));
@@ -186,12 +186,14 @@ function send_mail(array $to, string $subject, string $text, ?string $html = nul
 
 // ------------------------------------------------------------------ gabarits
 
-function public_base(): string {
-    // Adresse de la page de signature (dossier contenant api.php), mémorisée pour la tâche planifiée.
-    if (!empty($_SERVER['HTTP_HOST']) && PHP_SAPI !== 'cli') {
+function public_base(bool $fromRequest = false): string {
+    // Adresse de la page de signature (dossier contenant api.php). Mémorisée uniquement depuis l'espace de gestion
+    // connecté : un visiteur ne peut pas l'influencer via l'en-tête Host.
+    if ($fromRequest && !empty($_SERVER['HTTP_HOST']) && PHP_SAPI !== 'cli') {
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http';
         $host = strtolower(preg_replace('/[^A-Za-z0-9.:-]/', '', $_SERVER['HTTP_HOST']));
-        $base = "$scheme://$host" . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+        $path = preg_replace('~[^A-Za-z0-9/._-]~', '', rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/'));
+        $base = "$scheme://$host$path/";
         if (meta_get('public_base') !== $base) { meta_set('public_base', $base); meta_set('public_host', preg_replace('/:\d+$/', '', $host)); }
         return $base;
     }

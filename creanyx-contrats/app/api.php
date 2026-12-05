@@ -415,7 +415,7 @@ try {
                     mb_substr(trim((string)$x['email']), 0, 200), $x['party'], mb_substr(trim((string)$x['organisme']), 0, 200)]);
             }
             $db->commit();
-            public_base();
+            public_base(true);
             $s = $db->prepare('SELECT * FROM sign_requests WHERE id = ?'); $s->execute([$id]);
             out($withSigners($s->fetch()));
 
@@ -425,6 +425,7 @@ try {
             $body = trim((string)($in['body'] ?? ''));
             if ($subject === '' || mb_strlen($body) < 10) throw new ApiError('Objet ou message vide.');
             if (mb_strlen($body) > 10000 || mb_strlen($subject) > 250) throw new ApiError('Message trop long.');
+            public_base(true);
             $results = [];
             $self = smtp_config()['from'] ?: (settings_data()['emailNotification'] ?? '');
             foreach ((array)($in['signers'] ?? []) as $x) {
@@ -451,7 +452,7 @@ try {
 
         // --- configuration e-mail, relances, tâche planifiée, agenda
         case 'mail_get':
-            $base = public_base();
+            $base = public_base(true);
             out([
                 'smtp' => smtp_config(), 'reminders' => reminder_config(),
                 'cron' => ['url' => $base . 'cron.php?k=' . meta_secret('cron_key'), 'command' => '/usr/bin/php ' . __DIR__ . '/cron.php', 'last' => meta_get('last_cron')],
@@ -504,7 +505,7 @@ try {
             if (meta_get('last_archive_run') !== gmdate('Y-m-d')) {
                 try { $archived = archive_run(); } catch (Throwable $e) { $archiveError = $e->getMessage(); error_log('[crx] archive: ' . $archiveError); }
             }
-            public_base();
+            public_base(true);
             $reminders = null;
             try { $reminders = run_reminders(); } catch (Throwable $e) { error_log('[crx] relances: ' . $e->getMessage()); }
             out($summary() + [
@@ -573,7 +574,10 @@ try {
     out('Erreur de base de données.', 500);
 } catch (RuntimeException $e) {
     out($e->getMessage(), 400);
+} catch (TypeError | ValueError $e) {
+    // Données mal formées (ex. tableau à la place d'un texte) : refus sans détail technique.
+    out('Requête invalide.', 400);
 } catch (Throwable $e) {
     error_log('[crx] ' . $e->getMessage());
-    out('Erreur serveur : ' . $e->getMessage(), 500);
+    out('Erreur serveur. Réessayez ou contactez l\'administrateur.', 500);
 }

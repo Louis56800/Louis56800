@@ -7,14 +7,18 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const OUT = process.argv[2] || '/tmp';
-const ROOT = 'http://localhost:8765/contrat/';
+const ROOT = process.env.BASE || 'http://localhost:8765/contrat/';
 const ADMIN = `${ROOT}gestion-test/`;
 const PASSWORD = 'MotDePasse-Tres-Solide-2026';
 
 const net = require('net');
 const { execFileSync } = require('child_process');
 const DATA = process.env.DATA || `${OUT}/../creanyx-contrats-data`;
-const sql = (q) => execFileSync('php', ['-r', '$p=new PDO("sqlite:".$argv[1]);$s=$p->query($argv[2]);echo json_encode($s?$s->fetchAll(PDO::FETCH_ASSOC):[]);', `${DATA}/contrats.sqlite`, q]).toString();
+const sql = (q) => {
+  const r = execFileSync('php', ['-r', '$p=new PDO("sqlite:".$argv[1]);$s=$p->query($argv[2]);echo json_encode($s?$s->fetchAll(PDO::FETCH_ASSOC):[]);', `${DATA}/contrats.sqlite`, q]).toString();
+  if (process.env.CHOWN) execFileSync('chown', ['-R', process.env.CHOWN, DATA]); // Apache : la base doit rester à www-data
+  return r;
+};
 const pdfText = (f) => execFileSync('pdftotext', ['-layout', f, '-']).toString();
 
 // ------------------------------------------------------------------ faux serveur SMTP (reçoit les e-mails de l'outil)
@@ -55,13 +59,14 @@ const waitMail = async (pred, what) => {
   for (let i = 0; i < 50; i++) { const m = mails.find(pred); if (m) return m; await new Promise((r) => setTimeout(r, 100)); }
   throw new Error(`e-mail non reçu : ${what}`);
 };
-const linkIn = (m) => (m.text.match(/http:\/\/localhost:8765\/contrat\/#[A-Za-z0-9_-]+/) || [])[0];
+const linkIn = (m) => (m.text.match(new RegExp(`${ROOT.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}#[A-Za-z0-9_-]+`)) || [])[0];
 
 const browser = await chromium.launch();
 const errors = [];
 const watch = (p, tag) => {
   p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !/401|403|409|429/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+  p.on('console', (m) => { if (/Content.Security.Policy|Refused to/i.test(m.text())) errors.push(`${tag} CSP: ${m.text()}`); });
 };
 const step = (s) => console.log('•', s);
 

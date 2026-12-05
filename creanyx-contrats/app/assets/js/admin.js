@@ -95,7 +95,7 @@ const cleanData = (data) => { const x = deepClone(data); x.avenantNote = ''; ret
 
 /** Contenu figé envoyé aux signataires : données + identité CREANYX (sans le catalogue). Avenant : état signé de référence en plus. */
 function makeSnapshot(contract, version, avenant = null) {
-  const { catalogue, ...company } = settings;
+  const { catalogue, emailNotification, ...company } = settings; // ni le catalogue ni l'e-mail privé de notification
   const snap = { ref: contract.ref, version, issuedAt: new Date().toISOString(), data: cleanData(contract.data), settings: company };
   if (avenant) Object.assign(snap, { kind: 'avenant', number: avenant.number, contractSignedAt: avenant.contractSignedAt, baseData: cleanData(avenant.baseData), note: contract.data.avenantNote || '' });
   return snap;
@@ -288,7 +288,7 @@ async function viewEditor(id) {
           ${hasRequests ? '' : '<br><button class="btn small" id="toReal" style="margin-top:8px">Transformer en vrai contrat</button>'}</div>`
     : (hasRequests ? '' : '<div class="row" style="margin-bottom:10px"><button class="btn small" id="toTest">🧪 Passer en contrat de test</button></div>')}
         <div id="sigPanel"></div>
-        <form id="form" autocomplete="off" onsubmit="return false">
+        <form id="form" autocomplete="off">
         ${amending ? `<div class="card avenant-card"><div class="card-body" style="padding-top:14px">
           <h2 class="section" style="margin-top:0">✎ Avenant n°${amendNo} en préparation</h2>
           <p class="note">Modifiez ci-dessous les éléments du contrat : chaque changement est repris automatiquement dans l'avenant (aperçu). Le contrat signé reste inchangé et téléchargeable.</p>
@@ -402,6 +402,7 @@ async function viewEditor(id) {
     </div>`;
 
   const form = app.querySelector('#form');
+  form.addEventListener('submit', (e) => e.preventDefault());
 
   // --- liaison formulaire <-> modèle
   function fillForm() {
