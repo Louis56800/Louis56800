@@ -5,7 +5,9 @@ declare(strict_types=1);
 
 const OFFER_KINDS = ['spectacle' => 'Spectacle', 'pyrotechnie' => 'Pyrotechnie', 'costumes' => 'Costumes', 'autre' => 'Autre'];
 /** Pages du site importées en plus des fiches spectacles (articles). */
-const SITE_PAGES = ['pyrotechnie' => 'pyrotechnie', 'location-costumes' => 'costumes'];
+const SITE_PAGES = ['pyrotechnie' => 'pyrotechnie', 'location-costumes' => 'costumes', 'creation-costumes' => 'costumes'];
+/** Titre affiché quand celui de la page WordPress n'est pas parlant. */
+const SITE_PAGE_TITLES = ['creation-costumes' => 'Création de costumes sur mesure'];
 /** Catégories d'articles qui ne sont pas des spectacles (location de matériel…). */
 const SITE_EXCLUDED_CATEGORIES = '/^(locations? mat[ée]riels?|son|lumi[èe]re|sfx|uncategorized|non class[ée]e?|autre)$/iu';
 
@@ -125,7 +127,7 @@ function site_import(): array {
     }
     foreach (SITE_PAGES as $slug => $kind) {
         foreach (http_get_json("$api/pages?slug=" . rawurlencode($slug) . '&_fields=id,link,title,content') as $p)
-            $items[] = ['wp_type' => 'page', 'kind' => $kind, 'p' => $p, 'categories' => [OFFER_KINDS[$kind]]];
+            $items[] = ['wp_type' => 'page', 'kind' => $kind, 'p' => $p, 'categories' => [OFFER_KINDS[$kind]], 'title' => SITE_PAGE_TITLES[$slug] ?? null];
     }
     if (!$items) throw new RuntimeException('Aucune prestation trouvée sur le site.');
 
@@ -138,7 +140,7 @@ function site_import(): array {
     foreach ($items as $i => $it) {
         $p = $it['p'];
         $parsed = parse_wp_html((string)($p['content']['rendered'] ?? ''), $base, $it['wp_type'] === 'page');
-        $title = mb_substr(clean_text(strip_tags((string)($p['title']['rendered'] ?? ''))), 0, 200) ?: 'Sans titre';
+        $title = $it['title'] ?? (mb_substr(clean_text(strip_tags((string)($p['title']['rendered'] ?? ''))), 0, 200) ?: 'Sans titre');
         $url = filter_var($p['link'] ?? '', FILTER_VALIDATE_URL) ? (string)$p['link'] : '';
         $j = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $find->execute([$it['wp_type'], (int)$p['id']]); $id = $find->fetchColumn();

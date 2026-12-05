@@ -55,7 +55,7 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 
 ## Commercial, catalogue, documents
 
-- **Conseils du mois** (Accueil et **Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (37 types : mairies, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
+- **Conseils du mois** (Accueil et **Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (38 types : mairies, collèges et lycées, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
   - Chaque conseil indique sa fiabilité : **sourcé** (texte officiel ou étude citée), **usage du secteur**, **estimation à confirmer**.
   - « Préparer le mailing et la relance » : texte du mailing et de la relance (J+N) prêts à copier dans votre outil d'envoi (Cybermailer), avec le lien d'un espace programmateur créé en un clic.
   - **Calendrier** sur 12 mois et fiches **Types de clients** (qui décide, budget, délai, temps forts, quoi proposer).
