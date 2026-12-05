@@ -1,6 +1,6 @@
 # Audit de sécurité et test d'intrusion – outil de contrats CREANYX
 
-Date : 5 décembre 2026. Version auditée : contrats v4 (e-mails, relances, agenda, avenants, signataires multiples, export CSV, coffre-fort, espaces programmateurs, import du site).
+Date : 5 décembre 2026. Version auditée : contrats v5 (chances de réussite, e-mails, relances, agenda, avenants, signataires multiples, export CSV, coffre-fort, espaces programmateurs, import du site).
 
 ## Méthode
 
@@ -14,7 +14,7 @@ Date : 5 décembre 2026. Version auditée : contrats v4 (e-mails, relances, agen
 |---|---|
 | Fichiers sensibles | code PHP interne, empreinte du code d'installation, base SQLite, clé de chiffrement, `.htaccess`, listings de dossiers : tous inaccessibles (403/404) |
 | En-têtes | CSP stricte (aucun script externe ni inline), anti-iframe, nosniff, no-referrer, noindex, HSTS en HTTPS |
-| Authentification | 49 actions de gestion refusées sans session ; mot de passe seul insuffisant (Face ID / Windows Hello obligatoire) ; assertion WebAuthn forgée refusée ; réinstallation impossible |
+| Authentification | 52 actions de gestion refusées sans session ; mot de passe seul insuffisant (Face ID / Windows Hello obligatoire) ; assertion WebAuthn forgée refusée ; réinstallation impossible |
 | Session | identifiant régénéré à la connexion (pas de fixation) ; cookie HttpOnly, SameSite=Strict, limité à `/contrat/` |
 | CSRF | requêtes d'un autre site bloquées (en-tête personnalisé + SameSite=Strict) |
 | Force brute | blocage après 5 échecs par IP (15 min), y compris pour le bon mot de passe pendant le blocage ; blocage global après 30 échecs/heure |

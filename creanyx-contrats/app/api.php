@@ -14,6 +14,7 @@ require __DIR__ . '/lib/session.php';
 require __DIR__ . '/lib/catalog.php';
 require __DIR__ . '/lib/vault.php';
 require __DIR__ . '/lib/conseils.php';
+require __DIR__ . '/lib/chances.php';
 
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -681,7 +682,30 @@ try {
 
         // --- calendrier commercial
         case 'advice_get':
-            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => conseils_actions(), 'sources' => conseils_sources()]);
+            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => conseils_actions(), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
+        case 'campaigns_list':
+            out($db->query('SELECT * FROM campaigns ORDER BY sent_on DESC, created_at DESC')->fetchAll());
+        case 'campaign_save':
+            $aid = (string)($in['action_id'] ?? '');
+            if (!in_array($aid, array_column(conseils_actions(), 'id'), true)) throw new ApiError('Choisissez le conseil concerné.');
+            $date = (string)($in['sent_on'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) throw new ApiError('Date d\'envoi invalide.');
+            $num = [];
+            foreach (['envoyes', 'reponses', 'devis', 'contrats'] as $k) {
+                $v = $in[$k] ?? 0;
+                if (!is_numeric($v) || (int)$v != $v || $v < 0 || $v > 100000) throw new ApiError('Les nombres doivent être des entiers positifs.');
+                $num[$k] = (int)$v;
+            }
+            if ($num['envoyes'] < 1) throw new ApiError('Indiquez le nombre de structures contactées.');
+            if ($num['reponses'] > $num['envoyes'] || $num['devis'] > $num['reponses'] || $num['contrats'] > $num['devis'])
+                throw new ApiError('Chaque étape doit être inférieure ou égale à la précédente (contactées ≥ réponses ≥ devis ≥ contrats).');
+            $id = (string)($in['id'] ?? '');
+            $vals = [$aid, $date, ...array_values($num), mb_substr(trim((string)($in['note'] ?? '')), 0, 500)];
+            if ($id === '') { $id = uuid4(); $db->prepare('INSERT INTO campaigns(id, action_id, sent_on, envoyes, reponses, devis, contrats, note, created_at) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$id, ...$vals, now()]); }
+            else $db->prepare('UPDATE campaigns SET action_id = ?, sent_on = ?, envoyes = ?, reponses = ?, devis = ?, contrats = ?, note = ? WHERE id = ?')->execute([...$vals, $id]);
+            out(['id' => $id]);
+        case 'campaign_delete':
+            $db->prepare('DELETE FROM campaigns WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
 
         // --- contrats de test
         case 'tests_purge':

@@ -18,6 +18,45 @@ const docUrl = (id) => `../doc.php?d=${encodeURIComponent(id)}`;
 let adviceCache = null;
 async function advice() { return (adviceCache ||= await api('advice_get')); }
 
+// ------------------------------------------------------------ chances de réussite
+
+const ETAPES = { reponse: 'Réponse au mailing (avec relance)', devis: 'Demande de devis, si réponse', signature: 'Signature, si devis' };
+const pct = (x, d = 0) => `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: d })} %`;
+/** Nombre de structures contactées par mailing (réglable dans l'onglet Chances). */
+export function chancesN() { const n = parseInt(localStorage.getItem('crx_chancesN') || '', 10); return n > 0 && n < 100000 ? n : 100; }
+/** Probabilité d'obtenir au moins un contrat en contactant n structures. */
+export const auMoinsUn = (p, n) => 1 - (1 - p) ** n;
+const niveau = (x) => (x >= 0.5 ? 'signe' : x >= 0.3 ? 'envoye' : 'a_renvoyer');
+function srcLink(A, k) {
+  const s = A.chances?.sources?.[k] || A.sources?.[k];
+  return s ? `<a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a>` : '';
+}
+function chanceBadge(c, n = chancesN()) {
+  if (!c) return '';
+  const x = auMoinsUn(c.p, n);
+  return `<span class="badge chance ${niveau(x)}" title="Chances d'obtenir au moins un contrat en contactant ${n} structures">🎯 ${pct(x)}</span>`;
+}
+/** Explication détaillée et sourcée du pourcentage d'un conseil. */
+function chanceDetail(c, A, n = chancesN()) {
+  const F = A.chances.facteurs;
+  const x = auMoinsUn(c.p, n);
+  const lo = auMoinsUn(c.bas, n); const hi = auMoinsUn(c.haut, n);
+  const par = c.p > 0 ? Math.round(1 / c.p) : null;
+  return `<details class="chance-detail"><summary><b>${pct(x)}</b> de chances de signer au moins un contrat pour ${n} structures contactées
+      <span class="note">(fourchette ${pct(lo)} – ${pct(hi)})</span></summary>
+    <p class="note">Soit <b>${pct(c.p, 2)}</b> par structure contactée : environ <b>1 contrat pour ${par ? par.toLocaleString('fr-FR') : '—'} structures</b>.
+      Chiffre d'affaires espéré pour ${n} contacts : ≈ ${euros(Math.round(c.p * n * c.panier))} (contrat moyen estimé ${euros(c.panier)}).
+      ${c.n ? `Marché : ${c.n.toLocaleString('fr-FR')} structures en France.` : ''}</p>
+    <table class="plain"><tr><th>Étape</th><th class="n">Modèle</th><th class="n">Retenu</th></tr>
+      ${Object.entries(ETAPES).map(([k, l]) => `<tr><td>${l}</td><td class="n">${pct(c.etapes[k].modele, 1)}</td><td class="n">${pct(c.etapes[k].valeur, 1)}</td></tr>`).join('')}</table>
+    ${c.obs ? `<p class="note">✔ Recalé sur vos ${c.obs.campagnes} campagne(s) : ${c.obs.envoyes} contactés, ${c.obs.reponses} réponses, ${c.obs.devis} devis, ${c.obs.contrats} contrats.</p>`
+    : `<p class="note">Aucun résultat saisi pour ce conseil : estimation du modèle${c.calibre ? ', recalée sur l\'ensemble de vos campagnes' : ''}. Saisissez vos résultats dans l'onglet <a href="#/commercial/chances">Chances</a> pour l'affiner.</p>`}
+    <p class="note"><b>Facteurs (1 à 5, 3 = neutre) :</b> ${Object.entries(F).map(([k, f]) => `${esc(f.label)} <b>${String(c.notes[k]).replace('.', ',')}</b>`).join(' · ')}</p>
+    ${c.arg ? `<p class="note"><b>Particularité :</b> ${esc(c.arg)}</p>` : ''}
+    <p class="note"><b>Sources :</b><br>${c.sources.map((k) => srcLink(A, k)).filter(Boolean).join('<br>')}</p>
+  </details>`;
+}
+
 // ------------------------------------------------------------ calculs partagés
 
 /** Prestations du catalogue qui correspondent aux thèmes d'un conseil. */
@@ -116,14 +155,14 @@ export async function adviceBoxHTML() {
     const acts = A.actions.filter((a) => a.mois.includes(m));
     if (!acts.length) return '';
     return `<section class="panel" style="margin-bottom:16px"><h2>💡 Conseils de ${MOIS[m - 1]}</h2><div class="rows">
-      ${acts.slice(0, 6).map((a) => `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span><span class="note">✉</span></a>`).join('')}
+      ${acts.slice(0, 6).map((a) => `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span>${chanceBadge(A.chances?.actions?.[a.id])}</a>`).join('')}
       </div>${acts.length > 6 ? `<p class="note"><a href="#/commercial">+ ${acts.length - 6} autre(s) conseil(s)</a></p>` : ''}</section>`;
   } catch { return ''; }
 }
 
 // ------------------------------------------------------------ page Commercial
 
-const TABS = { mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
+const TABS = { mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
 
 export async function viewCommercial(sub, arg, ctx) {
   const tab = TABS[sub] ? sub : 'mois';
@@ -134,6 +173,7 @@ export async function viewCommercial(sub, arg, ctx) {
   if (tab === 'mois') return tabMonth(box, arg, ctx);
   if (tab === 'calendrier') return tabCalendar(box, ctx);
   if (tab === 'clients') return tabSegments(box);
+  if (tab === 'chances') return tabChances(box);
   if (tab === 'espaces') return tabShowcases(box, ctx);
   return tabLeads(box, ctx);
 }
@@ -178,9 +218,11 @@ function adviceCard(a, A, offers, S, month) {
   const sc = S.find((s) => s.advice_id === a.id && !s.revoked);
   const match = matchOffers(a, offers);
   const [cl, cc] = CONF[a.conf] || CONF.estimation;
-  return `<details class="card advice" open><summary>${esc(a.titre)} <span class="badge ${cc}" title="Fiabilité du conseil">${cl}</span></summary><div class="card-body">
+  const ch = A.chances?.actions?.[a.id];
+  return `<details class="card advice" open><summary>${esc(a.titre)} <span class="badge ${cc}" title="Fiabilité du conseil">${cl}</span> ${chanceBadge(ch)}</summary><div class="card-body">
     <div class="chips">${a.segments.map((s) => `<span class="chip">${esc(A.segments[s]?.label || s)}</span>`).join('')}<span class="chip ghost">Événement : ${esc(fill(a.evenement, { annee: eventYear(a, month) }))}${a.evt ? ` (${MOIS[a.evt - 1]} ${eventYear(a, month)})` : ''}</span></div>
     <p>${esc(a.pourquoi)}</p>
+    ${ch ? chanceDetail(ch, A) : ''}
     <p class="note"><b>Quoi proposer :</b> ${a.prestations.map(esc).join(' · ')} · <i>ou une création sur mesure</i></p>
     ${match.length ? `<p class="note"><b>Dans votre catalogue :</b> ${match.map((o) => esc(o.title)).join(', ')}</p>` : ''}
     ${a.sources.length ? `<p class="note">Sources : ${a.sources.map((k) => (A.sources[k] ? `<a href="${esc(A.sources[k][1])}" target="_blank" rel="noopener">${esc(A.sources[k][0].split(' – ').pop())}</a>` : '')).join(' · ')}</p>` : ''}
@@ -257,8 +299,8 @@ async function tabCalendar(box, ctx) {
   const cur = new Date().getMonth() + 1;
   box.innerHTML = `<p class="note">Quand agir pour chaque type de client (mois d'envoi du mailing, pas mois de l'événement). Cliquez sur une action pour préparer le mailing.</p>
     <div class="month-grid">${MOIS.map((mn, i) => `<div class="month ${i + 1 === cur ? 'cur' : ''}"><h3>${capitalize(mn)}</h3>
-      ${A.actions.filter((a) => a.mois.includes(i + 1)).map((a) => `<a href="#/commercial/mois/${a.id}" class="mact ${a.conf}">${esc(a.titre)}</a>`).join('') || '<span class="note">—</span>'}</div>`).join('')}</div>
-    <p class="note">Couleurs : <span class="mact source">sourcé</span> <span class="mact pratique">usage du secteur</span> <span class="mact estimation">estimation à confirmer</span></p>`;
+      ${A.actions.filter((a) => a.mois.includes(i + 1)).map((a) => `<a href="#/commercial/mois/${a.id}" class="mact ${a.conf}">${esc(a.titre)} <b>${A.chances ? pct(auMoinsUn(A.chances.actions[a.id].p, chancesN())) : ''}</b></a>`).join('') || '<span class="note">—</span>'}</div>`).join('')}</div>
+    <p class="note">Couleurs : <span class="mact source">sourcé</span> <span class="mact pratique">usage du secteur</span> <span class="mact estimation">estimation à confirmer</span> · % = chances d'au moins un contrat pour ${chancesN()} structures contactées (<a href="#/commercial/chances">détail</a>)</p>`;
 }
 
 async function tabSegments(box) {
@@ -269,13 +311,92 @@ async function tabSegments(box) {
     ${Object.entries(groups).map(([g, list]) => `<h2 class="section">${esc(g)}</h2>${list.map(([k, s]) => {
     const acts = A.actions.filter((a) => a.segments.includes(k));
     const [cl, cc] = CONF[s.conf] || CONF.estimation;
-    return `<details class="card"><summary>${esc(s.label)} <span class="badge ${cc}">${cl}</span></summary><div class="card-body">
+    return `<details class="card"><summary>${esc(s.label)} <span class="badge ${cc}">${cl}</span> ${chanceBadge(A.chances?.segments?.[k])}</summary><div class="card-body">
       <dl class="kv"><dt>Qui décide</dt><dd>${esc(s.decideur)}</dd><dt>Budget</dt><dd>${esc(s.budget)}</dd><dt>Délai</dt><dd>${esc(s.delai)}</dd><dt>Temps forts</dt><dd>${esc(s.saison)}</dd>
       <dt>À proposer</dt><dd>${s.prestations.map(esc).join(' · ')} · <i>créations sur mesure</i></dd><dt>Conseil</dt><dd>${esc(s.attention)}</dd>
+      ${A.chances?.segments?.[k] ? segMarket(A.chances.segments[k], A) : ''}
       <dt>Quand agir</dt><dd>${acts.map((a) => `<a href="#/commercial/mois/${a.id}">${esc(a.titre)}</a> (${a.mois.map((m) => MOIS[m - 1]).join(', ')})`).join('<br>') || '—'}</dd></dl>
       ${s.sources.length ? `<p class="note">Sources : ${s.sources.map((x) => (A.sources[x] ? `<a href="${esc(A.sources[x][1])}" target="_blank" rel="noopener">${esc(A.sources[x][0])}</a>` : '')).join('<br>')}</p>` : ''}
     </div></details>`;
   }).join('')}`).join('')}`;
+}
+
+function segMarket(c, A) {
+  const m = c.marche; const F = A.chances.facteurs;
+  if (!m) return '';
+  return `<dt>Marché</dt><dd>${m.nTxt ? esc(m.nTxt) : 'Nombre non chiffré'}${m.src ? ` (${srcLink(A, m.src)})` : ''} · contrat moyen estimé ${euros(m.panier)}</dd>
+    <dt>Chances</dt><dd>${pct(auMoinsUn(c.p, chancesN()))} pour ${chancesN()} structures contactées (${pct(c.p, 2)} par structure).
+      ${Object.keys(F).map((k, i) => `${esc(F[k].label)} <b>${m.f[i]}</b>`).join(' · ')}<br><span class="note">${esc(m.arg)}</span></dd>`;
+}
+
+// ------------------------------------------------------------ onglet Chances : classement, méthode, résultats réels
+
+async function tabChances(box) {
+  adviceCache = null;
+  const [A, C] = await Promise.all([advice(), api('campaigns_list')]);
+  const X = A.chances;
+  const titre = Object.fromEntries(A.actions.map((a) => [a.id, a.titre]));
+  let sort = 'chance';
+  const render = () => {
+    const n = chancesN();
+    const rows = A.actions.map((a) => ({ a, c: X.actions[a.id] })).map((r) => ({ ...r, x: auMoinsUn(r.c.p, n), ca: r.c.p * n * r.c.panier }));
+    rows.sort((u, v) => (sort === 'ca' ? v.ca - u.ca : v.x - u.x));
+    const cal = Object.entries(X.calibrage).filter(([, v]) => v !== 1);
+    box.innerHTML = `
+      <div class="alert info">Ces pourcentages sont des <b>estimations</b> pour vous aider à choisir où mettre votre énergie, pas des promesses.
+        Ils partent de repères publiés sur la prospection par e-mail et de données de marché, puis se corrigent avec <b>vos propres résultats</b> saisis plus bas.</div>
+      <div class="row" style="align-items:center;margin:10px 0">
+        <label class="f" style="margin:0">Structures contactées par mailing <input id="chN" type="number" min="1" max="99999" value="${n}" style="width:110px"></label>
+        <span class="spacer"></span>
+        <label class="f" style="margin:0">Trier par <select id="chSort"><option value="chance" ${sort === 'chance' ? 'selected' : ''}>chances de réussite</option><option value="ca" ${sort === 'ca' ? 'selected' : ''}>chiffre d'affaires espéré</option></select></label></div>
+      <table class="plain chances"><tr><th>Conseil</th><th>Mois</th><th class="n">Au moins 1 contrat</th><th class="n">Par structure</th><th class="n">CA espéré</th><th>Données</th></tr>
+        ${rows.map(({ a, c, x, ca }) => `<tr><td><a href="#/commercial/mois/${a.id}">${esc(a.titre)}</a></td><td class="note">${a.mois.map((m) => MOIS[m - 1].slice(0, 4)).join(', ')}</td>
+          <td class="n"><span class="badge chance ${niveau(x)}">${pct(x)}</span></td><td class="n">${pct(c.p, 2)}</td><td class="n">${euros(Math.round(ca))}</td>
+          <td class="note">${c.obs ? `vos résultats (${c.obs.envoyes} envois)` : 'modèle'}</td></tr>`).join('')}</table>
+
+      <section class="panel" style="margin-top:16px"><h2>Vos résultats de mailing</h2>
+        <p class="note">Après chaque campagne Cybermailer, notez combien de structures vous avez contactées, combien ont répondu, demandé un devis et signé. Les chances se recalent automatiquement : plus vous avez de données, moins le modèle pèse.
+          ${cal.length ? `<br>Recalage global d'après vos campagnes : ${cal.map(([k, v]) => `${esc(ETAPES[k])} ×${String(v).replace('.', ',')}`).join(' · ')}.` : ''}</p>
+        <form id="cpForm" class="grid2">
+          <label class="f">Conseil<select name="action_id" required><option value="">—</option>${A.actions.map((a) => `<option value="${esc(a.id)}">${esc(a.titre)}</option>`).join('')}</select></label>
+          <label class="f">Date d'envoi<input type="date" name="sent_on" required value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="f">Structures contactées<input type="number" name="envoyes" min="1" required></label>
+          <label class="f">Réponses<input type="number" name="reponses" min="0" value="0"></label>
+          <label class="f">Demandes de devis<input type="number" name="devis" min="0" value="0"></label>
+          <label class="f">Contrats signés<input type="number" name="contrats" min="0" value="0"></label>
+          <label class="f" style="grid-column:1/-1">Note (facultatif)<input name="note" maxlength="500"></label>
+          <div><button class="btn primary small">Enregistrer la campagne</button></div></form>
+        ${C.length ? `<table class="plain"><tr><th>Date</th><th>Conseil</th><th class="n">Contactés</th><th class="n">Réponses</th><th class="n">Devis</th><th class="n">Contrats</th><th></th></tr>
+          ${C.map((r) => `<tr><td>${dateCourte(new Date(`${r.sent_on}T12:00:00`))}</td><td>${esc(titre[r.action_id] || r.action_id)}${r.note ? `<br><span class="note">${esc(r.note)}</span>` : ''}</td>
+            <td class="n">${r.envoyes}</td><td class="n">${r.reponses}</td><td class="n">${r.devis}</td><td class="n">${r.contrats}</td>
+            <td><button class="btn small" data-cpdel="${esc(r.id)}" aria-label="Supprimer">✕</button></td></tr>`).join('')}</table>` : '<p class="note">Aucune campagne saisie pour l\'instant.</p>'}
+      </section>
+
+      <section class="panel" style="margin-top:16px"><h2>Comment le pourcentage est calculé</h2>
+        <p>Pour une structure contactée : <b>chances de contrat = taux de réponse × taux de demande de devis × taux de signature</b>.
+          Le pourcentage affiché est la probabilité d'obtenir <b>au moins un contrat</b> sur l'ensemble des structures contactées : 1 − (1 − p)<sup>n</sup>.</p>
+        <table class="plain"><tr><th>Étape</th><th class="n">Point de départ</th><th>Pourquoi</th></tr>
+          <tr><td>${ETAPES.reponse}</td><td class="n">${pct(X.base.reponse, 1)}</td><td class="note">Moyenne des séquences de prospection B2B (Instantly, 3,43 %) ; 3 à 6 % jugé normal (Apollo). La borne basse de la fourchette reprend le taux strict de Belkins (0,45 %), la borne haute un « bon » résultat (×2).</td></tr>
+          <tr><td>${ETAPES.devis}</td><td class="n">${pct(X.base.devis)}</td><td class="note">Estimation : votre mailing renvoie vers des prix indicatifs, donc une réponse est souvent une demande de devis ou un « pas cette année ». À confirmer par vos chiffres.</td></tr>
+          <tr><td>${ETAPES.signature}</td><td class="n">${pct(X.base.signature)}</td><td class="note">Environ 20 à 25 % des devis signés selon les repères disponibles pour les PME (source commerciale, peu solide) : c'est l'étape la plus incertaine.</td></tr></table>
+        <p>Chaque type de client reçoit ensuite cinq notes de 1 à 5 (3 = neutre), justifiées dans l'onglet <a href="#/commercial/clients">Types de clients</a> :</p>
+        <ul>${Object.values(X.facteurs).map((f) => `<li><b>${esc(f.label)}</b> – ${esc(f.aide)} Chaque point au-dessus de 3 multiplie l'étape « ${esc(ETAPES[f.etape].toLowerCase())} » par ${String(f.k).replace('.', ',')} (et la divise en dessous).</li>`).join('')}</ul>
+        <p class="note">Limites : les repères de taux de réponse viennent surtout de la prospection B2B anglo-saxonne ; ils ne tiennent compte ni de la qualité de votre fichier, ni de votre notoriété locale, ni de la distance. Les notes des facteurs sont mon jugement à partir des sources citées (elles se corrigent dans le fichier lib/chances.php) ; vos résultats saisis finissent de toute façon par primer sur elles. Le chiffre devient fiable après quelques campagnes saisies.</p>
+        <p class="note"><b>Sources :</b><br>${Object.keys(X.sources).map((k) => srcLink(A, k)).join('<br>')}</p>
+      </section>`;
+    box.querySelector('#chN').onchange = (e) => { const v = parseInt(e.target.value, 10); if (v > 0 && v < 100000) { localStorage.setItem('crx_chancesN', String(v)); render(); } };
+    box.querySelector('#chSort').onchange = (e) => { sort = e.target.value; render(); };
+    box.querySelector('#cpForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target));
+      try { await api('campaign_save', d); toast('Campagne enregistrée, chances recalculées'); tabChances(box); } catch (err) { toast(err.message); }
+    };
+    box.querySelectorAll('[data-cpdel]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await confirmBox('Supprimer ces résultats de campagne ?', 'Supprimer'))) return;
+      await api('campaign_delete', { id: b.dataset.cpdel }); tabChances(box);
+    }));
+  };
+  render();
 }
 
 async function tabShowcases(box, ctx) {

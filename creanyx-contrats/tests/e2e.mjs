@@ -649,6 +649,31 @@ await dp.screenshot({ path: `${OUT}/11-conseil-mailing.png` });
 await dp.locator('.modal [data-close]').last().click();
 step(`conseils : ${nCal} actions au calendrier, mailing + relance avec lien de l'espace (${progUrl.slice(0, 60)}…)`);
 
+// chances de réussite : pourcentage sur chaque conseil, détail sourcé, recalage par les résultats saisis
+{
+  if (!(await dp.locator('.advice .badge.chance').first().textContent()).match(/🎯 \d+ %/)) throw new Error('chances : badge absent sur le conseil');
+  if (!(await dp.locator('.chance-detail').first().textContent()).includes('Sources')) throw new Error('chances : détail non sourcé');
+  await dp.goto(`${ADMIN}#/commercial/chances`);
+  await dp.waitForSelector('table.chances');
+  const cell = () => dp.locator('table.chances tr', { hasText: 'Mailing Noël auprès des mairies' }).locator('.badge.chance').textContent();
+  const before = await cell();
+  await dp.selectOption('#cpForm select[name=action_id]', 'mairie-noel');
+  await dp.fill('#cpForm [name=envoyes]', '300'); await dp.fill('#cpForm [name=reponses]', '30');
+  await dp.fill('#cpForm [name=devis]', '20'); await dp.fill('#cpForm [name=contrats]', '8');
+  await dp.click('#cpForm button');
+  await dp.waitForSelector('[data-cpdel]');
+  const after = await cell();
+  if (parseInt(after.replace(/\D/g, ''), 10) <= parseInt(before.replace(/\D/g, ''), 10)) throw new Error(`chances non recalées : ${before} → ${after}`);
+  await dp.fill('#chN', '20'); await dp.dispatchEvent('#chN', 'change');
+  await dp.waitForFunction(() => document.querySelector('#chN').value === '20');
+  await dp.screenshot({ path: `${OUT}/11b-chances.png`, fullPage: true });
+  const c = await (await dp.request.post(`${ROOT}api.php?a=advice_get`, { headers: { 'X-CRX': '1', 'Content-Type': 'application/json' }, data: {} })).json();
+  if (!c.data?.chances?.actions?.['mairie-noel']?.obs) throw new Error('chances : observations non prises en compte côté serveur');
+  await dp.click('[data-cpdel]'); await dp.click('.modal .btn.danger, .modal button:has-text("Supprimer")');
+  await dp.waitForSelector('text=Aucune campagne saisie');
+  step(`chances : ${before} → ${after} après une campagne saisie (300 contactés, 8 contrats), détail sourcé`);
+}
+
 // espace programmateur (côté client, sans session)
 await ap.goto('about:blank'); await ap.goto(progUrl);
 await ap.waitForSelector('.prog-card');

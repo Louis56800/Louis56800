@@ -133,6 +133,7 @@ app/                        → devient public_html/contrat
   doc.php                   téléchargement des documents du coffre-fort (session, lien client ou espace)
   programmation/            espace programmateur (page publique, lien secret)
   lib/conseils.php          BASE DE CONSEILS : types de clients, calendrier, mailings et relances, sources
+  lib/chances.php           CHANCES DE RÉUSSITE : données de marché, facteurs notés, calcul et recalage par vos résultats
   lib/catalog.php           import des prestations depuis le site WordPress
   lib/vault.php             coffre-fort : types de documents, échéances, partage
   lib/                      code PHP interne (inaccessible depuis le web)
@@ -150,6 +151,13 @@ Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract
 ## Mettre à jour la base de conseils
 
 Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
+
+### Chances de réussite
+
+Chaque conseil affiche « 🎯 X % » : la probabilité d'obtenir au moins un contrat en contactant N structures (N réglable dans Commercial → Chances, 100 par défaut).
+Calcul (`app/lib/chances.php`) : taux de réponse (3,4 %, benchmarks de prospection B2B) × demande de devis (50 %, estimation) × signature (22 %, repère PME),
+chaque étape étant ajustée par cinq notes de 1 à 5 par type de client (besoin récurrent, accès au décideur, adéquation, budget, concurrence) justifiées et sourcées dans `chances_marche()`.
+Les résultats réels saisis dans l'onglet Chances (table `campaigns`) recalent le modèle : globalement par étape, puis conseil par conseil (mise à jour bayésienne).
 
 ## Tests
 

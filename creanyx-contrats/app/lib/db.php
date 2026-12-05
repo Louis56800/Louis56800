@@ -176,6 +176,16 @@ CREATE TABLE IF NOT EXISTS leads (
 PRAGMA user_version = 4;
 SQL);
     }
+    if ($v < 5) {
+        $db->exec(<<<'SQL'
+-- Résultats réels des mailings (saisis depuis Cybermailer) : recalent les chances de réussite des conseils.
+CREATE TABLE IF NOT EXISTS campaigns (
+  id TEXT PRIMARY KEY, action_id TEXT NOT NULL, sent_on TEXT NOT NULL, envoyes INTEGER NOT NULL, reponses INTEGER NOT NULL DEFAULT 0,
+  devis INTEGER NOT NULL DEFAULT 0, contrats INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+PRAGMA user_version = 5;
+SQL);
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
