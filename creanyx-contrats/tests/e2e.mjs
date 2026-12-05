@@ -1,26 +1,86 @@
-// Test de bout en bout en mode local : création d'un contrat, PDF, lien de signature,
-// demande de modification, nouvelle version, signature, PDF signé.
-// Usage : (cd app && python3 -m http.server 8765) puis  node tests/e2e.mjs [dossier_sortie]
+// Test de bout en bout avec le vrai serveur PHP et un authentificateur virtuel (simule Face ID / Windows Hello).
+// Préparation :
+//   ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
+//   rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
+//   node tests/e2e.mjs /tmp/crx/out
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const OUT = process.argv[2] || '/tmp';
-const BASE = 'http://localhost:8765/';
-const fs = require('fs');
+const ROOT = 'http://localhost:8765/contrat/';
+const ADMIN = `${ROOT}gestion-test/`;
+const PASSWORD = 'MotDePasse-Tres-Solide-2026';
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
-const page = await ctx.newPage();
 const errors = [];
-page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+const watch = (p, tag) => {
+  p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error' && !/401|403|409|429/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+};
 const step = (s) => console.log('•', s);
 
-await page.goto(BASE);
+async function virtualAuthenticator(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+}
+
+// ------------------------------------------------------------------ installation & connexion (iPhone)
+const ctx = await browser.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+const page = await ctx.newPage(); watch(page, 'admin');
+await virtualAuthenticator(page);
+
+await page.goto(ADMIN);
+await page.waitForSelector('text=Installation');
+await page.fill('#code', 'MAUVAIS-CODE');
+await page.fill('#pw', PASSWORD); await page.fill('#pw2', PASSWORD);
+await page.click('button:has-text("Continuer")');
+await page.waitForSelector("text=Code d'installation incorrect");
+step('mauvais code d\'installation refusé');
+await page.fill('#code', 'TEST-CODE-1234');
+await page.click('button:has-text("Continuer")');
+await page.waitForSelector('text=Vos codes de secours');
+const codes = (await page.textContent('pre')).trim().split('\n');
+step(`installation OK, ${codes.length} codes de secours`);
+await page.screenshot({ path: `${OUT}/0-codes-secours.png` });
+await page.click('#next');
+await page.waitForSelector('#go');
+await page.screenshot({ path: `${OUT}/0-activer-faceid.png` });
+await page.click('#go');
+await page.waitForSelector('text=+ Nouveau contrat');
+step('Face ID (virtuel) enregistré, accès à l\'application');
+
+// déconnexion puis reconnexion : mot de passe + Face ID
+await page.goto(`${ADMIN}#/parametres`);
+await page.waitForSelector('text=Sécurité de l\'accès');
+await page.click('#logout');
+await page.waitForSelector('#pw');
+await page.fill('#pw', 'mauvais mot de passe');
+await page.click('button:has-text("Continuer")');
+await page.waitForSelector('text=Mot de passe incorrect');
+step('mauvais mot de passe refusé');
+await page.fill('#pw', PASSWORD);
+await page.click('button:has-text("Continuer")');
+await page.waitForSelector('#pk');
+await page.screenshot({ path: `${OUT}/0-connexion-faceid.png` });
+await page.click('#pk');
+await page.waitForSelector("text=Sécurité de l'accès"); // retour sur la page quittée
+await page.goto(`${ADMIN}#/`);
+await page.waitForSelector('text=+ Nouveau contrat');
+step('reconnexion mot de passe + Face ID OK');
+
+// accès direct à l'API sans session : refusé
+const anon = await browser.newContext();
+const ap = await anon.newPage();
+const r = await ap.request.post(`${ROOT}api.php?a=contracts_list`, { headers: { 'X-CRX': '1', 'Content-Type': 'application/json' }, data: {} });
+if (r.status() !== 401) throw new Error(`API accessible sans session (${r.status()})`);
+step('API protégée sans session (401)');
+
+// ------------------------------------------------------------------ contrat
 await page.getByRole('button', { name: '+ Nouveau contrat' }).click();
 await page.waitForSelector('#form');
-step('contrat créé');
-
 await page.locator('input[value="public"]').check({ force: true });
 await page.fill('[data-path="org.nom"]', 'Mairie de Chéronnac');
 await page.fill('[data-path="org.adresse"]', '1 Place de la Mairie');
@@ -37,15 +97,9 @@ await page.fill('[data-path="repr.lieuAdresse"]', '87600 Chéronnac');
 await page.fill('[data-di="0"]', '2027-01-14');
 await page.locator('[data-di="0"]').dispatchEvent('change');
 await page.fill('[data-path="repr.horaires"]', '15h00');
-await page.waitForTimeout(1200);
-const pay = await page.textContent('#computedPay');
-step(`échéance : ${pay}`);
-if (!pay.includes('13 février 2027')) throw new Error('échéance inattendue');
-
-await page.click('#openPreview');
-await page.waitForTimeout(400);
-await page.screenshot({ path: `${OUT}/1-apercu-mobile.png` });
-await page.click('#closePreview');
+await page.waitForTimeout(1500);
+if (!(await page.textContent('#computedPay')).includes('13 février 2027')) throw new Error('échéance inattendue');
+step('contrat saisi, échéance calculée');
 
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pdf')]);
 await dl.saveAs(`${OUT}/contrat.pdf`);
@@ -54,28 +108,27 @@ step(`PDF : ${dl.suggestedFilename()}`);
 await page.click('#send');
 await page.getByRole('button', { name: 'Créer le lien' }).click();
 const link = await page.inputValue('#lnk');
+if (!link.startsWith(ROOT + '#')) throw new Error(`lien inattendu : ${link}`);
 step(`lien : ${link}`);
-await page.screenshot({ path: `${OUT}/2-lien.png` });
 await page.locator('.modal [data-close]').last().click();
 
-// --- côté client : demande de modification
-const client = await ctx.newPage();
-client.on('pageerror', (e) => errors.push(`client pageerror: ${e.message}`));
+// ------------------------------------------------------------------ client (autre navigateur, sans session)
+const cctx = await browser.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+const client = await cctx.newPage(); watch(client, 'client');
 await client.goto(link);
 await client.waitForSelector('#signCard');
 await client.click('#askChange');
 await client.fill('#cM', "L'horaire est 16h et non 15h.");
 await client.click('#cS');
 await client.waitForSelector('text=Votre demande a été transmise');
-step('demande de modification envoyée');
+step('demande de modification envoyée par le client');
 
-// --- admin : modification + nouvelle version
 await page.reload();
 await page.waitForSelector('.change');
-await page.screenshot({ path: `${OUT}/3-demande-modif.png`, fullPage: false });
+await page.screenshot({ path: `${OUT}/3-demande-modif.png` });
 await page.locator('summary:has-text("Date, lieu")').click();
 await page.fill('[data-path="repr.horaires"]', '16h00');
-await page.waitForTimeout(1000);
+await page.waitForTimeout(1500);
 await page.click('[data-handled]');
 await page.click('#send');
 await page.getByRole('button', { name: 'Créer le lien' }).click();
@@ -83,43 +136,47 @@ const link2 = await page.inputValue('#lnk');
 if (link2 === link) throw new Error('le lien aurait dû changer');
 step('version 2 envoyée');
 
-// ancien lien désactivé
-await client.goto(link); await client.reload();
+await client.goto('about:blank'); await client.goto(link);
 await client.waitForSelector('text=Lien remplacé');
-step('ancien lien bien désactivé');
+step('ancien lien désactivé');
 
-// --- signature
-await client.goto(link2); await client.reload();
+await client.goto('about:blank'); await client.goto(link2);
 await client.waitForSelector('#signCard');
 await client.locator('#pad').scrollIntoViewIfNeeded();
 const box = await client.locator('#pad').boundingBox();
-await client.mouse.move(box.x + 30, box.y + 120);
-await client.mouse.down();
+await client.mouse.move(box.x + 30, box.y + 120); await client.mouse.down();
 for (let i = 0; i < 30; i++) await client.mouse.move(box.x + 30 + i * 8, box.y + 120 - Math.sin(i / 4) * 40);
 await client.mouse.up();
 await client.check('#consent');
-await client.screenshot({ path: `${OUT}/4-signature.png` });
 await client.click('#sign');
 await client.waitForSelector('text=Contrat signé par');
 const [dl2] = await Promise.all([client.waitForEvent('download'), client.click('#dl')]);
 await dl2.saveAs(`${OUT}/contrat-signe.pdf`);
-step(`PDF signé : ${dl2.suggestedFilename()}`);
+step(`client : signé, PDF ${dl2.suggestedFilename()}`);
 
 await page.reload();
 await page.waitForSelector('text=Signé par');
-await page.screenshot({ path: `${OUT}/5-admin-signe.png` });
-await page.goto(BASE + '#/');
-await page.waitForSelector('.item');
-await page.screenshot({ path: `${OUT}/6-liste.png` });
+step('statut Signé côté gestion');
 
-// desktop
-const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-const dp = await desk.newPage();
-dp.on('pageerror', (e) => errors.push(`desk pageerror: ${e.message}`));
-await dp.goto(BASE);
-await dp.getByRole('button', { name: '+ Nouveau contrat' }).click();
-await dp.waitForSelector('#preview .paper');
-await dp.screenshot({ path: `${OUT}/7-desktop.png` });
+// contrat signé : suppression refusée par le serveur
+const cid = page.url().split('/c/')[1];
+const del = await page.evaluate(async (id) => (await fetch('../api.php?a=contract_delete', { method: 'POST', headers: { 'X-CRX': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json(), cid);
+if (del.ok) throw new Error('un contrat signé a pu être supprimé');
+step(`suppression d'un contrat signé refusée : « ${del.data} »`);
+
+// ------------------------------------------------------------------ code de secours
+await page.goto(`${ADMIN}#/parametres`);
+await page.waitForSelector('#logout');
+await page.click('#logout');
+await page.waitForSelector('#pw');
+await page.fill('#pw', PASSWORD);
+await page.click('button:has-text("Continuer")');
+await page.click('#useCode');
+await page.fill('#rc', codes[0]);
+await page.click('button:has-text("Se connecter")');
+await page.waitForSelector('text=Sécurité de l\'accès');
+step('connexion par code de secours OK');
+await page.screenshot({ path: `${OUT}/4-securite.png`, fullPage: false });
 
 await browser.close();
 if (errors.length) { console.log('ERREURS:\n' + errors.join('\n')); process.exit(1); }

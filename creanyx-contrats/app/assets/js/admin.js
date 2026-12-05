@@ -1,8 +1,10 @@
 // Application d'administration (Louis / CREANYX) : contrats, catalogue, réglages.
 
-import { store, isRemote } from './store.js';
 import {
-  DEFAULT_SETTINGS, ORG_TYPES, newContractData, buildContract, computeDates, validate, orgAdresse,
+  store, api, registerPasskey, loginWithPasskey, passkeysSupported, deviceName,
+} from './store.js';
+import {
+  DEFAULT_SETTINGS, ORG_TYPES, newContractData, buildContract, computeDates, validate,
 } from './contract.js';
 import { contractHTML, contractPDF, downloadPDF, fileName } from './render.js';
 import {
@@ -17,7 +19,10 @@ const STATUS = {
 };
 
 let settings = { ...DEFAULT_SETTINGS };
-let defaultImages = { logo: 'img/logo.png', signature: 'img/signature.png' };
+const defaultImages = {
+  logo: new URL('../img/logo.png', import.meta.url).toString(),
+  signature: new URL('../img/signature.png', import.meta.url).toString(),
+};
 
 // ------------------------------------------------------------ helpers UI
 
@@ -68,7 +73,8 @@ async function nextRef() {
 }
 
 function signLink(token) {
-  const base = new URL('sign.html', window.location.href);
+  // Page publique de signature : dossier parent de l'espace de gestion.
+  const base = new URL('../', window.location.href);
   base.hash = token;
   return base.toString();
 }
@@ -595,16 +601,25 @@ async function viewSettings() {
     ['licence2', 'Licence cat. 2 (producteur)'], ['licence3', 'Licence cat. 3 (diffuseur)'],
     ['president', 'Représentant (signataire)'], ['qualite', 'Qualité'], ['email', 'E-mail (affiché sur le contrat)'], ['telephone', 'Téléphone (affiché sur le contrat)'],
     ['mentionTVA', 'Mention TVA', true], ['tribunalCommerce', 'Tribunal de commerce'], ['lieuSignature', 'Lieu de signature par défaut'], ['refPrefix', 'Préfixe des références'],
+    ['emailNotification', 'E-mail pour être prévenu des signatures et demandes de modification', true],
   ];
   const img = images();
+  const sec = await api('security_get');
   app.innerHTML = `
     <h1>Réglages</h1>
-    ${isRemote ? '' : `<div class="alert warn"><b>Mode local (démonstration).</b> Les données sont enregistrées uniquement dans ce navigateur et les liens de signature ne fonctionnent que sur cet appareil.
-      Pour utiliser l'outil avec vos clients, configurez Supabase (voir le guide <i>DEPLOIEMENT.md</i>).</div>`}
+    <details class="card" open><summary>Sécurité de l'accès</summary><div class="card-body">
+      <p class="note">Connexion en deux étapes : mot de passe, puis Face ID / Touch ID (iPhone, iPad, Mac) ou Windows Hello (PC).
+      Enregistrez chaque appareil que vous utilisez. Un iPhone et un iPad liés au même compte iCloud partagent la même clé.</p>
+      <div id="pkList">${sec.passkeys.map((k) => `<div class="req row"><span>🔐 <b>${esc(k.name)}</b><br><span class="note">ajouté le ${fmtDT(k.created_at)}${k.last_used_at ? ` · dernière connexion ${fmtDT(k.last_used_at)}` : ''}</span></span>
+        <span class="spacer"></span><button class="btn small danger" data-pkdel="${esc(k.id)}">Retirer</button></div>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" id="addPk">+ Ajouter cet appareil</button></div>
+      <p class="note" style="margin-top:14px">Codes de secours restants : <b>${sec.recoveryLeft}</b> sur 8 (utilisables si vous perdez vos appareils).</p>
+      <div class="row"><button class="btn small" id="newCodes">Générer de nouveaux codes de secours</button><button class="btn small" id="chPw">Changer le mot de passe</button></div>
+    </div></details>
     <details class="card" open><summary>Identité de CREANYX</summary><div class="card-body"><div class="grid" id="sf">
       ${F.map(([k, l, full]) => `<label class="f ${full ? 'full' : ''}">${esc(l)}<input data-k="${k}" value="${esc(settings[k] ?? '')}"></label>`).join('')}
     </div></div></details>
-    <details class="card" open><summary>Logo et signature apposés sur les contrats</summary><div class="card-body">
+    <details class="card"><summary>Logo et signature apposés sur les contrats</summary><div class="card-body">
       <div class="grid">
         <div><div class="note">Logo</div><img src="${esc(img.logo)}" style="max-width:160px;display:block;margin:8px 0">
           <input type="file" accept="image/png,image/jpeg" data-img="logo"><button class="btn small" data-reset="logo">Rétablir l'original</button></div>
@@ -612,12 +627,12 @@ async function viewSettings() {
           <input type="file" accept="image/png,image/jpeg" data-img="signature"><button class="btn small" data-reset="signature">Rétablir l'original</button></div>
       </div>
       <p class="note">Préférez une image PNG à fond transparent.</p>
-    </div></div>
+    </div></div></details>
     <details class="card"><summary>Sauvegarde</summary><div class="card-body">
-      <div class="row"><button class="btn" id="export">⬇ Exporter toutes les données (JSON)</button>
-      ${isRemote ? '' : '<label class="btn">⬆ Importer<input type="file" accept="application/json" id="import" hidden></label>'}</div>
+      <p class="note">Téléchargez régulièrement une copie de toutes vos données (contrats, preuves de signature, réglages).</p>
+      <button class="btn" id="export">⬇ Exporter toutes les données (JSON)</button>
     </div></details>
-    ${isRemote ? '<div class="row"><button class="btn danger" id="logout">Se déconnecter</button></div>' : ''}`;
+    <div class="row"><button class="btn danger" id="logout">Se déconnecter</button></div>`;
 
   const save = debounce(() => store.saveSettings(settings).then(() => toast('Réglages enregistrés')), 700);
   app.querySelector('#sf').addEventListener('input', (e) => { settings[e.target.dataset.k] = e.target.value; save(); });
@@ -636,44 +651,166 @@ async function viewSettings() {
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `creanyx-contrats-${new Date().toISOString().slice(0, 10)}.json`; a.click();
   });
-  app.querySelector('#import')?.addEventListener('change', async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    if (!(await confirmBox('Remplacer toutes les données de ce navigateur par celles du fichier ?', 'Importer'))) return;
-    await store.importAll(JSON.parse(await file.text()));
-    settings = await store.getSettings(); toast('Données importées'); window.location.hash = '#/';
+  app.querySelector('#logout').addEventListener('click', async () => { await api('logout'); window.location.reload(); });
+
+  app.querySelector('#addPk').addEventListener('click', async () => {
+    try { await registerPasskey(deviceName()); toast('Appareil ajouté'); viewSettings(); } catch (e) { toast(passkeyError(e)); }
   });
-  app.querySelector('#logout')?.addEventListener('click', async () => { await store.signOut(); window.location.reload(); });
-}
-
-// ------------------------------------------------------------ connexion & démarrage
-
-async function login() {
-  document.getElementById('topbar').hidden = true;
-  app.innerHTML = `<div class="login"><img src="img/logo.png" alt="CREANYX"><form id="lf">
-    <label class="f">E-mail<input type="email" id="em" autocomplete="username" required></label>
-    <label class="f">Mot de passe<input type="password" id="pw" autocomplete="current-password" required></label>
-    <div id="lerr"></div><button class="btn primary">Se connecter</button></form></div>`;
-  return new Promise((resolve) => {
-    app.querySelector('#lf').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try { await store.signIn(app.querySelector('#em').value, app.querySelector('#pw').value); resolve(); } catch (err) {
-        app.querySelector('#lerr').innerHTML = `<div class="alert err">${esc(err.message === 'Invalid login credentials' ? 'Identifiants incorrects.' : err.message)}</div>`;
-      }
+  app.querySelectorAll('[data-pkdel]').forEach((b) => b.addEventListener('click', async () => {
+    if (!(await confirmBox('Retirer cet appareil ? Il ne pourra plus servir à se connecter.', 'Retirer'))) return;
+    try { await api('passkey_delete', { id: b.dataset.pkdel }); viewSettings(); } catch (e) { toast(e.message); }
+  }));
+  app.querySelector('#newCodes').addEventListener('click', () => {
+    modal(`<h3>Nouveaux codes de secours</h3><p class="note">Les anciens codes seront annulés.</p>
+      <label class="f">Mot de passe actuel<input type="password" id="pw" autocomplete="current-password"></label><div id="er"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Annuler</button><button class="btn primary" id="go">Générer</button></div>`, (m) => {
+      m.querySelector('#go').onclick = async () => {
+        try { const codes = await api('recovery_regenerate', { password: m.querySelector('#pw').value }); m.innerHTML = recoveryCodesHTML(codes) + '<div class="row" style="justify-content:flex-end"><button class="btn primary" id="ok">J\'ai noté mes codes</button></div>'; m.querySelector('#ok').onclick = () => { m.parentElement.remove(); viewSettings(); }; } catch (e) { m.querySelector('#er').innerHTML = `<div class="alert err" style="margin-top:8px">${esc(e.message)}</div>`; }
+      };
+    });
+  });
+  app.querySelector('#chPw').addEventListener('click', () => {
+    modal(`<h3>Changer le mot de passe</h3>
+      <label class="f">Mot de passe actuel<input type="password" id="cur" autocomplete="current-password"></label>
+      <label class="f" style="margin-top:8px">Nouveau mot de passe (12 caractères minimum)<input type="password" id="nx" autocomplete="new-password"></label><div id="er"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-close>Annuler</button><button class="btn primary" id="go">Enregistrer</button></div>`, (m, close) => {
+      m.querySelector('#go').onclick = async () => {
+        try { await api('password_change', { current: m.querySelector('#cur').value, next: m.querySelector('#nx').value }); close(); toast('Mot de passe changé'); } catch (e) { m.querySelector('#er').innerHTML = `<div class="alert err" style="margin-top:8px">${esc(e.message)}</div>`; }
+      };
     });
   });
 }
 
-async function start() {
-  if (isRemote && !(await store.session())) await login();
-  document.getElementById('topbar').hidden = false;
-  document.getElementById('modePill').hidden = isRemote;
-  settings = await store.getSettings();
-  window.addEventListener('hashchange', route);
-  route();
-  if ('serviceWorker' in navigator && window.location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// ------------------------------------------------------------ connexion, installation & démarrage
+
+function passkeyError(e) {
+  if (e?.name === 'NotAllowedError') return 'Opération annulée ou délai dépassé. Réessayez.';
+  if (e?.name === 'InvalidStateError') return 'Cet appareil est déjà enregistré.';
+  if (e?.name === 'SecurityError') return 'Domaine non autorisé pour Face ID / Windows Hello (le site doit être en HTTPS).';
+  return e?.message || String(e);
 }
 
-start();
+function recoveryCodesHTML(codes) {
+  return `<h3>Vos codes de secours</h3>
+    <div class="alert warn">Notez ces codes et conservez-les en lieu sûr (gestionnaire de mots de passe, papier dans un tiroir…).
+    Chacun permet <b>une</b> connexion si vous perdez votre iPhone / iPad / PC. Ils ne seront plus jamais affichés.</div>
+    <pre style="font-size:18px;line-height:1.8;text-align:center;background:#f6f5f2;border-radius:10px;padding:12px;user-select:all">${codes.map(esc).join('\n')}</pre>
+    <div class="row" style="margin-bottom:12px"><button class="btn small" id="copyCodes">Copier les codes</button></div>`;
+}
 
-// pour les tests
-window.__crx = { orgAdresse };
+function authShell(inner) {
+  document.getElementById('topbar').hidden = true;
+  app.innerHTML = `<div class="login"><img src="${esc(defaultImages.logo)}" alt="CREANYX">${inner}</div>`;
+  return app.querySelector('.login');
+}
+
+function showErr(box, e) { box.querySelector('#lerr').innerHTML = `<div class="alert err" style="margin-top:8px">${esc(e.message || e)}</div>`; }
+
+/** Première installation : code d'installation + mot de passe -> codes de secours -> Face ID. */
+function setupFlow() {
+  return new Promise((resolve) => {
+    const box = authShell(`<h2 style="margin:0 0 6px">Installation</h2>
+      <p class="note">Bienvenue ! Choisissez votre mot de passe d'accès (12 caractères minimum).</p>
+      <form id="lf">
+        <label class="f">Code d'installation<input id="code" autocomplete="off" required></label>
+        <label class="f">Mot de passe<input type="password" id="pw" autocomplete="new-password" minlength="12" required></label>
+        <label class="f">Confirmer le mot de passe<input type="password" id="pw2" autocomplete="new-password" required></label>
+        <div id="lerr"></div><button class="btn primary">Continuer</button></form>`);
+    box.querySelector('#lf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = box.querySelector('#pw').value;
+      if (pw !== box.querySelector('#pw2').value) { showErr(box, 'Les deux mots de passe ne correspondent pas.'); return; }
+      try {
+        const { recoveryCodes } = await api('setup', { setupCode: box.querySelector('#code').value.trim(), password: pw });
+        box.innerHTML = `${recoveryCodesHTML(recoveryCodes)}<button class="btn primary" id="next" style="width:100%">J'ai noté mes codes → continuer</button>`;
+        box.querySelector('#copyCodes').onclick = () => navigator.clipboard?.writeText(recoveryCodes.join('\n')).then(() => toast('Codes copiés'));
+        box.querySelector('#next').onclick = () => enrollFlow().then(resolve);
+      } catch (err) { showErr(box, err); }
+    });
+  });
+}
+
+/** Enregistrement obligatoire d'un premier appareil (Face ID / Windows Hello). */
+function enrollFlow() {
+  return new Promise((resolve) => {
+    const box = authShell(`<h2 style="margin:0 0 6px">Sécuriser l'accès</h2>
+      <p class="note">Dernière étape : enregistrez cet appareil. À chaque connexion, après le mot de passe, il vous sera demandé
+      <b>Face ID / Touch ID</b> (iPhone, iPad, Mac) ou <b>Windows Hello</b> (PC : visage, empreinte ou code PIN).</p>
+      ${passkeysSupported() ? '' : '<div class="alert err">Ce navigateur ne gère pas les clés d\'accès. Utilisez Safari (iPhone/iPad), Chrome ou Edge à jour.</div>'}
+      <label class="f">Nom de l'appareil<input id="dn" value="${esc(deviceName())}"></label>
+      <div id="lerr"></div><button class="btn primary" id="go" style="width:100%;margin-top:10px">🔐 Activer Face ID / Windows Hello</button>`);
+    box.querySelector('#go').onclick = async () => {
+      try { await registerPasskey(box.querySelector('#dn').value.trim()); toast('Appareil enregistré'); resolve(); } catch (e) { showErr(box, passkeyError(e)); }
+    };
+  });
+}
+
+/** Connexion : mot de passe, puis Face ID / Windows Hello (ou code de secours). */
+function loginFlow() {
+  return new Promise((resolve) => {
+    const box = authShell(`<form id="lf">
+        <label class="f">Mot de passe<input type="password" id="pw" autocomplete="current-password" required autofocus></label>
+        <div id="lerr"></div><button class="btn primary">Continuer</button></form>`);
+    box.querySelector('#lf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { passkeys } = await api('login_password', { password: box.querySelector('#pw').value });
+        if (!passkeys) { await enrollFlow(); resolve(); return; }
+        secondStep();
+      } catch (err) { showErr(box, err); }
+    });
+    function secondStep() {
+      box.innerHTML = `<img src="${esc(defaultImages.logo)}" alt="CREANYX" style="width:140px">
+        <p>Confirmez votre identité avec <b>Face ID / Touch ID</b> ou <b>Windows Hello</b>.</p>
+        <div id="lerr"></div>
+        <button class="btn primary" id="pk" style="width:100%">🔐 Se connecter avec Face ID / Windows Hello</button>
+        <p class="note" style="margin-top:16px"><a href="#" id="useCode">Appareil perdu ? Utiliser un code de secours</a></p>`;
+      // Le bouton est indispensable : Safari exige un geste de l'utilisateur pour Face ID.
+      box.querySelector('#pk').onclick = async () => {
+        try { await loginWithPasskey(); resolve(); } catch (e) { showErr(box, passkeyError(e)); }
+      };
+      box.querySelector('#useCode').onclick = (ev) => {
+        ev.preventDefault();
+        box.innerHTML = `<form id="rf"><label class="f">Code de secours<input id="rc" autocomplete="one-time-code" placeholder="XXXXX-XXXXX" required></label>
+          <div id="lerr"></div><button class="btn primary">Se connecter</button></form>`;
+        box.querySelector('#rf').addEventListener('submit', async (e2) => {
+          e2.preventDefault();
+          try {
+            const { remaining } = await api('login_recovery', { code: box.querySelector('#rc').value });
+            toast(`Connecté. Codes de secours restants : ${remaining}`);
+            resolve('recovery');
+          } catch (err) { showErr(box, err); }
+        });
+      };
+    }
+  });
+}
+
+async function authenticate() {
+  const st = await api('auth_status');
+  if (!st.installed) { await setupFlow(); return; }
+  if (st.authenticated) return;
+  if (st.enroll) { await enrollFlow(); return; }
+  const how = await loginFlow();
+  if (how === 'recovery') window.location.hash = '#/parametres';
+}
+
+let started = false;
+async function start() {
+  await authenticate();
+  document.getElementById('topbar').hidden = false;
+  settings = await store.getSettings();
+  if (!started) {
+    started = true;
+    window.addEventListener('hashchange', route);
+    window.addEventListener('crx-auth-lost', async () => {
+      if (document.querySelector('.login')) return;
+      toast('Session expirée : reconnectez-vous.');
+      await start();
+    });
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  route();
+}
+
+start().catch((e) => { app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div>`; });

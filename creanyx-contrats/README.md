@@ -1,108 +1,93 @@
 # CREANYX – Contrats de cession
 
-Application web (iPhone, iPad, PC) pour rédiger les contrats de cession du droit d'exploitation d'un spectacle, produire le PDF avec le logo et la signature de CREANYX, et faire signer le client en ligne grâce à un lien secret.
+Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger) : rédaction des contrats de cession, PDF avec logo et signature CREANYX, signature en ligne par le client via un lien secret.
+
+- **Espace de gestion** (vous seul) : `https://creanyx.fr/contrat/<nom-secret>/`, protégé par **mot de passe + Face ID / Touch ID / Windows Hello**.
+- **Page client** : `https://creanyx.fr/contrat/#<jeton-secret>`.
+- Aucun compte externe : PHP + une base SQLite (un seul fichier) sur votre hébergement.
 
 ## Fonctions
 
-- **Formulaire guidé** en 7 étapes : organisateur (entreprise, association ou collectivité publique), prestation, date/lieu/technique, prix, défraiements, annulation, clauses.
-- **Calculs automatiques** : jour de la semaine, échéance de paiement (30 jours ou 30 jours fin de mois ; 30 jours imposés pour le public), dates limites d'annulation, prix en lettres.
-- **Clauses adaptées au type de client** : Chorus Pro et intérêts moratoires pour le public, pénalités L. 441-10 + 40 € pour le privé, tribunal compétent.
-- **Aperçu en direct** et **PDF** avec logo + signature CREANYX apposés automatiquement.
-- **Catalogue** de prestations réutilisables et **carnet clients** (les coordonnées d'un ancien client sont reprises).
-- **Signature électronique** façon DocuSign :
-  - lien secret à envoyer vous-même (e-mail pré-rédigé, copie, partage iPhone) ;
-  - le client lit, signe au doigt/à la souris, coche son consentement, télécharge le PDF signé ;
-  - le client peut **demander une modification** depuis le lien → vous modifiez → nouvelle version, l'ancien lien est désactivé ;
-  - dossier de preuve en dernière page du PDF : horodatage, adresse IP, navigateur, empreinte SHA-256 ;
-  - une version signée est figée en base (impossible à modifier ou supprimer).
-- Suivi : brouillon, envoyé, consulté par le client, modification demandée, signé.
+- Formulaire guidé en 7 étapes : organisateur (entreprise, association ou collectivité publique), prestation, date/lieu/technique, prix, défraiements, annulation, clauses.
+- Calculs automatiques : jour de la semaine, échéance (30 jours ou 30 jours fin de mois ; 30 jours imposés pour le public), dates d'annulation, prix en lettres.
+- Clauses adaptées au type de client : Chorus Pro, pénalités légales, tribunal compétent.
+- Aperçu en direct, PDF avec logo et signature CREANYX apposés automatiquement.
+- Catalogue de prestations et carnet clients.
+- Signature électronique :
+  - lien secret ;
+  - le client signe au doigt ou à la souris ;
+  - certificat de preuve dans le PDF (horodatage, IP, navigateur, empreinte SHA-256) ;
+  - le client peut demander une modification depuis le lien ; vous renvoyez une nouvelle version et l'ancien lien est désactivé.
+- E-mail de notification facultatif quand un client signe ou demande une modification.
+
+## Sécurité
+
+| Protection | Détail |
+|---|---|
+| Adresse cachée | L'espace de gestion est dans un dossier au nom aléatoire, non indexé (noindex) |
+| 1er facteur | Mot de passe (12 caractères minimum), chiffré (bcrypt) |
+| 2e facteur | Clé d'accès WebAuthn : Face ID / Touch ID (iPhone, iPad, Mac), Windows Hello (PC), ou iPhone utilisé à côté du PC en scannant un QR code |
+| Secours | 8 codes à usage unique, si tous les appareils sont perdus |
+| Anti-intrusion | Blocage 15 min après 5 échecs ; blocage global après 30 échecs/heure |
+| Session | Cookie sécurisé (HttpOnly, SameSite=Strict) ; déconnexion après 4 h d'inactivité, 24 h maximum |
+| Installation | Protégée par un code d'installation à usage unique |
+| Données | Base SQLite stockée **hors de `public_html`** quand c'est possible ; sinon dossier protégé |
+| Contrats signés | Figés en base par des déclencheurs : ni modification, ni suppression |
+| Clients | N'accèdent qu'à leur contrat, via un jeton aléatoire de 192 bits ; lien valable 60 jours |
+
+## Installation sur Hostinger (≈ 10 minutes)
+
+Prérequis : l'archive `creanyx-contrat.zip` et le **code d'installation** (fournis séparément, générés par `./build.sh`).
+
+1. **hPanel → Sites web → creanyx.fr → Gestionnaire de fichiers**, ouvrez `public_html` (vous y voyez les fichiers WordPress : `wp-admin`, `wp-content`…).
+2. **Importer** `creanyx-contrat.zip`, puis clic droit → **Extraire** dans `public_html`. Un dossier `contrat` apparaît. Supprimez ensuite le fichier zip.
+3. Vérifiez que **PHP 8.1 ou plus** est actif (hPanel → Avancé → Configuration PHP). PHP 8.2 ou 8.3 est recommandé.
+4. Vérifiez que le **SSL** est actif (hPanel → Sécurité → SSL) : Face ID exige le HTTPS.
+5. Ouvrez l'adresse de l'espace de gestion, de préférence **sur votre iPhone** :
+   - saisissez le code d'installation et choisissez votre mot de passe ;
+   - **notez les 8 codes de secours** ;
+   - touchez « Activer Face ID ».
+6. Sur l'iPad (s'il n'est pas sur le même compte iCloud) et sur le PC, connectez-vous puis allez dans **Réglages → Sécurité → Ajouter cet appareil**.
+7. Dans **Réglages**, vérifiez l'adresse de CREANYX et indiquez un **e-mail de notification**.
+
+WordPress n'est pas modifié : un dossier réel dans `public_html` est servi directement, avant WordPress.
+
+### Installer comme une application
+
+- iPhone/iPad : Safari → Partager → **Sur l'écran d'accueil**.
+- PC : Chrome/Edge → icône « Installer » dans la barre d'adresse.
+
+### Mettre à jour l'outil
+
+Régénérez l'archive avec le même nom de dossier (`ADMIN_SLUG=espace-xxxx ./build.sh`), puis remplacez les fichiers de `public_html/contrat` **sauf** le dossier `data/` s'il existe. La base de données est conservée, car elle se trouve hors du dossier.
+
+### Sauvegarde
+
+- **Réglages → Sauvegarde → Exporter** télécharge toutes les données (JSON).
+- Les sauvegardes Hostinger incluent aussi le fichier `creanyx-contrats-data/contrats.sqlite`, situé à côté de `public_html`.
 
 ## Structure
 
 ```
-app/                 site statique (aucune compilation nécessaire)
-  index.html         application de gestion (vous)
-  sign.html          page de signature (vos clients)
-  config.js          ← à compléter avec les clés Supabase
-  js/contract.js     TEXTE DU CONTRAT (articles) et calculs
-supabase/schema.sql  base de données + sécurité, à exécuter une fois
-tests/e2e.mjs        test automatique du parcours complet
-ANALYSE-JURIDIQUE.md analyse de vos anciens contrats et changements apportés
+app/                        → devient public_html/contrat
+  index.html                page de signature (clients)
+  gestion/                  espace de gestion (renommé avec un nom secret par build.sh)
+  api.php                   API (authentification, données, signatures)
+  lib/                      code PHP interne (inaccessible depuis le web)
+  assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
+build.sh                    fabrique l'archive à installer
+tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature)
+ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
-
-## Essayer tout de suite (mode local)
-
-Sans configuration, l'application fonctionne en **mode local** : les données restent dans le navigateur et les liens de signature ne marchent que sur le même appareil. C'est idéal pour tester.
-
-```
-cd creanyx-contrats/app && python3 -m http.server 8000
-# puis ouvrir http://localhost:8000
-```
-
-## Mise en ligne (≈ 20 minutes, gratuit)
-
-### 1. Base de données – Supabase
-
-1. Créez un compte sur <https://supabase.com> puis **New project** (région : *West EU (Paris)*), notez le mot de passe.
-2. **SQL Editor → New query** : collez tout le contenu de `supabase/schema.sql` → **Run**.
-3. **Authentication → Users → Add user → Create new user** : votre e-mail + un mot de passe solide, cochez *Auto Confirm User*.
-4. **Authentication → Sign In / Providers** : désactivez **Allow new users to sign up** (vous serez le seul utilisateur).
-5. **Project Settings → API** : copiez *Project URL* et la clé *anon public* dans `app/config.js` :
-
-```js
-window.CREANYX_CONFIG = {
-  supabaseUrl: 'https://xxxxxxxx.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOi...',
-};
-```
-
-> La clé « anon » est publique par conception ; la sécurité repose sur les règles de `schema.sql` (vérifiées : un visiteur anonyme ne peut lire aucune donnée, seulement le contrat correspondant à son lien secret).
-
-### 2. Hébergement – Netlify
-
-1. <https://app.netlify.com> → **Add new site → Import an existing project → GitHub** → choisissez ce dépôt.
-2. **Base directory** : `creanyx-contrats` · **Publish directory** : `creanyx-contrats/app` · pas de commande de build.
-3. Déployez. Chaque modification poussée sur GitHub est mise en ligne automatiquement.
-
-(Alternative sans GitHub : glissez le dossier `app` sur <https://app.netlify.com/drop>.)
-
-### 3. Sous-domaine `contrats.creanyx.fr`
-
-1. Netlify → **Domain management → Add a domain** → `contrats.creanyx.fr`.
-2. Chez le gestionnaire de `creanyx.fr` (OVH, Gandi, Wix…), ajoutez un enregistrement **CNAME** : `contrats` → `nom-du-site.netlify.app`.
-3. Le HTTPS est activé automatiquement par Netlify (quelques minutes).
-
-Votre site vitrine `www.creanyx.fr` n'est pas touché.
-
-### 4. Éviter la mise en pause de Supabase
-
-Un projet Supabase gratuit se met en pause après 7 jours sans activité : les liens clients ne fonctionneraient plus. Deux solutions :
-
-- **GitHub** (déjà prêt) : dans le dépôt, *Settings → Secrets and variables → Actions*, créez `SUPABASE_URL` et `SUPABASE_ANON_KEY`. Le workflow `.github/workflows/supabase-keepalive.yml` contacte la base tous les 3 jours. GitHub suspend les tâches planifiées d'un dépôt resté 60 jours sans modification : relancez-le alors depuis l'onglet *Actions*.
-- ou un service gratuit comme cron-job.org, qui appelle `https://xxxx.supabase.co/rest/v1/` tous les 3 jours avec l'en-tête `apikey`.
-
-### 5. Installer sur iPhone / iPad
-
-Ouvrez `https://contrats.creanyx.fr` dans **Safari** → bouton Partager → **Sur l'écran d'accueil**. Sur PC (Chrome/Edge) : icône « Installer » dans la barre d'adresse.
-
-## Utilisation
-
-1. **+ Nouveau contrat** → remplissez les étapes (tout est enregistré automatiquement).
-2. **Aperçu** pour relire, **PDF** pour télécharger.
-3. **Envoyer pour signature** → contrôles automatiques → lien créé → *Préparer l'e-mail* (ou Copier / Partager).
-4. Le client signe → le statut passe à **Signé** → **PDF signé**.
-5. Demande de modification du client → elle apparaît en haut du contrat → modifiez → renvoyez : version 2, ancien lien désactivé.
-6. Après signature, une modification passe par **Créer une nouvelle version (avenant)** ; la version signée reste dans l'historique.
 
 ## Modifier le texte du contrat
 
-Tous les articles sont dans `app/js/contract.js`, fonction `buildContract`. Chaque paragraphe est une ligne `{ p: '…' }` ; `**texte**` met en gras.
+Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract`. Chaque paragraphe est une ligne `{ p: '…' }` ; `**texte**` met en gras.
 
-## Test automatique
+## Tests
 
 ```
-cd creanyx-contrats/app && python3 -m http.server 8765 &
-cd .. && node tests/e2e.mjs /tmp
+ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
+rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
+node tests/e2e.mjs /tmp/crx
 ```
-
-Le test parcourt : création → PDF → lien → demande de modification → v2 → ancien lien refusé → signature → PDF signé.

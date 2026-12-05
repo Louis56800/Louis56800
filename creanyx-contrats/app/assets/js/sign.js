@@ -1,12 +1,13 @@
 // Page publique de signature (ouverte par le client via le lien secret).
 
-import { store, isRemote } from './store.js';
+import { store } from './store.js';
 import { DEFAULT_SETTINGS, buildContract } from './contract.js';
 import { contractHTML, contractPDF, downloadPDF, fileName } from './render.js';
 import { esc, canonicalJSON, sha256Hex, urlToDataURL } from './util.js';
 
 const root = document.getElementById('root');
 const token = decodeURIComponent(window.location.hash.replace(/^#/, '').trim());
+const IMG = { logo: new URL('../img/logo.png', import.meta.url).toString(), signature: new URL('../img/signature.png', import.meta.url).toString() };
 const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '—');
 
 function message(title, text, kind = 'info') {
@@ -15,8 +16,8 @@ function message(title, text, kind = 'info') {
 
 async function imagesFor(snap) {
   return {
-    logo: snap.settings.logo || await urlToDataURL('img/logo.png'),
-    signature: snap.settings.signature || await urlToDataURL('img/signature.png'),
+    logo: snap.settings.logo || await urlToDataURL(IMG.logo),
+    signature: snap.settings.signature || await urlToDataURL(IMG.signature),
   };
 }
 
@@ -88,7 +89,7 @@ async function main() {
   let req;
   try { req = await store.getPublicRequest(token); } catch (e) { message('Erreur', esc(e.message), 'err'); return; }
   if (!req) {
-    message('Lien introuvable', `Ce lien de signature n'existe pas ou a été supprimé.${isRemote ? '' : '<br><br>(Mode démonstration : le lien ne fonctionne que dans le navigateur où il a été créé.)'}`, 'err');
+    message('Lien introuvable', `Ce lien de signature n'existe pas ou a été supprimé.`, 'err');
     return;
   }
   if (req.status === 'revoque') { message('Lien remplacé', 'Ce lien a été désactivé : une nouvelle version du contrat vous a probablement été envoyée. Utilisez le lien le plus récent ou contactez CREANYX.', 'warn'); return; }
@@ -98,7 +99,7 @@ async function main() {
   const settings = { ...DEFAULT_SETTINGS, ...snap.settings };
   const integrity = (await sha256Hex(canonicalJSON(snap))) === req.doc_hash;
   const doc = buildContract(snap.data, settings, { ref: snap.ref, version: snap.version });
-  const previewImg = { logo: snap.settings.logo || 'img/logo.png', signature: snap.settings.signature || 'img/signature.png' };
+  const previewImg = { logo: snap.settings.logo || IMG.logo, signature: snap.settings.signature || IMG.signature };
 
   if (!integrity) { message('Document non vérifiable', "L'empreinte du document ne correspond pas. Ne signez pas et contactez CREANYX.", 'err'); return; }
 
