@@ -1,0 +1,358 @@
+// Modèle du contrat de cession : valeurs par défaut, calculs et texte des articles.
+// Le texte est produit sous forme de blocs neutres, rendus ensuite en HTML (aperçu)
+// et en PDF (pdfmake) : une seule source de vérité pour le contenu juridique.
+
+import {
+  parseISO, todayISO, addDays, endOfMonth, dateLongue, dateCourte, capitalize, euros, eurosEnLettres,
+} from './util.js';
+
+export const DEFAULT_SETTINGS = {
+  forme: 'SASU',
+  raisonSociale: 'CREANYX',
+  activite: 'Société de production et de diffusion de spectacles vivants',
+  adresse: 'Le Clos Havard',
+  cp: '56800',
+  ville: 'Ploërmel',
+  siret: '901 897 371 00018',
+  rcs: 'Vannes',
+  ape: '9001Z',
+  licence2: 'PLATESV-D-2024-001109',
+  licence3: 'PLATESV-D-2024-001110',
+  president: 'Louis CALMEAU',
+  qualite: 'Président',
+  email: '',
+  telephone: '',
+  site: 'www.creanyx.fr',
+  mentionTVA: 'TVA non applicable, article 293 B du Code général des impôts.',
+  tribunalCommerce: 'Vannes',
+  lieuSignature: 'Ploërmel',
+  refPrefix: 'CRX',
+  logo: null, // data URL personnalisée (sinon img/logo.png)
+  signature: null, // data URL personnalisée (sinon img/signature.png)
+  catalogue: [
+    {
+      id: 'contes-noel', titre: 'Contes de Noël', nature: 'spectacle', genre: 'Spectacle jeune public',
+      intervenants: '', nbArtistes: 1, duree: 'Environ 1 heure', sono: 'creanyx', lumiere: 'creanyx', prix: 550,
+      description: 'Spectacle de contes de Noël pour jeune public, interprété par un artiste.',
+    },
+    {
+      id: 'bal-eclipse', titre: "Animations artistiques – Le Bal de l'Éclipse", nature: 'animation', genre: 'Animation événementielle',
+      intervenants: '', nbArtistes: '', duree: "Pendant toute la durée de l'événement", sono: 'organisateur', lumiere: 'organisateur', prix: 400,
+      description: "Animations avec interactions scénarisées. Dans le cadre du scénario de la soirée, en cas de défaite, s'ajoute une représentation chorégraphique d'escrime artistique avec interprétation.",
+    },
+    {
+      id: 'arthus', titre: "Les jeux d'Arthus + Animation à table", nature: 'animation', genre: 'Animation médiévale',
+      intervenants: 'Compagnie Arthus Spectacle', nbArtistes: '', duree: '', sono: 'na', lumiere: 'na', prix: 1400,
+      description: "Animation de jeux anciens et spectacle d'homme fort.",
+    },
+    {
+      id: 'doublage', titre: 'Animation doublage', nature: 'animation', genre: 'Animation événementielle',
+      intervenants: 'Urielle SEMMEL', nbArtistes: 1, duree: '2 heures', sono: 'na', lumiere: 'na', prix: 200,
+      description: 'Animation de doublage participative.',
+    },
+  ],
+};
+
+export const ORG_TYPES = {
+  entreprise: 'Entreprise privée',
+  association: 'Association',
+  public: 'Administration / collectivité publique',
+};
+
+export const CHARGE = { creanyx: 'À la charge de CREANYX', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
+export const VHR = { inclus: 'Inclus dans le prix', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
+
+export function newContractData(settings = DEFAULT_SETTINGS) {
+  return {
+    redactionDate: todayISO(),
+    lieuSignature: settings.lieuSignature || 'Ploërmel',
+    org: {
+      type: 'entreprise', nom: '', adresse: '', cp: '', ville: '', representant: '', qualite: '',
+      email: '', telephone: '', siret: '', licence: '', chorusService: '', engagement: '',
+    },
+    presta: { titre: '', nature: 'spectacle', genre: '', intervenants: '', nbArtistes: '', description: '' },
+    repr: {
+      lieuNom: '', lieuAdresse: '', dates: [''], nbRepresentations: 1, horaires: '', duree: '',
+      arrivee: '', repetition: '', pleinAir: false, sono: 'creanyx', lumiere: 'creanyx',
+      ficheTechnique: false, loges: true, parking: true,
+    },
+    prix: { montant: '', delai: '30j' },
+    vhr: { transport: 'inclus', repas: 'inclus', hebergement: 'na', precisions: '' },
+    annulation: { j1: 30, pct1: 50, j2: 15, pct2: 100 },
+    captation: 'communication',
+    clausesParticulieres: '',
+  };
+}
+
+// ---------------------------------------------------------------- calculs
+
+export function computeDates(d) {
+  const dates = (d.repr?.dates || []).map(parseISO).filter(Boolean).sort((a, b) => a - b);
+  const first = dates[0] || null;
+  const last = dates[dates.length - 1] || null;
+  const isPublic = d.org?.type === 'public';
+  const delai = isPublic ? '30j' : d.prix?.delai;
+  let echeance = null;
+  if (last) {
+    echeance = addDays(last, 30);
+    if (delai === '30jfdm') echeance = endOfMonth(echeance);
+  }
+  const a = d.annulation || {};
+  return {
+    dates, first, last, echeance, delai,
+    limite1: first ? addDays(first, -(Number(a.j1) || 0)) : null,
+    limite2: first ? addDays(first, -(Number(a.j2) || 0)) : null,
+    redaction: parseISO(d.redactionDate),
+  };
+}
+
+/** Contrôles avant envoi : erreurs bloquantes et avertissements. */
+export function validate(d) {
+  const errors = [], warnings = [];
+  const c = computeDates(d);
+  if (!d.org.nom.trim()) errors.push("Nom de l'organisateur manquant.");
+  if (!d.org.adresse.trim() || !d.org.ville.trim()) errors.push("Adresse de l'organisateur incomplète.");
+  if (!d.org.representant.trim()) warnings.push("Représentant de l'organisateur non renseigné.");
+  if (!d.org.email.trim()) warnings.push("E-mail de l'organisateur non renseigné.");
+  if (d.org.type !== 'public' && !d.org.siret.trim()) warnings.push("SIRET de l'organisateur non renseigné.");
+  if (!d.presta.titre.trim()) errors.push('Titre du spectacle / de la prestation manquant.');
+  if (!c.dates.length) errors.push('Aucune date de représentation.');
+  if (!d.repr.lieuNom.trim() && !d.repr.lieuAdresse.trim()) errors.push('Lieu de représentation manquant.');
+  if (!(Number(d.prix.montant) > 0)) errors.push('Prix de cession manquant.');
+  if (!d.repr.horaires.trim()) warnings.push('Horaires de passage non renseignés.');
+  if (c.first && c.redaction && c.first < c.redaction) warnings.push('La date de représentation est antérieure à la date de rédaction.');
+  if (c.limite1 && c.redaction && c.limite1 < c.redaction) {
+    warnings.push(`Le contrat est rédigé moins de ${d.annulation.j1} jours avant la représentation : le barème d'annulation s'applique dès la signature.`);
+  }
+  if (Number(d.annulation.j2) >= Number(d.annulation.j1)) errors.push("Barème d'annulation incohérent (le 2e palier doit être plus proche de la date).");
+  return { errors, warnings };
+}
+
+// ---------------------------------------------------------------- texte
+
+function nomPresta(d) { return d.presta.titre.trim() || '[titre de la prestation]'; }
+function leSpectacle(d) { return d.presta.nature === 'animation' ? "l'animation" : 'le spectacle'; }
+function duSpectacle(d) { return d.presta.nature === 'animation' ? "de l'animation" : 'du spectacle'; }
+
+function listeDates(c) {
+  if (!c.dates.length) return '[date à préciser]';
+  const ds = c.dates.map((x) => dateLongue(x));
+  return ds.length === 1 ? ds[0] : `${ds.slice(0, -1).join(', ')} et ${ds[ds.length - 1]}`;
+}
+
+function lieuComplet(d) {
+  return [d.repr.lieuNom, d.repr.lieuAdresse].map((s) => (s || '').trim()).filter(Boolean).join(' – ') || '[lieu à préciser]';
+}
+
+export function orgAdresse(o) {
+  return [o.adresse, [o.cp, o.ville].filter(Boolean).join(' ')].map((s) => (s || '').trim()).filter(Boolean).join(', ');
+}
+
+/**
+ * Construit le contrat. Renvoie { title, ref, seller, buyer, recap, intro, articles, signature }.
+ * Les paragraphes acceptent **gras**.
+ */
+export function buildContract(d, s, meta = {}) {
+  const c = computeDates(d);
+  const o = d.org;
+  const isPublic = o.type === 'public';
+  const prix = Number(d.prix.montant) || 0;
+  const LS = leSpectacle(d), LSc = capitalize(LS), DS = duSpectacle(d);
+  const a = d.annulation;
+  const interpretes = d.presta.intervenants.trim()
+    ? `par ${d.presta.intervenants.trim()}, sous la responsabilité de CREANYX`
+    : 'par les artistes de CREANYX';
+
+  const seller = [
+    `${s.forme} ${s.raisonSociale}`,
+    s.activite,
+    `${s.adresse}, ${s.cp} ${s.ville}`,
+    `SIRET : ${s.siret} – RCS ${s.rcs} – APE : ${s.ape}`,
+    `Licences d'entrepreneur de spectacles vivants : cat. 2 n° ${s.licence2} – cat. 3 n° ${s.licence3}`,
+    [s.email, s.telephone].filter(Boolean).join(' – '),
+    `Représentée par ${s.president}, en qualité de ${s.qualite}`,
+  ].filter(Boolean);
+
+  const buyer = [
+    o.nom || '[nom de l\'organisateur]',
+    ORG_TYPES[o.type],
+    orgAdresse(o),
+    o.siret ? `SIRET : ${o.siret}` : '',
+    o.licence ? `Licence d'entrepreneur de spectacles : ${o.licence}` : '',
+    o.representant ? `Représenté(e) par ${o.representant}${o.qualite ? `, en qualité de ${o.qualite}` : ''}` : '',
+    [o.email, o.telephone].filter(Boolean).join(' – '),
+  ].filter(Boolean);
+
+  const recap = [
+    ['Spectacle / prestation', nomPresta(d)],
+    ['Genre', d.presta.genre || '—'],
+    ['Interprété par', d.presta.intervenants.trim() || 'Les artistes de CREANYX'],
+    ['Lieu de représentation', lieuComplet(d)],
+    [c.dates.length > 1 ? 'Dates' : 'Date', capitalize(listeDates(c))],
+    ['Nombre de représentations', String(d.repr.nbRepresentations || '—')],
+    ['Horaires de passage', d.repr.horaires || 'À définir d\'un commun accord'],
+    ['Durée', d.repr.duree || '—'],
+    ['Arrivée / répétition', [d.repr.arrivee, d.repr.repetition].filter(Boolean).join(' – ') || '—'],
+    ['Sonorisation', CHARGE[d.repr.sono]],
+    ['Lumière', CHARGE[d.repr.lumiere]],
+    ['Prix de cession', `${euros(prix)} net (${s.mentionTVA.replace(/\.$/, '')})`],
+    ['Échéance de paiement', c.echeance ? `${c.delai === '30jfdm' ? '30 jours fin de mois' : '30 jours'} après la représentation, soit le ${dateCourte(c.echeance)} au plus tard` : '—'],
+    ['Mode de règlement', isPublic ? 'Virement, sur facture déposée sur Chorus Pro' : 'Virement bancaire'],
+    ['Transport', VHR[d.vhr.transport]],
+    ['Repas', VHR[d.vhr.repas]],
+    ['Hébergement', VHR[d.vhr.hebergement]],
+  ];
+
+  const intro = [
+    { h: 'Il est exposé ce qui suit :' },
+    { p: `A – CREANYX dispose du droit d'exploitation ${DS} « **${nomPresta(d)}** ». Elle s'est assuré le concours des artistes et des techniciens nécessaires à sa préparation et à sa représentation.` },
+    { p: `B – L'ORGANISATEUR dispose du lieu de représentation en ordre de marche${d.repr.loges ? ', de loges attenantes' : ''}${d.repr.parking ? ' et d\'une ou plusieurs places de stationnement à proximité' : ''}, et a la capacité juridique d'y accueillir ${LS}.` },
+    { h: 'Ceci exposé, il a été arrêté et convenu ce qui suit :' },
+  ];
+
+  const articles = [];
+  const art = (title, blocks) => articles.push({ title, blocks: blocks.filter(Boolean) });
+
+  art('Objet', [
+    { p: `Le présent contrat a pour objet la cession, par CREANYX à L'ORGANISATEUR, du droit d'exploitation ${DS} « **${nomPresta(d)}** » pour ${d.repr.nbRepresentations > 1 ? `${d.repr.nbRepresentations} représentations` : 'une représentation'}, aux dates, lieu et conditions définis ci-après.` },
+    d.presta.description.trim() ? { p: d.presta.description.trim() } : null,
+    { p: `${LSc} sera réalisé${d.presta.nature === 'animation' ? 'e' : ''} et interprété${d.presta.nature === 'animation' ? 'e' : ''} ${interpretes}, et produit${d.presta.nature === 'animation' ? 'e' : ''} par CREANYX.` },
+  ]);
+
+  art('Date, lieu et horaires', [
+    { p: `${LSc} aura lieu le ${listeDates(c)}, à l'adresse suivante : ${lieuComplet(d)}.` },
+    { p: `${d.repr.duree ? `Durée approximative : ${d.repr.duree}. ` : ''}${d.repr.horaires ? `Horaires : ${d.repr.horaires}. ` : ''}Les horaires pourront être ajustés le jour même d'un commun accord entre CREANYX (ou les artistes présents) et L'ORGANISATEUR (ou son représentant sur place).` },
+    d.repr.pleinAir ? { p: `La représentation est prévue en plein air. L'ORGANISATEUR prévoit une solution de repli couverte adaptée ou souscrit une assurance intempéries.` } : null,
+  ]);
+
+  art('Conditions techniques et accueil', [
+    { p: `Sonorisation : ${CHARGE[d.repr.sono].toLowerCase()}. Lumière : ${CHARGE[d.repr.lumiere].toLowerCase()}.` },
+    d.repr.ficheTechnique ? { p: `La fiche technique ${DS}, annexée au présent contrat, en fait partie intégrante. L'ORGANISATEUR s'engage à en respecter les conditions ou à signaler par écrit toute difficulté au moins 15 jours avant la représentation.` } : null,
+    { p: `L'ORGANISATEUR met le lieu à disposition de l'équipe artistique ${d.repr.arrivee ? `à partir de : ${d.repr.arrivee}` : 'au moins 1 heure avant le début de la représentation'}${d.repr.loges ? ', ainsi qu\'un espace loge fermé, propre et chauffé, avec accès à des sanitaires et à de l\'eau' : ''}${d.repr.parking ? '. Il réserve une ou plusieurs places de stationnement à proximité pour le déchargement et le stationnement des véhicules de l\'équipe' : ''}.` },
+    { p: `L'ORGANISATEUR désigne un interlocuteur présent sur le lieu pendant toute la durée de l'accueil.` },
+  ]);
+
+  art('Prix de cession', [
+    { p: `En contrepartie de la cession du droit d'exploitation, L'ORGANISATEUR versera à CREANYX la somme forfaitaire de **${euros(prix)}** (${eurosEnLettres(prix)}). ${s.mentionTVA}` },
+    { p: `Ce prix comprend les cachets et salaires des artistes et techniciens ainsi que les charges sociales afférentes, les frais de production${d.vhr.transport === 'inclus' ? ', les frais de déplacement' : ''}${d.vhr.repas === 'inclus' ? ', les frais de repas' : ''}${d.vhr.hebergement === 'inclus' ? ", les frais d'hébergement" : ''} et l'ensemble des frais liés ${DS}, sous réserve des dispositions de l'article « Défraiements ».` },
+  ]);
+
+  const paiement = [];
+  if (isPublic) {
+    paiement.push({ p: `Le règlement interviendra par virement administratif dans un délai global de paiement de 30 jours à compter de la date de la représentation (ou de la réception de la facture si elle est postérieure), soit au plus tard le **${dateCourte(c.echeance)}**. La facture sera déposée par CREANYX sur le portail **Chorus Pro**${o.chorusService ? ` (code service : ${o.chorusService})` : ''}${o.engagement ? `, en mentionnant le numéro d'engagement ${o.engagement}` : ''}.` });
+  } else {
+    paiement.push({ p: `La totalité du prix sera réglée par virement bancaire ${c.delai === '30jfdm' ? 'à 30 jours fin de mois' : 'dans un délai de 30 jours'} à compter de la date de la représentation, soit au plus tard le **${dateCourte(c.echeance)}**, sur présentation de la facture (les coordonnées bancaires y figurent).` });
+  }
+  paiement.push({ p: `Conformément aux usages de la profession, aucun acompte n'est demandé.` });
+  art('Modalités de paiement', paiement);
+
+  art('Retard de paiement', [isPublic
+    ? { p: `Conformément aux articles L. 2192-10 et suivants et R. 2192-31 et suivants du Code de la commande publique, le dépassement du délai de paiement fait courir de plein droit, et sans autre formalité, des intérêts moratoires au taux d'intérêt appliqué par la Banque centrale européenne à ses opérations principales de refinancement les plus récentes, majoré de huit points, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de 40 €.` }
+    : { p: `Conformément à l'article L. 441-10 du Code de commerce, toute somme non réglée à l'échéance donnera lieu de plein droit, sans qu'un rappel soit nécessaire, à des pénalités de retard calculées au taux d'intérêt appliqué par la Banque centrale européenne à son opération de refinancement la plus récente, majoré de 10 points, ainsi qu'à une indemnité forfaitaire pour frais de recouvrement de 40 €. Une indemnisation complémentaire pourra être demandée, sur justificatifs, si les frais de recouvrement exposés sont supérieurs à ce montant.` },
+  { p: `L'ORGANISATEUR, qui assume seul les bénéfices et les risques de l'exploitation, ne pourra en aucun cas invoquer une insuffisance de recettes pour se soustraire au paiement du prix.` },
+  ]);
+
+  const vhrLines = [
+    ['Transport', d.vhr.transport], ['Repas', d.vhr.repas], ['Hébergement', d.vhr.hebergement],
+  ].map(([k, v]) => `${k} : ${VHR[v].toLowerCase()}`);
+  art('Défraiements (voyages, hébergement, repas)', [
+    { ul: vhrLines },
+    d.vhr.repas === 'organisateur' ? { p: `L'ORGANISATEUR fournit les repas de l'équipe le jour de la représentation (un repas complet par personne et par service). Dans ce cas, aucun frais de bouche supplémentaire ne pourra lui être demandé.` } : null,
+    d.vhr.hebergement === 'organisateur' ? { p: `L'ORGANISATEUR prend en charge directement l'hébergement de l'équipe (chambres individuelles sauf accord contraire, petit-déjeuner compris).` } : null,
+    d.vhr.transport === 'organisateur' ? { p: `L'ORGANISATEUR prend en charge les frais de transport de l'équipe, selon les modalités convenues entre les parties.` } : null,
+    d.vhr.precisions.trim() ? { p: d.vhr.precisions.trim() } : null,
+  ]);
+
+  art('Obligations de CREANYX', [
+    { p: `CREANYX fournit ${LS} tel${d.presta.nature === 'animation' ? 'le' : ''} que décrit${d.presta.nature === 'animation' ? 'e' : ''} au présent contrat et en assure la direction artistique et technique.` },
+    { p: `En sa qualité d'employeur, CREANYX assure la rémunération du personnel artistique et technique attaché ${LS === 'le spectacle' ? 'au spectacle' : 'à l\'animation'}, ainsi que les charges sociales et fiscales correspondantes, et s'acquitte des déclarations et cotisations auprès des organismes sociaux du spectacle vivant${d.presta.intervenants.trim() ? `. Lorsque la prestation est interprétée par ${d.presta.intervenants.trim()}, CREANYX garantit que ces obligations sont respectées` : ''}.` },
+    { p: `CREANYX assure, le cas échéant, la mise en place de l'espace scénique et du matériel dont elle a la charge selon le présent contrat. Elle s'engage à respecter les consignes de sécurité du lieu qui lui sont communiquées.` },
+  ]);
+
+  art("Obligations de L'ORGANISATEUR", [
+    { p: `L'ORGANISATEUR s'engage à régler le prix dans les conditions prévues au présent contrat.` },
+    { p: `En qualité de responsable du lieu et de l'accueil du public, il garantit la conformité du lieu aux règles de sécurité applicables (notamment celles des établissements recevant du public), assure le service général (accueil, contrôle, sécurité) et met en œuvre les mesures nécessaires à la sécurité des artistes et du public : moyens de secours, délimitation d'un espace de jeu dédié, respect des distances de sécurité convenues avec l'équipe artistique.` },
+    { p: `Il effectue les déclarations relatives ${DS} auprès des sociétés de gestion des droits d'auteur (SACEM, SACD, etc.) et s'acquitte des droits correspondants, ainsi que de toute taxe liée à l'organisation de l'événement (billetterie, taxe sur les spectacles le cas échéant).` },
+    { p: `Il mentionne « Production CREANYX » dans les supports de communication relatifs ${DS} et communique à CREANYX, à sa demande, les éléments utiles à l'organisation (plan d'accès, contacts, horaires).` },
+  ]);
+
+  art('Assurances et responsabilités', [
+    { p: `CREANYX déclare être titulaire d'une assurance responsabilité civile professionnelle couvrant son activité et son personnel ; elle est responsable de son matériel et de celui des artistes qu'elle emploie. Une attestation sera fournie sur simple demande.` },
+    { p: `L'ORGANISATEUR déclare être titulaire d'une assurance responsabilité civile organisateur couvrant le lieu de représentation, le public et les risques liés à l'accueil ${DS}. Une attestation sera fournie à CREANYX sur simple demande avant la représentation.` },
+    { p: `Chaque partie garantit l'autre contre tout recours des personnels, fournisseurs et prestataires dont elle a la charge au titre du présent contrat.` },
+  ]);
+
+  art('Modification, annulation et report', [
+    { p: `Toute modification du présent contrat (date, horaires, contenu, conditions) fait l'objet d'un avenant écrit accepté par les deux parties. Les demandes de modification doivent être formulées par écrit au plus tôt et, sauf accord de CREANYX, au plus tard ${a.j1} jours avant la représentation${c.limite1 ? `, soit le ${dateCourte(c.limite1)}` : ''}.` },
+    { p: `En cas d'annulation par L'ORGANISATEUR, hors cas de force majeure, notifiée par écrit, L'ORGANISATEUR versera à CREANYX, à titre d'indemnité forfaitaire couvrant les frais engagés et le préjudice subi :` },
+    {
+      ul: [
+        `aucune indemnité si l'annulation intervient plus de ${a.j1} jours avant la représentation${c.limite1 ? ` (avant le ${dateCourte(c.limite1)})` : ''} ;`,
+        `${a.pct1} % du prix de cession, soit ${euros(prix * a.pct1 / 100)}, si l'annulation intervient entre ${a.j1} et ${a.j2} jours avant la représentation ;`,
+        `${a.pct2} % du prix de cession, soit ${euros(prix * a.pct2 / 100)}, si l'annulation intervient moins de ${a.j2} jours avant la représentation${c.limite2 ? ` (à partir du ${dateCourte(c.limite2)})` : ''}.`,
+      ],
+    },
+    { p: `Si, en lieu et place d'une annulation, les parties conviennent par avenant d'un report de la représentation dans un délai de 12 mois, aucune indemnité d'annulation n'est due ; le prix initial est maintenu, sauf frais supplémentaires justifiés.` },
+    { p: `En cas d'empêchement de CREANYX, hors cas de force majeure, CREANYX en informe L'ORGANISATEUR sans délai et s'efforce de proposer une date de report ou une prestation équivalente. À défaut d'accord, le contrat est résilié et aucune somme n'est due par L'ORGANISATEUR.` },
+  ]);
+
+  art('Force majeure', [
+    { p: `Le présent contrat sera suspendu ou résilié de plein droit, sans indemnité de part ni d'autre, en cas de force majeure au sens de l'article 1218 du Code civil, c'est-à-dire d'un événement échappant au contrôle des parties, qui ne pouvait être raisonnablement prévu lors de la conclusion du contrat et dont les effets ne peuvent être évités par des mesures appropriées (notamment : catastrophe naturelle, incendie, inondation, deuil national, mesure sanitaire ou décision administrative d'interdiction).` },
+    { p: `Sont expressément assimilés à un cas de force majeure : la maladie ou l'accident, dûment justifié, d'un artiste indispensable à la représentation, ainsi que l'annulation par les autorités ou le refus d'autorisation de la manifestation.` },
+    { p: `Pour une représentation en plein air, des intempéries rendant la représentation impossible ou dangereuse constituent un cas de force majeure, sauf si L'ORGANISATEUR dispose d'une solution de repli couverte permettant le maintien de la représentation. La décision d'annulation est prise d'un commun accord sur place.` },
+    { p: `La partie qui invoque la force majeure en informe l'autre par écrit dans les meilleurs délais. Les parties s'efforcent alors de convenir d'une date de report.` },
+  ]);
+
+  art('Propriété intellectuelle, captation et image', [
+    { p: `CREANYX conserve l'ensemble des droits de propriété intellectuelle sur ${LS}. Le présent contrat ne cède aucun droit d'enregistrement, de reproduction ou de diffusion.` },
+    d.captation === 'communication'
+      ? { p: `L'ORGANISATEUR est autorisé à réaliser des photographies et de courtes vidéos (moins de 3 minutes) ${DS}, à des fins exclusives de communication non commerciale sur ses propres supports, en mentionnant « © CREANYX ». Toute autre captation, enregistrement ou diffusion, même partielle, doit faire l'objet d'un accord écrit préalable de CREANYX et, le cas échéant, des artistes concernés.` }
+      : { p: `Toute captation, tout enregistrement ou toute diffusion, même partiels, ${DS} sont interdits sans l'accord écrit préalable de CREANYX et des artistes concernés. Si un tel accord est donné, l'enregistrement est soumis à CREANYX pour validation avant diffusion.` },
+  ]);
+
+  if (d.clausesParticulieres.trim()) {
+    art('Clauses particulières', d.clausesParticulieres.trim().split(/\n\s*\n/).map((p) => ({ p: p.trim() })));
+  }
+
+  art('Données personnelles', [
+    { p: `Les données personnelles échangées dans le cadre du présent contrat sont utilisées uniquement pour son exécution et conservées pendant la durée légale de conservation des documents comptables et contractuels. Chaque partie peut exercer ses droits d'accès, de rectification et d'effacement auprès de l'autre partie, conformément au règlement (UE) 2016/679 (RGPD).` },
+  ]);
+
+  art('Signature électronique et intégralité', [
+    { p: `Les parties conviennent de conclure le présent contrat par voie électronique. Conformément aux articles 1366 et 1367 du Code civil, l'écrit et la signature électroniques ont la même valeur probante que l'écrit et la signature sur support papier. Le dossier de preuve (horodatage, adresse IP, empreinte numérique SHA-256 du document) est conservé par CREANYX et annexé au contrat signé.` },
+    { p: `Le présent contrat, ses éventuelles annexes et avenants expriment l'intégralité de l'accord des parties et remplacent tout échange antérieur relatif à son objet.` },
+  ]);
+
+  let juridiction;
+  if (o.type === 'entreprise') juridiction = `À défaut d'accord amiable dans un délai de 30 jours suivant la notification écrite du différend, celui-ci sera porté devant le tribunal de commerce de ${s.tribunalCommerce}, seul compétent.`;
+  else if (o.type === 'public') juridiction = `À défaut d'accord amiable dans un délai de 30 jours suivant la notification écrite du différend, celui-ci sera porté devant le tribunal administratif territorialement compétent.`;
+  else juridiction = `À défaut d'accord amiable dans un délai de 30 jours suivant la notification écrite du différend, celui-ci sera porté devant la juridiction territorialement compétente selon les règles de droit commun.`;
+  art('Droit applicable et litiges', [
+    { p: `Le présent contrat est soumis au droit français. En cas de différend portant sur son interprétation ou son exécution, les parties s'engagent à rechercher une solution amiable. ${juridiction}` },
+  ]);
+
+  articles.forEach((x, i) => { x.title = `Article ${i + 1} – ${x.title}`; });
+
+  return {
+    title: "Contrat de cession du droit d'exploitation d'un spectacle",
+    ref: meta.ref || '',
+    version: meta.version || 1,
+    redaction: c.redaction ? dateLongue(c.redaction, { jour: false }) : '',
+    lieuSignature: d.lieuSignature || s.lieuSignature,
+    seller, buyer, recap, intro, articles,
+    sellerSign: { company: `${s.forme} ${s.raisonSociale}`, name: s.president, qualite: s.qualite },
+    buyerSign: { company: o.nom || "L'ORGANISATEUR", name: o.representant || '', qualite: o.qualite || '' },
+    footer: `${s.forme} ${s.raisonSociale} – ${s.adresse}, ${s.cp} ${s.ville} – SIRET ${s.siret} – Licences ${s.licence2} / ${s.licence3}`,
+  };
+}
+
+/** Découpe « texte **gras** texte » en segments. */
+export function richSegments(text) {
+  const out = [];
+  String(text).split(/(\*\*[^*]+\*\*)/g).forEach((part) => {
+    if (!part) return;
+    if (part.startsWith('**') && part.endsWith('**')) out.push({ text: part.slice(2, -2), bold: true });
+    else out.push({ text: part });
+  });
+  return out;
+}
