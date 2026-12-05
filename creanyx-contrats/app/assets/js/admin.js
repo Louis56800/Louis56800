@@ -6,7 +6,7 @@ import {
 import {
   DEFAULT_SETTINGS, ORG_TYPES, PARTIES, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
 } from './contract.js?v=dev';
-import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js?v=dev';
+import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest, toPdfImage } from './render.js?v=dev';
 import {
   esc, euros, dateCourte, dateLongue, parseISO, getPath, setPath, debounce, deepClone, canonicalJSON, sha256Hex,
   urlToDataURL, uuid,
@@ -1154,7 +1154,11 @@ async function viewSettings() {
     const file = inp.files[0]; if (!file) return;
     if (file.size > 1.5e6) { toast('Image trop lourde (max 1,5 Mo)'); return; }
     const r = new FileReader();
-    r.onload = async () => { settings[inp.dataset.img] = r.result; await store.saveSettings(settings); toast('Image enregistrée'); viewSettings(); };
+    r.onload = async () => {
+      const png = await toPdfImage(r.result); // WebP, HEIC… convertis en PNG pour que les PDF restent lisibles
+      if (!png) { toast('Image illisible : utilisez un fichier PNG ou JPEG.'); return; }
+      settings[inp.dataset.img] = png; await store.saveSettings(settings); toast('Image enregistrée'); viewSettings();
+    };
     r.readAsDataURL(file);
   }));
   app.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {

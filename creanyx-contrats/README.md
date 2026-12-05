@@ -152,6 +152,10 @@ Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract
 
 Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
 
+### Dates limites
+
+Chaque conseil indique « ⏰ À envoyer avant le … » : `conseils_limites()` dans `app/lib/conseils.php` (mois et jour, ou fin du mois d'envoi), avec la raison, la fiabilité et les sources. À revoir chaque année (dates de la Nuit des musées, des Journées du patrimoine, des Nuits de la lecture).
+
 ### Chances de réussite
 
 Chaque conseil affiche « 🎯 X % » : la probabilité d'obtenir au moins un contrat en contactant N structures (N réglable dans Commercial → Chances, 100 par défaut).

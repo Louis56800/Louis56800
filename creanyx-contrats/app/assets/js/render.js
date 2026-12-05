@@ -288,7 +288,55 @@ export async function downloadPDF(def, filename) {
   return blob;
 }
 
-export function pdfBlob(def) {
+/** Vrai si la data URL contient réellement un PNG ou un JPEG (seuls formats lus par le générateur de PDF). */
+export function isPdfImage(src) {
+  const m = /^data:image\/[a-z+.-]+;base64,(.{0,16})/i.exec(String(src || ''));
+  return Boolean(m && (m[1].startsWith('iVBORw0KGgo') || m[1].startsWith('/9j/')));
+}
+
+/**
+ * Convertit n'importe quelle image lisible par le navigateur (WebP, HEIC sur iPhone, SVG, GIF, URL…) en PNG.
+ * Renvoie null si l'image est illisible.
+ */
+export async function toPdfImage(src) {
+  if (!src) return null;
+  if (isPdfImage(src)) return src;
+  try {
+    const img = new Image();
+    img.decoding = 'sync';
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = src; });
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 300;
+    const k = Math.min(1, 1600 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL('image/png');
+    return isPdfImage(out) ? out : null;
+  } catch { return null; }
+}
+
+/** Remplace dans la définition du PDF chaque image par un PNG/JPEG valide ; une image illisible est omise au lieu de bloquer le PDF. */
+async function normalizeImages(def) {
+  const nodes = [];
+  const walk = (n) => {
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (!n || typeof n !== 'object') return;
+    if (typeof n.image === 'string') nodes.push(n);
+    Object.entries(n).forEach(([k, v]) => { if (k !== 'image' && v && typeof v === 'object') walk(v); });
+  };
+  walk(def.content); walk(def.header); walk(def.footer); walk(def.background);
+  const cache = new Map();
+  for (const n of nodes) {
+    if (!cache.has(n.image)) cache.set(n.image, await toPdfImage(n.image));
+    const ok = cache.get(n.image);
+    if (ok) n.image = ok;
+    else { delete n.image; delete n.width; delete n.fit; n.text = ''; }
+  }
+  return def;
+}
+
+export async function pdfBlob(def) {
+  await normalizeImages(def);
   // eslint-disable-next-line no-undef
   return new Promise((resolve) => pdfMake.createPdf(def).getBlob(resolve));
 }

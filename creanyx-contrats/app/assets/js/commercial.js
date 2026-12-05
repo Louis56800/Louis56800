@@ -79,6 +79,25 @@ function eventYear(action, month) {
   if (!action.evt) return refY;
   return action.evt < month ? refY + 1 : refY;
 }
+/** Date limite d'un conseil pour la fenêtre d'envoi affichée (mois `month`), ou null. */
+export function limitDate(action, month) {
+  const L = action.limite; if (!L) return null;
+  const now = new Date(); const cm = now.getMonth() + 1;
+  const y = now.getFullYear() + (month < cm ? 1 : 0);
+  if (!L.m) return new Date(y, month, 0, 23, 59);
+  return new Date(L.m < month ? y + 1 : y, L.m - 1, L.j, 23, 59);
+}
+const fmtLong = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtShort = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+function daysLeft(d) { return Math.ceil((d - new Date()) / DAY); }
+function deadlineLine(a, A, month) {
+  const d = limitDate(a, month); if (!d) return '';
+  const n = daysLeft(d); const L = a.limite;
+  const [cl, cc] = CONF[L.conf] || CONF.estimation;
+  const when = n < 0 ? 'date dépassée : la plupart des décisions sont prises' : n === 0 ? 'aujourd\'hui' : `dans ${n} jour${n > 1 ? 's' : ''}`;
+  return `<div class="deadline ${n < 0 ? 'late' : n <= 30 ? 'soon' : ''}">⏰ <b>À envoyer avant le ${fmtLong(d)}</b> <span class="note">(${when})</span> <span class="badge ${cc}">${cl}</span>
+    <br><span class="note">${esc(L.pourquoi)}${L.sources.length ? ` · ${L.sources.map((k) => (A.sources[k] ? `<a href="${esc(A.sources[k][1])}" target="_blank" rel="noopener">${esc(A.sources[k][0].split(' – ').pop())}</a>` : '')).filter(Boolean).join(' · ')}` : ''}</span></div>`;
+}
 function signature(settings) {
   return [settings.president, settings.raisonSociale, settings.telephone, settings.email, settings.site].filter(Boolean).join('\n');
 }
@@ -155,7 +174,7 @@ export async function adviceBoxHTML() {
     const acts = A.actions.filter((a) => a.mois.includes(m));
     if (!acts.length) return '';
     return `<section class="panel" style="margin-bottom:16px"><h2>💡 Conseils de ${MOIS[m - 1]}</h2><div class="rows">
-      ${acts.slice(0, 6).map((a) => `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span>${chanceBadge(A.chances?.actions?.[a.id])}</a>`).join('')}
+      ${acts.slice(0, 6).map((a) => { const d = limitDate(a, m); return `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${d ? `⏰ avant le ${fmtShort(d)} · ` : ''}${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span>${chanceBadge(A.chances?.actions?.[a.id])}</a>`; }).join('')}
       </div>${acts.length > 6 ? `<p class="note"><a href="#/commercial">+ ${acts.length - 6} autre(s) conseil(s)</a></p>` : ''}</section>`;
   } catch { return ''; }
 }
@@ -221,6 +240,7 @@ function adviceCard(a, A, offers, S, month) {
   const ch = A.chances?.actions?.[a.id];
   return `<details class="card advice" open><summary>${esc(a.titre)} <span class="badge ${cc}" title="Fiabilité du conseil">${cl}</span> ${chanceBadge(ch)}</summary><div class="card-body">
     <div class="chips">${a.segments.map((s) => `<span class="chip">${esc(A.segments[s]?.label || s)}</span>`).join('')}<span class="chip ghost">Événement : ${esc(fill(a.evenement, { annee: eventYear(a, month) }))}${a.evt ? ` (${MOIS[a.evt - 1]} ${eventYear(a, month)})` : ''}</span></div>
+    ${deadlineLine(a, A, month)}
     <p>${esc(a.pourquoi)}</p>
     ${ch ? chanceDetail(ch, A) : ''}
     <p class="note"><b>Quoi proposer :</b> ${a.prestations.map(esc).join(' · ')} · <i>ou une création sur mesure</i></p>
@@ -251,6 +271,7 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange) {
     <div class="mail-box"><h3 class="sub">2. Mailing</h3>
       <label class="f">Objet<div class="linkbox"><input id="mObj"><button class="btn small" data-cp="mObj">Copier</button></div></label>
       <label class="f">Message<textarea id="mBody" rows="12"></textarea></label><button class="btn small" data-cp="mBody">Copier le message</button></div>
+    ${(() => { const d = limitDate(a, month); return d ? `<p class="note">⏰ Date limite du conseil : <b>${fmtLong(d)}</b>.${relDate > d ? ` <b>Attention :</b> la relance tomberait après cette date ; envoyez-la plus tôt ou raccourcissez le délai.` : ''}</p>` : ''; })()}
     <div class="mail-box"><h3 class="sub">3. Relance – à J+${a.relance?.jours || 10} (vers le ${dateCourte(relDate)}) aux structures sans réponse</h3>
       <label class="f">Objet<div class="linkbox"><input id="rObj"><button class="btn small" data-cp="rObj">Copier</button></div></label>
       <label class="f">Message<textarea id="rBody" rows="7"></textarea></label><button class="btn small" data-cp="rBody">Copier la relance</button></div>
@@ -299,7 +320,7 @@ async function tabCalendar(box, ctx) {
   const cur = new Date().getMonth() + 1;
   box.innerHTML = `<p class="note">Quand agir pour chaque type de client (mois d'envoi du mailing, pas mois de l'événement). Cliquez sur une action pour préparer le mailing.</p>
     <div class="month-grid">${MOIS.map((mn, i) => `<div class="month ${i + 1 === cur ? 'cur' : ''}"><h3>${capitalize(mn)}</h3>
-      ${A.actions.filter((a) => a.mois.includes(i + 1)).map((a) => `<a href="#/commercial/mois/${a.id}" class="mact ${a.conf}">${esc(a.titre)} <b>${A.chances ? pct(auMoinsUn(A.chances.actions[a.id].p, chancesN())) : ''}</b></a>`).join('') || '<span class="note">—</span>'}</div>`).join('')}</div>
+      ${A.actions.filter((a) => a.mois.includes(i + 1)).map((a) => `<a href="#/commercial/mois/${a.id}" class="mact ${a.conf}" title="${limitDate(a, i + 1) ? `À envoyer avant le ${fmtLong(limitDate(a, i + 1))}` : ''}">${esc(a.titre)}${limitDate(a, i + 1) && a.mois[a.mois.length - 1] === i + 1 ? ` <span class="lim">⏰ ${fmtShort(limitDate(a, i + 1))}</span>` : ''} <b>${A.chances ? pct(auMoinsUn(A.chances.actions[a.id].p, chancesN())) : ''}</b></a>`).join('') || '<span class="note">—</span>'}</div>`).join('')}</div>
     <p class="note">Couleurs : <span class="mact source">sourcé</span> <span class="mact pratique">usage du secteur</span> <span class="mact estimation">estimation à confirmer</span> · % = chances d'au moins un contrat pour ${chancesN()} structures contactées (<a href="#/commercial/chances">détail</a>)</p>`;
 }
 

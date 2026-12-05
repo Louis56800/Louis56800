@@ -345,3 +345,7 @@ label.btn input[type=file] { display: none; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 12px; align-items: end; margin-bottom: 12px; }
 table.chances td { vertical-align: middle; }
 .mact b { font-weight: 700; opacity: .75; }
+.deadline { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--info-soft); }
+.deadline.soon { background: var(--warn-soft); }
+.deadline.late { background: var(--err-soft); }
+.mact .lim { font-size: 11px; opacity: .8; white-space: nowrap; }

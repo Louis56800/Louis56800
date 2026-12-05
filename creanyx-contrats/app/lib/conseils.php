@@ -35,6 +35,9 @@ function conseils_sources(): array {
         'vacances' => ['Calendrier scolaire 2026-2027 – Éducation nationale', 'https://www.education.gouv.fr/calendrier-scolaire-100148'],
         'cc' => ['Centres commerciaux : les animations pour allonger la visite et attirer de nouveaux publics – LSA', 'https://www.lsa-conso.fr/cap3000-mcarthurglen-comment-les-centres-commerciaux-attirent-grace-a-leurs-animations,461007'],
         'union_co' => ['Animations de Noël des unions de commerçants (déambulation du Père Noël, fanfare…) – Ville de Lyon', 'https://www.lyon.fr/node/911245'],
+        'fdlm' => ['Fête de la musique : appels à candidature municipaux clos fin avril (Les Ulis : 30 avril 2026 ; Illkirch : 24 avril 2026) – Ville des Ulis', 'https://www.lesulis.fr/Statics/Sortir/Culture/CHARTE_FDLM_2026.pdf'],
+        'jep_openagenda' => ['Journées du patrimoine : les organisateurs inscrivent leur programme sur l\'agenda national (OpenAgenda) – ministère de la Culture', 'https://www.culture.gouv.fr/actualites/retrouvez-les-journees-europeennes-du-patrimoine-dans-vos-regions'],
+        'adage' => ['pass Culture : réservation pré-saisie par l\'enseignant puis confirmée par le chef d\'établissement avant la date limite indiquée sur l\'offre – académie de Nantes', 'https://pedagogie.ac-nantes.fr/medias/fichier/comment-mobiliser-le-pass-culture-sur-adage-etablissements_1651643992478-pdf'],
         'geek' => ['Agenda des conventions geek, manga, cosplay en France – eVous', 'https://www.evous.fr/agenda/salons/conventions-geek-manga-jeux-video-et-cosplay/'],
     ];
 }
@@ -521,5 +524,50 @@ function conseils_actions(): array {
             'objet' => 'Costumes de scène : 300 pièces disponibles et créations sur mesure',
             'corps' => "Bonjour,\n\nNotre atelier propose plus de 300 costumes historiques et fantastiques à la location, ainsi que des créations sur mesure pour le cinéma, le théâtre et l'événementiel.\n\n{lien}$sig",
             'relance' => ['jours' => 14, 'objet' => 'Re : costumes de scène', 'corps' => "Bonjour,\n\nAvez-vous un projet en préparation pour lequel nous pourrions vous habiller ?\n\n{lien}$sig"]],
+    ];
+}
+
+/**
+ * Date limite pour appliquer chaque conseil : le prospect doit avoir reçu votre proposition avant ce jour.
+ * m / j : mois et jour (prochaine occurrence après le début de la fenêtre d'envoi) ; 'fin' : fin du mois d'envoi.
+ * Au-delà, il reste des chances (désistements, dernière minute), mais la décision est en général déjà prise.
+ */
+function conseils_limites(): array {
+    $L = fn(?int $m, ?int $j, string $conf, array $src, string $pourquoi) => ['m' => $m, 'j' => $j, 'conf' => $conf, 'sources' => $src, 'pourquoi' => $pourquoi];
+    return [
+        'mairie-noel' => $L(4, 15, 'source', ['cgct'], 'Le budget communal est voté au plus tard le 15 avril : après, la ligne « fêtes » est fixée. Beaucoup de communes votent dès mars, d\'où l\'intérêt d\'écrire en janvier–février.'),
+        'mairie-noel-reliquat' => $L(10, 31, 'estimation', [], 'Les marchés de Noël ouvrent fin novembre et leur communication s\'imprime début novembre : en novembre, il est presque toujours trop tard.'),
+        'mairie-ete' => $L(4, 15, 'source', ['cgct'], 'Vote du budget au plus tard le 15 avril : les fêtes de l\'été doivent y être chiffrées.'),
+        'pyro-14-juillet' => $L(4, 15, 'source', ['cgct', 'pyro'], 'Le feu doit entrer dans le budget voté avant le 15 avril ; il faut ensuite le concevoir et le déclarer au maire et au préfet au moins un mois avant le tir (14 juin pour le 14 juillet).'),
+        'comite-saison' => $L(1, 31, 'estimation', [], 'Les comités arrêtent leur programme à l\'assemblée générale de fin ou de début d\'année.'),
+        'patrimoine-nuit-musees' => $L(3, 15, 'estimation', ['nuit_musees'], 'La Nuit des musées a lieu un samedi de mai (date 2027 pas encore officielle) ; les programmes se bouclent environ deux mois avant pour la communication.'),
+        'patrimoine-jep' => $L(5, 31, 'estimation', ['jep', 'jep_openagenda'], 'Les Journées du patrimoine ont lieu le 3e week-end de septembre (18–19 septembre 2027 selon les calendriers, à confirmer) ; les programmes sont saisis sur l\'agenda national avant l\'été.'),
+        'chateau-saison' => $L(2, 28, 'estimation', [], 'Les sites ouvrent leur saison au printemps et impriment leur programme en mars.'),
+        'halloween' => $L(6, 30, 'pratique', ['halloween'], 'Les événements d\'Halloween démarrent fin septembre : la programmation se décide avant l\'été.'),
+        'cse-noel' => $L(6, 30, 'pratique', ['cse_pluxee', 'cse_guide'], 'Les CSE lancent leur arbre de Noël dès juin (préparation de 6 mois à un an).'),
+        'cse-noel-rentree' => $L(10, 15, 'estimation', [], 'Dernière fenêtre pour les CSE retardataires : il faut laisser le temps d\'inviter les familles.'),
+        'family-day' => $L(3, 31, 'estimation', [], 'Les fêtes du personnel de juin se décident environ trois mois avant.'),
+        'fin-annee-entreprise' => $L(9, 30, 'pratique', ['fin_annee'], 'Septembre est le moment où les entreprises réservent leurs soirées de fin d\'année.'),
+        'voeux' => $L(12, 15, 'pratique', ['voeux'], 'Les vœux de janvier se réservent en décembre, avant la coupure des fêtes.'),
+        'agences-catalogue' => $L(null, null, 'estimation', [], 'Pas d\'échéance précise : envoyez le catalogue dans le mois, avant que les agences ne bouclent leurs propositions de saison.'),
+        'mariages' => $L(2, 28, 'pratique', ['mariage'], 'Un mariage s\'organise 12 à 18 mois à l\'avance : en mars, les prestataires des mariages de l\'été sont presque tous choisis.'),
+        'camping-saison' => $L(1, 31, 'estimation', ['sett'], 'Les programmes d\'animation de l\'été se bouclent pendant l\'hiver, après le salon SETT de novembre.'),
+        'parc-saison' => $L(1, 31, 'estimation', [], 'Les parcs fixent leurs événements de saison avant l\'ouverture de printemps.'),
+        'cc-plan' => $L(11, 30, 'estimation', [], 'Les plans d\'animation de l\'année suivante sont validés en fin d\'année.'),
+        'cc-noel' => $L(6, 30, 'pratique', ['cc'], 'Les animations de Noël des centres commerciaux se choisissent avant l\'été.'),
+        'paques-carnaval' => $L(12, 31, 'estimation', [], 'Carnaval (février–mars) et Pâques se préparent avant les fêtes de fin d\'année.'),
+        'fete-musique' => $L(4, 30, 'pratique', ['fdlm'], 'Les mairies closent souvent leur programme de la Fête de la musique fin avril (Les Ulis : 30 avril 2026 ; Illkirch : 24 avril 2026).'),
+        'ecoles-noel' => $L(10, 31, 'estimation', ['occe'], 'La coopérative ou l\'association de parents décide du spectacle de Noël à la rentrée.'),
+        'ecoles-fin-annee' => $L(3, 31, 'estimation', ['occe'], 'La fête d\'école de juin se prépare au printemps.'),
+        'mediatheques' => $L(10, 31, 'estimation', ['nuits_lecture'], 'Les Nuits de la lecture (20–24 janvier 2027) se programment à l\'automne.'),
+        'pass-culture' => $L(null, null, 'estimation', ['pass_culture', 'adage'], 'À faire dans le mois : en février les crédits de l\'année s\'ouvrent, en septembre les enseignants montent leurs projets. La réservation doit ensuite être confirmée par le chef d\'établissement avant la date limite que vous indiquez sur l\'offre ADAGE.'),
+        'ehpad' => $L(null, null, 'estimation', ['ehpad'], 'À faire dans le mois : janvier et septembre sont les moments où les animateurs construisent leur programme.'),
+        'theatres' => $L(11, 30, 'pratique', ['artcena'], 'Les théâtres bouclent la saison suivante en hiver.'),
+        'festivals' => $L(11, 30, 'pratique', ['festivals'], 'Les festivals de printemps et d\'été annoncent leurs premiers noms à l\'approche de Noël.'),
+        'ete-reperage' => $L(7, 31, 'pratique', ['artcena', 'off'], 'Invitez les programmateurs avant la fin de la saison des festivals d\'été.'),
+        'universites' => $L(11, 30, 'estimation', [], 'Les BDE bouclent le programme de leur gala avant les partiels de décembre.'),
+        'sport' => $L(4, 30, 'estimation', [], 'Les galas de fin de saison (mai–juin) se décident au printemps.'),
+        'restaurants' => $L(1, 15, 'estimation', [], 'La Saint-Valentin se prépare environ un mois avant.'),
+        'audiovisuel' => $L(null, null, 'estimation', [], 'Pas d\'échéance précise : envoyez dans le mois, au moment où se préparent tournages et créations.'),
     ];
 }

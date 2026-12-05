@@ -682,7 +682,7 @@ try {
 
         // --- calendrier commercial
         case 'advice_get':
-            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => conseils_actions(), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
+            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => array_map(fn($x) => $x + ['limite' => conseils_limites()[$x['id']] ?? null], conseils_actions()), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
         case 'campaigns_list':
             out($db->query('SELECT * FROM campaigns ORDER BY sent_on DESC, created_at DESC')->fetchAll());
         case 'campaign_save':

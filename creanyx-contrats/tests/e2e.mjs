@@ -653,6 +653,20 @@ step(`conseils : ${nCal} actions au calendrier, mailing + relance avec lien de l
 {
   if (!(await dp.locator('.advice .badge.chance').first().textContent()).match(/🎯 \d+ %/)) throw new Error('chances : badge absent sur le conseil');
   if (!(await dp.locator('.chance-detail').first().textContent()).includes('Sources')) throw new Error('chances : détail non sourcé');
+  const dl = await dp.locator('.advice .deadline').first().textContent();
+  if (!/À envoyer avant le 15 avril 20\d\d/.test(dl)) throw new Error(`date limite absente ou fausse : ${dl}`);
+  // PDF : une image WebP (logo enregistré depuis un site) ou illisible ne doit plus bloquer la génération
+  const pdfOk = await dp.evaluate(async () => {
+    const v = [...document.scripts].map((x) => x.src).find((x) => x.includes('admin.js')).split('?')[1];
+    const R = await import(`../assets/js/render.js?${v}`);
+    const c = document.createElement('canvas'); c.width = 40; c.height = 20; c.getContext('2d').fillRect(0, 0, 40, 20);
+    const webp = c.toDataURL('image/webp');
+    const def = { content: [{ image: webp, width: 40 }, { columns: [{ image: 'data:image/png;base64,AAAA', width: 30 }, { text: 'ok' }] }] };
+    const conv = !R.isPdfImage(webp) && R.isPdfImage(await R.toPdfImage(webp));
+    const b = await R.pdfBlob(def);
+    return { size: b.size, conv, dropped: !('image' in def.content[1].columns[0]) };
+  });
+  if (!(pdfOk.size > 500 && pdfOk.conv && pdfOk.dropped)) throw new Error(`PDF avec image WebP / illisible : ${JSON.stringify(pdfOk)}`);
   await dp.goto(`${ADMIN}#/commercial/chances`);
   await dp.waitForSelector('table.chances');
   const cell = () => dp.locator('table.chances tr', { hasText: 'Mailing Noël auprès des mairies' }).locator('.badge.chance').textContent();
@@ -671,7 +685,7 @@ step(`conseils : ${nCal} actions au calendrier, mailing + relance avec lien de l
   if (!c.data?.chances?.actions?.['mairie-noel']?.obs) throw new Error('chances : observations non prises en compte côté serveur');
   await dp.click('[data-cpdel]'); await dp.click('.modal .btn.danger, .modal button:has-text("Supprimer")');
   await dp.waitForSelector('text=Aucune campagne saisie');
-  step(`chances : ${before} → ${after} après une campagne saisie (300 contactés, 8 contrats), détail sourcé`);
+  step(`chances : ${before} → ${after} après une campagne saisie (300 contactés, 8 contrats), détail sourcé ; date limite affichée ; PDF généré malgré une image WebP ou illisible`);
 }
 
 // espace programmateur (côté client, sans session)
