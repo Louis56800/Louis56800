@@ -64,10 +64,21 @@ def salutation(r) -> str:
     return "Madame, Monsieur"
 
 
+def nom_propre(o) -> str:
+    """Nom de structure tel qu'il apparaîtra dans l'email : sans reste de code HTML ni guillemets orphelins."""
+    o = re.split(r'"\s*>|<|>', str(o or ""))[0]
+    o = o.replace('""', '"').strip()
+    if len(o) > 1 and o[0] == o[-1] == '"':
+        o = o[1:-1]
+    if o.count('"') % 2:
+        o = o.replace('"', "")
+    return re.sub(r"\s+", " ", o).strip(" -–:,;")
+
+
 def ligne_envoi(d: pd.DataFrame, action: dict, labels: dict) -> pd.DataFrame:
     out = pd.DataFrame({
         "email": d["email"], "firstName": d["prenom"], "lastName": d["nom"], "civilite": d["civilite"],
-        "salutation": [salutation(r) for r in d.itertuples()], "company": d["organisation"],
+        "salutation": [salutation(r) for r in d.itertuples()], "company": d["organisation"].map(nom_propre),
         "title": d["fonction"], "city": d["ville"], "zipCode": d["cp"], "department": d["departement"],
         "region": d["region"], "phone": d["telephone"], "website": d["site_web"],
         "segment": d["segment"].map(lambda s: labels.get(s, {}).get("label", s)),

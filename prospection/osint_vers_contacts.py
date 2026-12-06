@@ -76,14 +76,14 @@ GENERIQUES = {"club", "residence", "association", "ecole", "comite des fetes", "
 # Sur le site d'une mairie, une adresse qui n'est pas celle de la mairie est souvent celle d'une association locale.
 # Ses mots disent laquelle : (expression, segment, libellé). Les autres associations (sport, jumelage…) sont écartées.
 ASSOS = [
-    (re.compile(r"comite|cdf|fete|festi|anim(?!o|al|aux|e\b)|foire|carnaval|kermesse|jeunes|noel(?!le)"), "comite_fetes",
+    (re.compile(r"mjc|foyer|centre[._-]?social|maison[._-]?des[._-]?jeunes"), "mjc", "MJC / foyer"),
+    (re.compile(r"comite|cdf|fete|festi|anim(?!o|al|aux|e\b)|foire|carnaval|kermesse|jeunes(?!se[._-]?sporti)|noel(?!le)"), "comite_fetes",
      "Association fêtes et animation"),
     (re.compile(r"^ape|[._-]ape\b|apel|parents|peep|fcpe|soudes|sou[._-]des|amicale[._-]?laique|"
                 r"ecole(?![._-]?d[eu]?[._-]?(musique|danse|foot|rugby|tennis|judo|cirque|equitation|voile|ski|surf|peche|"
                 r"golf|conduite|art))"), "ecole",
      "Association de parents d'élèves"),
     (re.compile(r"ucia|ucac|^uca\b|commer[cç]|artisan|vitrine"), "union_commerciale", "Union commerciale"),
-    (re.compile(r"mjc|foyer|centre[._-]?social|maison[._-]?des[._-]?jeunes"), "mjc", "MJC / foyer"),
     (re.compile(r"patrimoine|histoir|sauvegarde"), "assoc_historique", "Association patrimoine / histoire"),
     (re.compile(r"office[._-]?de[._-]?tourisme|tourisme|syndicat[._-]?d[._-]?initiative"), "office_tourisme",
      "Office de tourisme"),
@@ -175,7 +175,9 @@ def adresse_sur_site_mairie(local: str, dom: str, c: dict, idx: dict):
 
 def nettoyer_org(org: str, lab: str, ville: str) -> str:
     """Nom d'une structure lu dans la page : on coupe au premier numéro, lien, mot de contact ou fonction."""
-    o = re.split(r"<|\s0\d(?:[ .]?\d{2}|\s*$)|✉|☎|📞|📧|\(|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|horaires?|ouverture|ouvert|accueille|plan d.acc[eè]s|"
+    o = re.split(r'"\s*>|<|>|\s0\d(?:[ .]?\d{2}|\s*$)|✉|☎|📞|📧|\(|\b\d{5}\b|\s\d{1,4}\s(?:rue|avenue|av|impasse|place|'
+                 r"chemin|route|bd|boulevard|all[ée]e|quai|cours)\b|\b(?:Imprimer|Gratuit|Monsieur|Madame|Mme|M\.|"
+                 r"pour en|Activit[ée]s?$)|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|horaires?|ouverture|ouvert|accueille|plan d.acc[eè]s|"
                  r"pr[ée]sidente|co-?pr[ée]sidente?s?|secr[ée]taire|tr[ée]sori[eè]re?|plus d|type de|adresse|site|"
                  r"responsable|renseignements?|infos?)\b", org, flags=re.I)[0]
     o = re.sub(r"\s+", " ", o).strip(" -–:,;.|/")
