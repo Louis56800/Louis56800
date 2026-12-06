@@ -103,7 +103,8 @@ def fonction(ctx: str) -> str:
     m = None
     for m in FONCTION.finditer(ctx[-120:]):
         pass
-    return re.sub(r"\s+", " ", m.group(1)).strip(" ,").capitalize() if m else ""
+    f = re.sub(r"\s+", " ", m.group(1)).strip(" ,").capitalize() if m else ""
+    return "" if re.search(r"publication|hebergeu|webmaster|site", plain(f)) else f  # mentions légales
 
 
 def main(data_dir: str):

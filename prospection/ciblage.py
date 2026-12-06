@@ -111,7 +111,7 @@ def type_adresse(email: str) -> str:
         return "generique"
     if LOCAL_CIBLE.search(local):
         return "service"
-    if re.match(r"^[a-z]+[._-][a-z]+(\d{0,2})$", local) or re.match(r"^[a-z]\.?[a-z]{3,}$", local):
+    if re.match(r"^[a-z]+[._-][a-z]+(\d{0,2})$", local) or re.match(r"^[a-z]\.?[a-z]{3,10}$", local):
         return "nominative"
     return "autre"
 

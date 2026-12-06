@@ -26,7 +26,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "sources"))
 
-from ciblage import is_webmail, plain, score_contact  # noqa: E402
+from ciblage import is_webmail, plain, score_contact, type_adresse  # noqa: E402
 from charger import COLONNES, SOURCES, charge_corrections, domaine_site  # noqa: E402
 from verif_email import DnsCache, check_domains, load_disposable, normalize, verdict, STATUS_RANK  # noqa: E402
 
@@ -133,7 +133,7 @@ def main(data_dir: str):
         rows += [{c: x.get(c, "") for c in COLONNES} for x in o.to_dict("records")]
         log(f"  OSINT : {len(o)} lignes")
     df = pd.DataFrame(rows, columns=COLONNES).fillna("")
-    df["officiel"] = df["officiel"].astype(bool)
+    df["officiel"] = df["officiel"].map(lambda v: v is True or str(v).strip().lower() in ("true", "1", "oui"))
 
     # Corrections connues (adresses remplacées)
     corr = charge_corrections(raw)
@@ -190,7 +190,9 @@ def main(data_dir: str):
 
     # Maire en exercice pour les adresses génériques de mairie
     mm = maires(raw)
-    is_mairie_gen = (df["segment"] == "mairie") & (df["prenom"] == "") & (df["code_insee"].isin(mm.keys()))
+    # adresse générale (mairie@, accueil@, commune.x@…) : pas une personne nommée, pas un service (culture@…)
+    generale = df["email"].map(lambda e: type_adresse(e) in ("generique", "autre") or "mairie" in e.split("@")[0])
+    is_mairie_gen = (df["segment"] == "mairie") & (df["prenom"] == "") & (df["code_insee"].isin(mm.keys())) & generale
     for i in df.index[is_mairie_gen]:
         sexe, pre, nom = mm[df.at[i, "code_insee"]]
         df.at[i, "civilite"] = "Mme" if sexe == "F" else "M."

@@ -44,13 +44,13 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
 
 <h2>Ce que contient ce dossier</h2>
 <ol>
-<li><b>Conseils</b> : un classeur par conseil de votre espace commercial, avec deux onglets.
+<li><b>1. Envois par conseil</b> : un classeur par conseil de votre espace commercial, avec deux onglets.
   <ul>
   <li><b>À envoyer</b> : adresses valides ou probables. Vous y trouvez le meilleur contact de chaque structure, plus un 2<sup>e</sup> s'il vise exactement le bon service (culture@, fetes@, élu à la culture…).</li>
   <li><b>À vérifier (risque)</b> : vieux fournisseurs, domaines douteux. À envoyer en petit volume, ou à faire vérifier par votre outil payant.</li>
   </ul>
   <b>Pour Emelia ou Cybermailer</b> : ouvrez le classeur, puis <i>Fichier → Télécharger → Valeurs séparées par des virgules (.csv)</i>. Le CSV contient l'onglet affiché. Dans Emelia, associez les colonnes <code>email</code>, <code>firstName</code>, <code>lastName</code> et <code>company</code>. Les autres colonnes deviennent des variables : <code>salutation</code> (« Madame la Maire », « Monsieur Dupont », « Madame, Monsieur »), <code>city</code>, <code>evenement</code>, <code>elu_culture</code>…</li>
-<li><b>Base par famille</b> : toute la base active, un fichier par type de structure (Collectivités, Culture et patrimoine, Éducation et social…). Les mairies et les écoles sont découpées par région. Les colonnes clés :
+<li><b>2. Base complète par famille</b> : toute la base active, un fichier par type de structure (Collectivités, Culture et patrimoine, Éducation et social…). Les mairies et les écoles sont découpées par région. Les colonnes clés :
   <ul>
   <li><b>Vérification</b> : statut de l'adresse (voir plus bas).</li>
   <li><b>Score ciblage</b> : de 0 à 100. 100 = élu(e) à la culture ou aux fêtes, programmateur. 85 = adresse de service ciblée ou direction. 70 = adresse générique (contact@, mairie@).</li>
@@ -58,9 +58,10 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
   <li><b>Élu(e) culture / fêtes</b> : adjoint(e) trouvé(e) sur le site de la mairie et vérifié(e) dans le Répertoire national des élus. Écrivez-lui à l'adresse de la mairie (« à l'attention de… »).</li>
   <li><b>Sources</b> : d'où vient l'adresse. Il peut y en avoir plusieurs si elle était dans plusieurs fichiers.</li>
   </ul></li>
-<li><b>À compléter</b> : structures ciblées pour lesquelles aucune adresse n'est connue. Pistes : appel, formulaire du site, LinkedIn, courrier.</li>
-<li><b>Archives</b> : les adresses écartées et pourquoi. Rien n'est supprimé, tout est vérifiable.</li>
-<li><b>Statistiques</b> : chiffres par segment, par conseil et par source, avec la qualité de chacun de vos fichiers.</li>
+<li><b>3. À compléter</b> : structures ciblées pour lesquelles aucune adresse n'est connue. Pistes : appel, formulaire du site, LinkedIn, courrier.</li>
+<li><b>4. Exclusion</b> : déposez-y après chaque campagne l'export des rebonds et des désinscriptions (CSV ou Excel, n'importe quel format qui contient les adresses).</li>
+<li><b>Archives</b> (fichier) : les adresses écartées et pourquoi. Rien n'est supprimé, tout est vérifiable.</li>
+<li><b>Statistiques</b> (fichier) : chiffres par segment, par conseil et par source, avec la qualité de chacun de vos fichiers.</li>
 </ol>
 
 <h2>La vérification des adresses</h2>
@@ -80,7 +81,7 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
 <tr><td><b>risque</b></td><td>Ancien fournisseur (Club-Internet, Alice, Numericable…), domaine sans serveur mail, ou « accept all ».</td><td>Petit volume, ou faire vérifier.</td></tr>
 <tr><td><b>invalide</b></td><td>Domaine inexistant, parqué ou qui refuse le courrier, adresse jetable ou technique, ou rebond connu.</td><td>Archivée.</td></tr>
 </table>
-<p>Le contrôle ultime (« la boîte existe-t-elle ? ») demande d'interroger le serveur de chaque destinataire. Fait en masse, cela abîme la réputation de votre domaine d'envoi. Le meilleur juge reste donc le retour de vos campagnes. <b>Après chaque envoi, exportez les rebonds et les désinscriptions d'Emelia</b> et déposez-les dans le dossier <i>exclusion</i> : à la mise à jour suivante, ces adresses sont archivées partout.</p>
+<p>Le contrôle ultime (« la boîte existe-t-elle ? ») demande d'interroger le serveur de chaque destinataire. Fait en masse, cela abîme la réputation de votre domaine d'envoi. Le meilleur juge reste donc le retour de vos campagnes. <b>Après chaque envoi, exportez les rebonds et les désinscriptions d'Emelia</b> et déposez-les dans le dossier « 4. Exclusion » : à la mise à jour suivante, ces adresses sont archivées partout.</p>
 
 <h2>Les conseils et leurs fichiers</h2>
 {_table(cons)}
@@ -130,7 +131,7 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
 <li>chaque email contient un lien de désinscription.</li>
 </ul>
 <p>Mention conseillée en pied d'email : <i>« Vous recevez ce message car votre adresse professionnelle est publiée sur le site de votre structure ou dans un annuaire public. Pour ne plus recevoir de messages de CREANYX, répondez STOP. »</i></p>
-<p>Chaque opposition va dans le dossier <i>exclusion</i>.</p>
+<p>Chaque opposition va dans le dossier « 4. Exclusion ».</p>
 """
     p = out / "Mode d'emploi.html"
     p.write_text(f"<html><head><meta charset='utf-8'></head><body>{corps}</body></html>", encoding="utf-8")
