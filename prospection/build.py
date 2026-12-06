@@ -310,6 +310,23 @@ def liste_exclusion(DATA: Path) -> dict[str, str]:
 TITRE_ELU = re.compile(r"\b(maire|adjoint|adjointe|conseill)", re.I)
 
 
+# Services d'une mairie sans lien avec les spectacles (lus dans le nom de la structure des listes « mairie »)
+SERVICE_HORS = re.compile(r"gens du voyage|maison d.arret|\bsdis\b|pompiers|incendie|\bcio\b|orientation|cantine|"
+                          r"restauration scolaire|securite des pistes|\bcaf\b|allocations|finances publiques|tresor public|"
+                          r"emploi|guichet|caisse des ecoles|medico|\bcms\b|relais assistan|\bram\b|gymnase|piscine|"
+                          r"aire d.accueil|dechet|assainissement|eau potable|cimetiere|police|gendarmerie|tribunal|impots|"
+                          r"mission locale|transport|voirie|services? techniques?|urbanisme|etat civil|cadastre|logement|"
+                          r"habitat|maison de sante|hopital|dentaire|prison")
+PUBLIC = re.compile(r"mairie|\bville|commun|municip|metropol|agglo|\bcc\b|hotel de ville|conseil|departement|region|"
+                    r"prefecture|syndic|sivom|sivu|territoire|\bpays\b|collectivit|epci|interco|\bmaire\b|\belue?s?\b|"
+                    r"adjoint|cabinet|ccas|centre social|socio|culturel|bibliotheque|mediatheque|jeunesse|animation|"
+                    r"festivit|sport|loisirs|enfance|ecole|office de tourisme|salle|foyer|maison")
+CULTURE_AGRICOLE = re.compile(r"vegetal|maraich|agricol|agronom|legum|cellulaire|grandes cultures|viticul|horticul|semence")
+ETRANGER = {"it", "be", "uk", "ch", "nl", "dk", "au", "ca", "de", "es", "pt", "pl", "se", "no", "fi", "at", "cz", "ru",
+            "cn", "jp", "us", "br", "ma", "tn", "dz", "sn", "lu", "mc", "ie", "gr", "hu", "ro", "il", "in", "za", "mx",
+            "ar", "nz", "sg", "hk", "tr", "ua", "edu", "ci", "cm", "mg", "mu", "qc"}
+
+
 def raison_archivage(r, type_adr: str, elus: set) -> str:
     """Archivage des contacts qui ne visent pas la bonne personne. Chaque raison est écrite en clair."""
     seg = r.segment
@@ -322,6 +339,17 @@ def raison_archivage(r, type_adr: str, elus: set) -> str:
     if r.source.startswith("Drive : export LinkedIn 2nd"):
         return "graphistes / artistes de jeux vidéo : ne programment pas de spectacles"
     org = plain(r.organisation)
+    if r.domaine.rsplit(".", 1)[-1] in ETRANGER:
+        return "adresse à l'étranger (hors France)"
+    if re.search(r"\bcultur", plain(r.fonction)) and CULTURE_AGRICOLE.search(plain(r.fonction)):
+        return "« culture » au sens agricole ou scientifique, pas culturel"
+    if seg == "mairie" and not r.source.startswith(("OSINT", "Annuaire")):
+        elu_ou_mairie = re.search(r"\bmairie\b|hotel de ville|\bville de\b|commune de|\bmaire\b|adjoint|\belue?\b",
+                                  org + " " + plain(r.fonction))
+        if SERVICE_HORS.search(org) and not elu_ou_mairie:
+            return f"service municipal sans lien avec les spectacles ({r.organisation})"
+        if r.fonction and not PUBLIC.search(org + " " + plain(r.fonction)):
+            return f"travaille dans une entreprise privée, pas en mairie ({r.organisation})"
     if r.source.startswith("Drive : Bdd responsable culture") and not re.search(r"mairie|ville|commune|agglo|communaute|metropole|departement|region|theatre|festival|musee|mediatheque|culture", org):
         return "« People & Culture » = ressources humaines en entreprise, pas un service culturel"
     if r.source.startswith("Drive : BDD | Mairie@") and not re.search(r"mairie|ville|commune|agglo|communaute|metropole", org):
