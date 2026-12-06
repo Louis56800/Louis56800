@@ -291,6 +291,13 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange) {
         return;
       }
       const vis = offers.filter((o) => !o.hidden);
+      if (!vis.length) {
+        box.innerHTML = `<div class="alert info">Votre catalogue est vide : l'espace programmateur présente les prestations importées de creanyx.fr.
+          Importez-les d'abord (une seule fois, puis à chaque nouveau spectacle sur le site), puis revenez sur ce conseil.</div>
+          <div class="row"><a class="btn primary small" href="#/catalogue/site" id="scGoCat">Importer mes prestations depuis le site</a></div>`;
+        box.querySelector('#scGoCat').onclick = () => document.querySelectorAll('.modal-back').forEach((x) => x.remove());
+        return;
+      }
       box.innerHTML = `<p class="note">Choisissez les prestations à présenter (pré-sélection d'après le conseil) :</p>
         <div class="offer-pick">${vis.map((o) => `<label class="check"><input type="checkbox" value="${esc(o.id)}" ${suggested.has(o.id) ? 'checked' : ''}> ${KIND_ICON[o.kind] || ''} ${esc(o.title)}${o.extra?.prixDes ? ` <span class="note">dès ${euros(o.extra.prixDes)}</span>` : ''}</label>`).join('') || '<span class="note">Aucune prestation : importez celles du site (Catalogue).</span>'}</div>
         <label class="check"><input type="checkbox" id="scPrices" checked> Afficher les prix « à partir de »</label>
