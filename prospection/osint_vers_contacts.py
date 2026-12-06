@@ -27,7 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "sources"))
 from ciblage import is_webmail, plain, type_adresse  # noqa: E402
 from charger import COLONNES, R, domaine_site  # noqa: E402
 
-EXCLUS = re.compile(r"(webmaster|webmestre|dpo|rgpd|gdpr|privacy|donnees-?personnelles|cnil|mediat(eur|ion)|"
+EXCLUS = re.compile(r"(webmaster|webmestre|dpo|rgpd|gdpr|privacy|donnees-?personnelles|data-?protection|"
+                    r"protection-?(des-?)?donnees|cnil|mediat(eur|ion)|"
                     r"conso|litige|abuse|postmaster|wordpress|wix|jimdo|agence|studio|design|creation|"
                     r"hebergeur|ovh|o2switch|ionos|gandi|hostinger|infomaniak|campagnol|e-monsite)", re.I)
 PETITES = {"comite_fetes", "assoc_historique", "festival", "mjc", "union_commerciale", "ecole", "convention_geek",
@@ -43,6 +44,18 @@ PERSONNE = re.compile(r"\b(M\.|Mme|Mr|Monsieur|Madame)\s+([A-ZÉÈ][\w'-]+)\s+([
 
 def _h(*p) -> str:
     return hashlib.md5("|".join(map(str, p)).encode()).hexdigest()[:10]
+
+
+UNIV_UTILE = re.compile(r"(cultur|suac|vie-?etudiante|vie-?de-?campus|campus|bde|asso|evenement|event|communication|"
+                        r"spectacle|artist|festival|crous|sport)", re.I)
+
+
+def rot13_si_masque(email: str) -> str:
+    """Adresses masquées en ROT13 par certains sites (ncr.k@tznvy.pbz = ape.x@gmail.com)."""
+    import codecs
+    dom = email.split("@")[1]
+    dec = codecs.decode(email, "rot13")
+    return dec if is_webmail(dec.split("@")[1]) and not is_webmail(dom) else email
 
 
 def tokens(*textes) -> set[str]:
@@ -62,7 +75,7 @@ GENERIQUES = {"club", "residence", "association", "ecole", "comite des fetes", "
 
 def nettoyer_org(org: str, lab: str, ville: str) -> str:
     """Nom d'une structure lu dans la page : on coupe au premier numéro, lien, mot de contact ou fonction."""
-    o = re.split(r"<|\s0\d[ .]?\d{2}|✉|☎|📞|📧|\(|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|"
+    o = re.split(r"<|\s0\d(?:[ .]?\d{2}|\s*$)|✉|☎|📞|📧|\(|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|horaires?|ouverture|ouvert|accueille|plan d.acc[eè]s|"
                  r"pr[ée]sidente|co-?pr[ée]sidente?s?|secr[ée]taire|tr[ée]sori[eè]re?|plus d|type de|adresse|site|"
                  r"responsable|renseignements?|infos?)\b", org, flags=re.I)[0]
     o = re.sub(r"\s+", " ", o).strip(" -–:,;.|/")
@@ -119,8 +132,14 @@ def main(data_dir: str):
             r["emails"] = sorted(r["emails"], key=lambda e: ORDRE[type_adresse(e["email"])])[:10]
         toks = tokens(c["organisation"], c["ville"])
         for e in r["emails"]:
-            email, ctx = e["email"], e.get("contexte", "")
+            email, ctx = rot13_si_masque(e["email"]), e.get("contexte", "")
             local, dom = email.split("@")
+            if re.search(r"\d{6,}", local):
+                ecartes["identifiant technique (pas une boîte lue)"] += 1
+                continue
+            if c["segment"] == "universite" and not UNIV_UTILE.search(local + " " + plain(ctx[-80:])):
+                ecartes["service d'université sans lien (scolarité, finances, recherche…)"] += 1
+                continue
             meme = dom == host or dom.endswith("." + host) or host.endswith("." + dom)
             if freq[email] > 3 or (not meme and not is_webmail(dom) and dom_sites[dom] > 15):
                 ecartes["présent sur trop de sites (modèle, agence, plateforme)"] += 1

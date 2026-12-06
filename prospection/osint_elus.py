@@ -189,6 +189,23 @@ async def main_async(DATA: Path, part: str, conc: int):
     print(f"  terminé : {n}", flush=True)
 
 
+COUPE = re.compile(r"\s(?:Contacter|Contact|E-?mail|Courriel|Tél\.?|Téléphone|PDF|Télécharger|Lire la suite|En savoir plus|"
+                   r"Voir (?:la|le|les|sa|son)|Groupe|Liste|Permanence|Communistes|Socialistes|Majorité|Opposition)\b|"
+                   r"%[0-9a-fA-F]{2}|×|\s(?:Premi[eè]re?|Deuxi[eè]me|Troisi[eè]me|Quatri[eè]me|Cinqui[eè]me|Sixi[eè]me|"
+                   r"Septi[eè]me|Huiti[eè]me|Neuvi[eè]me|Dixi[eè]me|Onzi[eè]me|Douzi[eè]me)\b|\s[A-ZÉÈ][a-zéèëï-]+\s[A-ZÉÈ]{2,}")
+BATI = re.compile(r"(travaux|urbanisme|bati|vert|voirie|batiment|immobilier|cadre de vie|naturel)")
+
+
+def nettoyer_delegation(d: str) -> str:
+    """Coupe ce qui suit la délégation sur la page (bouton Contacter, élu suivant, document…). '' si hors sujet."""
+    d = COUPE.split(d)[0].strip(" -–:,·|")
+    p = plain(d)
+    themes = {m.group(1) for m in THEME.finditer(p)}
+    if not themes or HORS.search(p) or (themes <= {"patrimoine"} and BATI.search(p)):
+        return ""
+    return d
+
+
 def fusion(DATA: Path):
     osint = DATA / "raw" / "osint"
     rows = []
@@ -201,6 +218,8 @@ def fusion(DATA: Path):
                 rows.append({"org_id": r["org_id"], "code_insee": r["code_insee"], **d,
                              "page": (r["pages"] or [""])[0]})
     df = pd.DataFrame(rows, columns=["org_id", "code_insee", "civilite", "prenom", "nom", "delegation", "page"])
+    df["delegation"] = df["delegation"].map(nettoyer_delegation)
+    df = df[df["delegation"] != ""]
     # adjoint(e) d'abord, puis conseiller délégué, puis simple membre d'une commission
     df["_p"] = df["delegation"].map(lambda d: 2 if "commission" in d else 0 if "adjoint" in d else 1)
     df = df.sort_values(["org_id", "_p"]).drop_duplicates(["org_id", "nom"]).drop(columns="_p")
