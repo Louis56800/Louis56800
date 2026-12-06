@@ -208,7 +208,7 @@ try {
         if ($action === 'prog_get') {
             if (!$sc) out(null);
             $ids = json_decode($sc['offers'], true) ?: [];
-            $byId = []; foreach (offers_all() as $o) if (!$o['hidden']) $byId[$o['id']] = $o;
+            $byId = []; foreach (offers_all() as $o) if (!$o['hidden'] && empty($o['extra']['siteMissing'])) $byId[$o['id']] = $o;
             $fiches = docs_for_offers($ids); $offers = [];
             foreach ($ids as $id) if (isset($byId[$id])) $offers[] = offer_public($byId[$id], (bool)$sc['show_prices'], array_filter($fiches, fn($d) => $d['offer_id'] === $id));
             // Consultation comptée une fois par visiteur et par jour (empreinte anonyme, sans adresse IP stockée)

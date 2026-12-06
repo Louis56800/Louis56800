@@ -92,7 +92,7 @@ async function main() {
   const anyPrice = P.offers.some((o) => o.prixDes);
   root.innerHTML = `
     <header class="prog-head"><img src="${LOGO}" alt="CREANYX"><h1>${esc(P.title)}</h1>${P.intro ? `<p>${esc(P.intro)}</p>` : ''}</header>
-    <div class="prog-grid">${P.offers.map((o, i) => `<article class="prog-card">
+    <div class="prog-grid" data-n="${P.offers.length}">${P.offers.map((o, i) => `<article class="prog-card">
       ${o.images[0] ? `<img class="cover" src="${esc(o.images[0].src)}" alt="${esc(o.images[0].alt || o.title)}" loading="lazy">` : `<div class="cover ic">${KIND_ICON[o.kind] || '✨'}</div>`}
       <div class="body"><h2>${esc(o.title)}</h2>
         <div class="chips">${o.categories.slice(0, 4).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
