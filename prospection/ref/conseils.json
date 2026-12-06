@@ -1,0 +1,929 @@
+{
+    "actions": [
+        {
+            "id": "mairie-noel",
+            "segments": [
+                "mairie",
+                "interco"
+            ],
+            "mois": [
+                1,
+                2,
+                3
+            ],
+            "evenement": "les fêtes de Noël"
+        },
+        {
+            "id": "mairie-noel-reliquat",
+            "segments": [
+                "mairie",
+                "comite_fetes",
+                "union_commerciale"
+            ],
+            "mois": [
+                9,
+                10
+            ],
+            "evenement": "les fêtes de Noël"
+        },
+        {
+            "id": "mairie-ete",
+            "segments": [
+                "mairie",
+                "interco",
+                "office_tourisme"
+            ],
+            "mois": [
+                11,
+                12,
+                1
+            ],
+            "evenement": "la saison d'été"
+        },
+        {
+            "id": "pyro-14-juillet",
+            "segments": [
+                "mairie",
+                "comite_fetes"
+            ],
+            "mois": [
+                12,
+                1,
+                2,
+                3
+            ],
+            "evenement": "le 14 juillet et les fêtes votives"
+        },
+        {
+            "id": "comite-saison",
+            "segments": [
+                "comite_fetes",
+                "assoc_historique"
+            ],
+            "mois": [
+                10,
+                11,
+                12
+            ],
+            "evenement": "vos fêtes {annee}"
+        },
+        {
+            "id": "patrimoine-nuit-musees",
+            "segments": [
+                "musee",
+                "chateau"
+            ],
+            "mois": [
+                12,
+                1,
+                2
+            ],
+            "evenement": "la Nuit européenne des musées (en mai)"
+        },
+        {
+            "id": "patrimoine-jep",
+            "segments": [
+                "chateau",
+                "musee",
+                "office_tourisme",
+                "mairie"
+            ],
+            "mois": [
+                2,
+                3,
+                4
+            ],
+            "evenement": "les Journées européennes du patrimoine"
+        },
+        {
+            "id": "chateau-saison",
+            "segments": [
+                "chateau",
+                "office_tourisme",
+                "assoc_historique"
+            ],
+            "mois": [
+                11,
+                12,
+                1,
+                2
+            ],
+            "evenement": "votre saison {annee}"
+        },
+        {
+            "id": "halloween",
+            "segments": [
+                "parc_loisirs",
+                "centre_commercial",
+                "chateau",
+                "mairie"
+            ],
+            "mois": [
+                4,
+                5,
+                6
+            ],
+            "evenement": "Halloween"
+        },
+        {
+            "id": "cse-noel",
+            "segments": [
+                "cse"
+            ],
+            "mois": [
+                3,
+                4,
+                5,
+                6
+            ],
+            "evenement": "l'arbre de Noël"
+        },
+        {
+            "id": "cse-noel-rentree",
+            "segments": [
+                "cse"
+            ],
+            "mois": [
+                9
+            ],
+            "evenement": "l'arbre de Noël"
+        },
+        {
+            "id": "family-day",
+            "segments": [
+                "cse",
+                "seminaire",
+                "entreprise_evenementielle"
+            ],
+            "mois": [
+                1,
+                2,
+                3
+            ],
+            "evenement": "vos événements d'été"
+        },
+        {
+            "id": "fin-annee-entreprise",
+            "segments": [
+                "seminaire",
+                "entreprise_evenementielle",
+                "hotel_luxe",
+                "tech"
+            ],
+            "mois": [
+                8,
+                9
+            ],
+            "evenement": "vos soirées de fin d'année"
+        },
+        {
+            "id": "voeux",
+            "segments": [
+                "seminaire",
+                "mairie",
+                "entreprise_evenementielle"
+            ],
+            "mois": [
+                11,
+                12
+            ],
+            "evenement": "vos vœux de janvier"
+        },
+        {
+            "id": "agences-catalogue",
+            "segments": [
+                "entreprise_evenementielle",
+                "wedding"
+            ],
+            "mois": [
+                1,
+                9
+            ],
+            "evenement": "vos projets"
+        },
+        {
+            "id": "mariages",
+            "segments": [
+                "wedding",
+                "lieu_reception"
+            ],
+            "mois": [
+                10,
+                11,
+                1,
+                2
+            ],
+            "evenement": "la saison des mariages"
+        },
+        {
+            "id": "camping-saison",
+            "segments": [
+                "camping",
+                "parc_loisirs",
+                "hotel_luxe"
+            ],
+            "mois": [
+                10,
+                11,
+                12,
+                1
+            ],
+            "evenement": "la saison estivale"
+        },
+        {
+            "id": "parc-saison",
+            "segments": [
+                "parc_loisirs"
+            ],
+            "mois": [
+                11,
+                12,
+                1
+            ],
+            "evenement": "votre saison"
+        },
+        {
+            "id": "cc-plan",
+            "segments": [
+                "centre_commercial",
+                "salon_foire"
+            ],
+            "mois": [
+                9,
+                10,
+                11
+            ],
+            "evenement": "votre plan d'animation {annee}"
+        },
+        {
+            "id": "cc-noel",
+            "segments": [
+                "centre_commercial",
+                "union_commerciale"
+            ],
+            "mois": [
+                5,
+                6
+            ],
+            "evenement": "Noël"
+        },
+        {
+            "id": "paques-carnaval",
+            "segments": [
+                "mairie",
+                "centre_commercial",
+                "ecole",
+                "comite_fetes"
+            ],
+            "mois": [
+                10,
+                11,
+                12
+            ],
+            "evenement": "le carnaval et Pâques"
+        },
+        {
+            "id": "fete-musique",
+            "segments": [
+                "mairie",
+                "bar_pub",
+                "restaurant",
+                "comite_fetes"
+            ],
+            "mois": [
+                2,
+                3,
+                4
+            ],
+            "evenement": "la Fête de la musique (21 juin)"
+        },
+        {
+            "id": "ecoles-noel",
+            "segments": [
+                "ecole",
+                "creche",
+                "alsh",
+                "mediatheque"
+            ],
+            "mois": [
+                9,
+                10
+            ],
+            "evenement": "Noël"
+        },
+        {
+            "id": "ecoles-fin-annee",
+            "segments": [
+                "ecole",
+                "alsh",
+                "mjc"
+            ],
+            "mois": [
+                2,
+                3
+            ],
+            "evenement": "votre fête de fin d'année"
+        },
+        {
+            "id": "mediatheques",
+            "segments": [
+                "mediatheque",
+                "mjc"
+            ],
+            "mois": [
+                9,
+                10
+            ],
+            "evenement": "votre programmation"
+        },
+        {
+            "id": "pass-culture",
+            "segments": [
+                "college_lycee"
+            ],
+            "mois": [
+                2,
+                9
+            ],
+            "evenement": "vos projets d'éducation artistique {annee}"
+        },
+        {
+            "id": "ehpad",
+            "segments": [
+                "ehpad"
+            ],
+            "mois": [
+                1,
+                9
+            ],
+            "evenement": "vos animations"
+        },
+        {
+            "id": "theatres",
+            "segments": [
+                "theatre"
+            ],
+            "mois": [
+                9,
+                10,
+                11
+            ],
+            "evenement": "votre saison"
+        },
+        {
+            "id": "festivals",
+            "segments": [
+                "festival",
+                "convention_geek",
+                "salon_foire"
+            ],
+            "mois": [
+                9,
+                10,
+                11
+            ],
+            "evenement": "votre édition {annee}"
+        },
+        {
+            "id": "ete-reperage",
+            "segments": [
+                "theatre",
+                "festival",
+                "interco",
+                "office_tourisme"
+            ],
+            "mois": [
+                6,
+                7
+            ],
+            "evenement": "nos représentations de l'été"
+        },
+        {
+            "id": "universites",
+            "segments": [
+                "universite"
+            ],
+            "mois": [
+                10,
+                11
+            ],
+            "evenement": "votre gala"
+        },
+        {
+            "id": "sport",
+            "segments": [
+                "sport"
+            ],
+            "mois": [
+                3,
+                4
+            ],
+            "evenement": "vos événements"
+        },
+        {
+            "id": "restaurants",
+            "segments": [
+                "restaurant",
+                "bar_pub",
+                "hotel_luxe"
+            ],
+            "mois": [
+                11,
+                12,
+                1
+            ],
+            "evenement": "vos soirées à thème"
+        },
+        {
+            "id": "audiovisuel",
+            "segments": [
+                "prod_av",
+                "theatre"
+            ],
+            "mois": [
+                2,
+                9
+            ],
+            "evenement": "vos tournages et créations"
+        }
+    ],
+    "segments": {
+        "mairie": {
+            "label": "Mairie",
+            "groupe": "Collectivités",
+            "decideur": "Maire ou adjoint(e) aux fêtes \/ à la culture ; service culture-événementiel dans les villes moyennes ; secrétaire de mairie dans les petites communes."
+        },
+        "interco": {
+            "label": "Communauté de communes \/ agglomération",
+            "groupe": "Collectivités",
+            "decideur": "Service culture ou tourisme intercommunal, vice-président(e) culture."
+        },
+        "comite_fetes": {
+            "label": "Comité des fêtes",
+            "groupe": "Collectivités",
+            "decideur": "Président(e) et bureau de l'association (bénévoles), souvent en lien étroit avec la mairie."
+        },
+        "office_tourisme": {
+            "label": "Office de tourisme",
+            "groupe": "Collectivités",
+            "decideur": "Directeur(trice) ou chargé(e) d'animation \/ événementiel."
+        },
+        "mediatheque": {
+            "label": "Médiathèque \/ bibliothèque",
+            "groupe": "Collectivités",
+            "decideur": "Responsable de la médiathèque ou de l'action culturelle (souvent avec le réseau départemental)."
+        },
+        "mjc": {
+            "label": "MJC \/ centre social",
+            "groupe": "Collectivités",
+            "decideur": "Directeur(trice), coordinateur(trice) enfance-jeunesse ou famille."
+        },
+        "theatre": {
+            "label": "Théâtre \/ salle de spectacle",
+            "groupe": "Culture et patrimoine",
+            "decideur": "Directeur(trice) ou programmateur(trice) de la structure."
+        },
+        "festival": {
+            "label": "Festival",
+            "groupe": "Culture et patrimoine",
+            "decideur": "Directeur(trice) artistique ou bureau de l'association organisatrice."
+        },
+        "chateau": {
+            "label": "Château \/ site patrimonial",
+            "groupe": "Culture et patrimoine",
+            "decideur": "Propriétaire, gestionnaire du site ou responsable des publics et des événements."
+        },
+        "musee": {
+            "label": "Musée",
+            "groupe": "Culture et patrimoine",
+            "decideur": "Responsable du service des publics \/ de la médiation."
+        },
+        "assoc_historique": {
+            "label": "Fête médiévale \/ association historique",
+            "groupe": "Culture et patrimoine",
+            "decideur": "Bureau de l'association, souvent avec la mairie."
+        },
+        "cse": {
+            "label": "CSE (comité social et économique)",
+            "groupe": "Entreprises",
+            "decideur": "Élus du CSE (commission loisirs \/ fêtes), parfois avec la direction ou les RH."
+        },
+        "entreprise_evenementielle": {
+            "label": "Agence événementielle",
+            "groupe": "Entreprises",
+            "decideur": "Chef(fe) de projet ou directeur(trice) de production."
+        },
+        "seminaire": {
+            "label": "Organisateur de séminaires",
+            "groupe": "Entreprises",
+            "decideur": "Office manager, RH, communication, assistant(e) de direction, ou agence."
+        },
+        "tech": {
+            "label": "Entreprise technologique \/ start-up",
+            "groupe": "Entreprises",
+            "decideur": "Communication, marketing, « happiness manager »."
+        },
+        "transport": {
+            "label": "Entreprise de transport",
+            "groupe": "Entreprises",
+            "decideur": "Communication, marketing événementiel."
+        },
+        "aerien": {
+            "label": "Compagnie aérienne \/ aéroport",
+            "groupe": "Entreprises",
+            "decideur": "Marketing, expérience client."
+        },
+        "prod_av": {
+            "label": "Production audiovisuelle",
+            "groupe": "Entreprises",
+            "decideur": "Directeur(trice) de production, régisseur(se) général(e)."
+        },
+        "parc_loisirs": {
+            "label": "Centre \/ parc de loisirs",
+            "groupe": "Tourisme et loisirs",
+            "decideur": "Directeur(trice) du parc, responsable animation \/ événementiel."
+        },
+        "camping": {
+            "label": "Centre de vacances \/ camping",
+            "groupe": "Tourisme et loisirs",
+            "decideur": "Gérant(e) ou directeur(trice), responsable animation (groupes : direction régionale)."
+        },
+        "croisiere": {
+            "label": "Compagnie de croisière",
+            "groupe": "Tourisme et loisirs",
+            "decideur": "Direction du divertissement (souvent via agences de casting internationales)."
+        },
+        "hotel_luxe": {
+            "label": "Hôtel de luxe \/ resort",
+            "groupe": "Tourisme et loisirs",
+            "decideur": "Directeur(trice) général(e), responsable événementiel ou « guest experience »."
+        },
+        "centre_commercial": {
+            "label": "Centre commercial \/ galerie marchande",
+            "groupe": "Commerce et salons",
+            "decideur": "Directeur(trice) du centre ou responsable marketing (souvent via une agence)."
+        },
+        "union_commerciale": {
+            "label": "Association de commerçants",
+            "groupe": "Commerce et salons",
+            "decideur": "Président(e) de l'union commerciale, manager de centre-ville."
+        },
+        "bar_pub": {
+            "label": "Bar \/ pub",
+            "groupe": "Commerce et salons",
+            "decideur": "Gérant(e)."
+        },
+        "restaurant": {
+            "label": "Restaurant",
+            "groupe": "Commerce et salons",
+            "decideur": "Gérant(e) \/ chef."
+        },
+        "salon_foire": {
+            "label": "Organisateur de salons et foires",
+            "groupe": "Commerce et salons",
+            "decideur": "Directeur(trice) du salon, responsable animation."
+        },
+        "convention_geek": {
+            "label": "Convention geek \/ pop culture",
+            "groupe": "Commerce et salons",
+            "decideur": "Bureau de l'association ou organisateur privé."
+        },
+        "sport": {
+            "label": "Événement sportif",
+            "groupe": "Commerce et salons",
+            "decideur": "Club (commission animation), organisateur de course, ligue."
+        },
+        "college_lycee": {
+            "label": "Collège \/ lycée (pass Culture)",
+            "groupe": "Éducation et social",
+            "decideur": "Professeur porteur du projet et référent culture ; validation par le chef d'établissement. La réservation se fait dans ADAGE."
+        },
+        "ecole": {
+            "label": "École (maternelle, élémentaire)",
+            "groupe": "Éducation et social",
+            "decideur": "Directeur(trice) et équipe enseignante ; financement par l'association de parents (APE), la coopérative ou la mairie."
+        },
+        "universite": {
+            "label": "Université \/ grande école \/ BDE",
+            "groupe": "Éducation et social",
+            "decideur": "Bureau des élèves (BDE), service culture de l'université."
+        },
+        "alsh": {
+            "label": "Accueil de loisirs \/ centre aéré",
+            "groupe": "Éducation et social",
+            "decideur": "Directeur(trice) de l'accueil, coordinateur(trice) enfance (mairie ou association)."
+        },
+        "creche": {
+            "label": "Crèche \/ relais petite enfance",
+            "groupe": "Éducation et social",
+            "decideur": "Directeur(trice) de la structure."
+        },
+        "ehpad": {
+            "label": "Maison de retraite \/ EHPAD",
+            "groupe": "Éducation et social",
+            "decideur": "Animateur(trice) ou coordinateur(trice) de la vie sociale, avec la direction."
+        },
+        "wedding": {
+            "label": "Wedding planner",
+            "groupe": "Mariages et particuliers",
+            "decideur": "Wedding planner pour le compte des mariés."
+        },
+        "lieu_reception": {
+            "label": "Domaine \/ lieu de réception",
+            "groupe": "Mariages et particuliers",
+            "decideur": "Gérant(e) du domaine."
+        },
+        "particulier": {
+            "label": "Particulier (anniversaire, fête privée)",
+            "groupe": "Mariages et particuliers",
+            "decideur": "Le client lui-même."
+        }
+    },
+    "limites": {
+        "mairie-noel": {
+            "m": 4,
+            "j": 15,
+            "conf": "source",
+            "sources": [
+                "cgct"
+            ],
+            "pourquoi": "Le budget communal est voté au plus tard le 15 avril : après, la ligne « fêtes » est fixée. Beaucoup de communes votent dès mars, d'où l'intérêt d'écrire en janvier–février."
+        },
+        "mairie-noel-reliquat": {
+            "m": 10,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les marchés de Noël ouvrent fin novembre et leur communication s'imprime début novembre : en novembre, il est presque toujours trop tard."
+        },
+        "mairie-ete": {
+            "m": 4,
+            "j": 15,
+            "conf": "source",
+            "sources": [
+                "cgct"
+            ],
+            "pourquoi": "Vote du budget au plus tard le 15 avril : les fêtes de l'été doivent y être chiffrées."
+        },
+        "pyro-14-juillet": {
+            "m": 4,
+            "j": 15,
+            "conf": "source",
+            "sources": [
+                "cgct",
+                "pyro"
+            ],
+            "pourquoi": "Le feu doit entrer dans le budget voté avant le 15 avril ; il faut ensuite le concevoir et le déclarer au maire et au préfet au moins un mois avant le tir (14 juin pour le 14 juillet)."
+        },
+        "comite-saison": {
+            "m": 1,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les comités arrêtent leur programme à l'assemblée générale de fin ou de début d'année."
+        },
+        "patrimoine-nuit-musees": {
+            "m": 3,
+            "j": 15,
+            "conf": "estimation",
+            "sources": [
+                "nuit_musees"
+            ],
+            "pourquoi": "La Nuit des musées a lieu un samedi de mai (date 2027 pas encore officielle) ; les programmes se bouclent environ deux mois avant pour la communication."
+        },
+        "patrimoine-jep": {
+            "m": 5,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [
+                "jep",
+                "jep_openagenda"
+            ],
+            "pourquoi": "Les Journées du patrimoine ont lieu le 3e week-end de septembre (18–19 septembre 2027 selon les calendriers, à confirmer) ; les programmes sont saisis sur l'agenda national avant l'été."
+        },
+        "chateau-saison": {
+            "m": 2,
+            "j": 28,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les sites ouvrent leur saison au printemps et impriment leur programme en mars."
+        },
+        "halloween": {
+            "m": 6,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "halloween"
+            ],
+            "pourquoi": "Les événements d'Halloween démarrent fin septembre : la programmation se décide avant l'été."
+        },
+        "cse-noel": {
+            "m": 6,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "cse_pluxee",
+                "cse_guide"
+            ],
+            "pourquoi": "Les CSE lancent leur arbre de Noël dès juin (préparation de 6 mois à un an)."
+        },
+        "cse-noel-rentree": {
+            "m": 10,
+            "j": 15,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Dernière fenêtre pour les CSE retardataires : il faut laisser le temps d'inviter les familles."
+        },
+        "family-day": {
+            "m": 3,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les fêtes du personnel de juin se décident environ trois mois avant."
+        },
+        "fin-annee-entreprise": {
+            "m": 9,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "fin_annee"
+            ],
+            "pourquoi": "Septembre est le moment où les entreprises réservent leurs soirées de fin d'année."
+        },
+        "voeux": {
+            "m": 12,
+            "j": 15,
+            "conf": "pratique",
+            "sources": [
+                "voeux"
+            ],
+            "pourquoi": "Les vœux de janvier se réservent en décembre, avant la coupure des fêtes."
+        },
+        "agences-catalogue": {
+            "m": null,
+            "j": null,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Pas d'échéance précise : envoyez le catalogue dans le mois, avant que les agences ne bouclent leurs propositions de saison."
+        },
+        "mariages": {
+            "m": 2,
+            "j": 28,
+            "conf": "pratique",
+            "sources": [
+                "mariage"
+            ],
+            "pourquoi": "Un mariage s'organise 12 à 18 mois à l'avance : en mars, les prestataires des mariages de l'été sont presque tous choisis."
+        },
+        "camping-saison": {
+            "m": 1,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [
+                "sett"
+            ],
+            "pourquoi": "Les programmes d'animation de l'été se bouclent pendant l'hiver, après le salon SETT de novembre."
+        },
+        "parc-saison": {
+            "m": 1,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les parcs fixent leurs événements de saison avant l'ouverture de printemps."
+        },
+        "cc-plan": {
+            "m": 11,
+            "j": 30,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les plans d'animation de l'année suivante sont validés en fin d'année."
+        },
+        "cc-noel": {
+            "m": 6,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "cc"
+            ],
+            "pourquoi": "Les animations de Noël des centres commerciaux se choisissent avant l'été."
+        },
+        "paques-carnaval": {
+            "m": 12,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Carnaval (février–mars) et Pâques se préparent avant les fêtes de fin d'année."
+        },
+        "fete-musique": {
+            "m": 4,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "fdlm"
+            ],
+            "pourquoi": "Les mairies closent souvent leur programme de la Fête de la musique fin avril (Les Ulis : 30 avril 2026 ; Illkirch : 24 avril 2026)."
+        },
+        "ecoles-noel": {
+            "m": 10,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [
+                "occe"
+            ],
+            "pourquoi": "La coopérative ou l'association de parents décide du spectacle de Noël à la rentrée."
+        },
+        "ecoles-fin-annee": {
+            "m": 3,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [
+                "occe"
+            ],
+            "pourquoi": "La fête d'école de juin se prépare au printemps."
+        },
+        "mediatheques": {
+            "m": 10,
+            "j": 31,
+            "conf": "estimation",
+            "sources": [
+                "nuits_lecture"
+            ],
+            "pourquoi": "Les Nuits de la lecture (20–24 janvier 2027) se programment à l'automne."
+        },
+        "pass-culture": {
+            "m": null,
+            "j": null,
+            "conf": "estimation",
+            "sources": [
+                "pass_culture",
+                "adage"
+            ],
+            "pourquoi": "À faire dans le mois : en février les crédits de l'année s'ouvrent, en septembre les enseignants montent leurs projets. La réservation doit ensuite être confirmée par le chef d'établissement avant la date limite que vous indiquez sur l'offre ADAGE."
+        },
+        "ehpad": {
+            "m": null,
+            "j": null,
+            "conf": "estimation",
+            "sources": [
+                "ehpad"
+            ],
+            "pourquoi": "À faire dans le mois : janvier et septembre sont les moments où les animateurs construisent leur programme."
+        },
+        "theatres": {
+            "m": 11,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "artcena"
+            ],
+            "pourquoi": "Les théâtres bouclent la saison suivante en hiver."
+        },
+        "festivals": {
+            "m": 11,
+            "j": 30,
+            "conf": "pratique",
+            "sources": [
+                "festivals"
+            ],
+            "pourquoi": "Les festivals de printemps et d'été annoncent leurs premiers noms à l'approche de Noël."
+        },
+        "ete-reperage": {
+            "m": 7,
+            "j": 31,
+            "conf": "pratique",
+            "sources": [
+                "artcena",
+                "off"
+            ],
+            "pourquoi": "Invitez les programmateurs avant la fin de la saison des festivals d'été."
+        },
+        "universites": {
+            "m": 11,
+            "j": 30,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les BDE bouclent le programme de leur gala avant les partiels de décembre."
+        },
+        "sport": {
+            "m": 4,
+            "j": 30,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Les galas de fin de saison (mai–juin) se décident au printemps."
+        },
+        "restaurants": {
+            "m": 1,
+            "j": 15,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "La Saint-Valentin se prépare environ un mois avant."
+        },
+        "audiovisuel": {
+            "m": null,
+            "j": null,
+            "conf": "estimation",
+            "sources": [],
+            "pourquoi": "Pas d'échéance précise : envoyez dans le mois, au moment où se préparent tournages et créations."
+        }
+    }
+}
