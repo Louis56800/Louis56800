@@ -272,10 +272,7 @@ async def explorer(session, cible: dict, sem) -> dict:
             seg, st_, org = classer(ctx, e, cible)
             res["emails"].append({"email": e, "page": url, "contexte": ctx[-160:], "segment": seg,
                                   "sous_type": st_, "organisation": org})
-        if cible["segment"] in ("mairie", "interco"):
-            for m in DELEGATION.finditer(texte(p)):
-                res["delegations"].append({"nom": re.sub(r"\s+", " ", m.group(1)).strip(),
-                                           "fonction": re.sub(r"\s+", " ", m.group(2)).strip()[:120], "page": url})
+        # Les élus et leurs délégations sont relevés par osint_elus.py (page « élus », noms vérifiés au RNE).
     res["statut"] = "ok"
     return res
 

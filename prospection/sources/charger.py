@@ -407,6 +407,46 @@ def charge_divers(raw: Path) -> list[dict]:
     return rows
 
 
+def charge_prospectacles(raw: Path) -> list[dict]:
+    """Extrait de l'annuaire Prospectacles (lieux, festivals, programmations). Le fichier complet dépasse la taille
+    lisible depuis le Drive : seule la partie lue (texte, retours à la ligne perdus) est disponible ici. Chaque fiche
+    est retrouvée grâce à la colonne PAYS (« France ») ; l'email, la ville et les types sont à position fixe."""
+    p = raw / "drive" / "prospectacles_text.txt"
+    complet = raw / "drive" / "prospectacles.csv"  # si vous déposez l'export complet en CSV, il est lu à la place
+    rows = []
+    if complet.exists():
+        d = rd_csv(complet, dtype=str)
+        recs = [(x.get("STRUCTURES NOM"), x.get("RÉGION"), x.get("CODE POSTAL"), x.get("VILLE"), x.get("EMAIL"),
+                 x.get("TÉLÉPHONE"), x.get("SITE WEB"), x.get("TYPES"), x.get("SOUS-TYPES"), x.get("CAPACITÉ"))
+                for _, x in d.iterrows()]
+    elif p.exists():
+        f = list(csv.reader([p.read_text(encoding="utf-8")]))[0]
+        recs = []
+        for i in range(1, len(f) - 16):
+            if f[i] != "France" or not re.match(r"^\d{5}$", f[i + 4] or "") :
+                continue
+            nom = re.split(r"(?<=[.!?»)])\s+(?=[A-ZÉÈÀÂÎ0-9«\"'])", f[i - 1])[-1].replace("A-PROPOS ", "")
+            recs.append((nom, f[i + 1], f[i + 4], f[i + 5], f[i + 6], f[i + 7], f[i + 8], f[i + 10], f[i + 11], f[i + 15]))
+    else:
+        return rows
+    for nom, reg, cp, ville, mail, tel, site, types, stypes, cap in recs:
+        t, n = plain(f"{types} {stypes}"), plain(nom)
+        seg = ("comite_fetes" if re.search(r"comite (des fetes|d.animation|de coordination)|foyer rural|animation", n) else
+               "camping" if "camping" in n else "restaurant" if re.search(r"restaurant|bistro|brasserie", n) else
+               "bar_pub" if re.search(r"\bbar\b|\bpub\b|cafe", n) else
+               "mediatheque" if re.search(r"bibliotheque|mediatheque", n) else
+               "musee" if "musee" in n else "chateau" if "chateau" in n else
+               "festival" if re.search(r"festival", t) or re.search(r"festival", plain(nom)) else
+               "theatre" if re.search(r"salle|scene|theatre|lieu|cabaret|tiers-lieu|spectacle|opera", t) else
+               "mediatheque" if "bibliotheque" in t or "mediatheque" in t else
+               "musee" if "musee" in t else "theatre")
+        for e in emails_in(mail):
+            rows.append(R(email=e, organisation=nom, segment=seg, sous_type=stypes[:120] or types[:120],
+                          cp=cp_fmt(cp), ville=ville, telephone=tel_fmt(tel), site_web=site, capacite=cap,
+                          source="Drive : Prospectacles (extrait)", source_date="2025-2026"))
+    return rows
+
+
 def charge_corrections(raw: Path) -> dict[str, str]:
     """Feuille « Corrections boîtes mail » : ancienne adresse → nouvelle (confiance haute uniquement)."""
     d = rd_csv(raw / "drive" / "corrections_boites_mail.csv", dtype=str)
@@ -422,4 +462,4 @@ def charge_corrections(raw: Path) -> dict[str, str]:
 
 
 SOURCES = [charge_annuaire_admin, charge_education, charge_festivals, charge_mairies_drive, charge_chateaux,
-           charge_personnes, charge_divers]
+           charge_personnes, charge_divers, charge_prospectacles]

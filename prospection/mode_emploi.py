@@ -108,7 +108,13 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
   <li>salons (Salon des CE, SIEC) ;</li>
   <li>appel des structures de « À compléter ».</li>
   </ul></li>
-<li><b>Fichiers non lus</b> : « Prospectacles » et « Opéra ballet monde » dépassent la taille lisible depuis ici (10 Mo). Exportez-les en CSV, ou coupez-les en deux, dans le dossier BDD, et ils seront intégrés à la prochaine mise à jour. « cinéma 77 » est illisible (ancien format Excel abîmé).</li>
+<li><b>Fichiers lus en partie ou pas du tout</b> :
+  <ul>
+  <li>« Prospectacles » (12,5 Mo) dépasse la taille lisible depuis ici (10 Mo). Seul un extrait a été intégré : environ 750 lieux, festivals et comités.</li>
+  <li>« Opéra ballet monde » (22 Mo) n'a pas pu être lu du tout.</li>
+  <li>« cinéma 77 » est illisible (ancien format Excel abîmé), mais les cinémas ne sont pas une cible.</li>
+  </ul>
+  Pour les deux premiers : déposez-les dans le dossier BDD en CSV, coupés en morceaux de moins de 10 Mo. Ils seront intégrés en entier à la prochaine mise à jour.</li>
 <li><b>Sites non lus</b> : sites en panne, protégés contre les robots, ou uniquement en HTTP. Leurs structures restent dans « À compléter ».</li>
 </ul>
 

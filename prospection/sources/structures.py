@@ -158,8 +158,22 @@ def structures_universites(raw: Path) -> pd.DataFrame:
     return _df(rows)
 
 
+def structures_centres_commerciaux(raw: Path) -> pd.DataFrame:
+    """Centres commerciaux connus de Wikidata (nom, site officiel, commune). Liste partielle : aucun registre public
+    complet des centres commerciaux n'existe."""
+    p = raw / "open" / "wikidata_centres_commerciaux.csv"
+    if not p.exists():
+        return _df([])
+    d = rd_csv(p, dtype=str).drop_duplicates("item")
+    rows = [{"org_id": f"wd:{x['item'].rsplit('/', 1)[-1]}", "organisation": x["nom"][:1].upper() + x["nom"][1:],
+             "segment": "centre_commercial", "sous_type": "Centre commercial", "code_insee": x["insee"],
+             "site_web": x["site"], "registre": "Wikidata (centres commerciaux)"} for _, x in d.iterrows()]
+    return _df(rows)
+
+
 REGISTRES = [structures_annuaire, structures_hebergements, structures_musees, structures_festivals,
-             structures_associations, structures_ehpad, structures_basilic, structures_universites]
+             structures_associations, structures_ehpad, structures_basilic, structures_universites,
+             structures_centres_commerciaux]
 
 
 def toutes_structures(raw: Path) -> pd.DataFrame:

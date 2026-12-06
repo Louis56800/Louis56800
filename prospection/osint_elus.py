@@ -140,7 +140,12 @@ async def main_async(DATA: Path, part: str, conc: int):
     import aiohttp
     osint = DATA / "raw" / "osint"
     cibles = pd.read_csv(osint / "cibles.csv", dtype=str).fillna("")
-    cibles = cibles[(cibles["segment"] == "mairie") & (cibles["code_insee"] != "")].to_dict("records")
+    cibles = cibles[(cibles["segment"] == "mairie") & (cibles["code_insee"] != "")]
+    pop = DATA / "raw" / "open" / "pop2021" / "donnees_communes.csv"
+    if pop.exists():  # les plus grandes communes d'abord : un passage partiel couvre déjà l'essentiel
+        p = pd.read_csv(pop, sep=";", dtype=str).set_index("COM")["PMUN"].astype(int)
+        cibles = cibles.assign(_pop=cibles["code_insee"].map(p).fillna(0)).sort_values("_pop", ascending=False)
+    cibles = cibles.to_dict("records")
     if part:
         i, n = map(int, part.split("/"))
         cibles = [c for k, c in enumerate(cibles) if k % n == i]
