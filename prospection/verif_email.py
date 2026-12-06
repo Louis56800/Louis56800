@@ -80,10 +80,11 @@ TYPO_DOMAINS = {
     "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmal.com": "gmail.com", "gnail.com": "gmail.com",
     "wanado.fr": "wanadoo.fr", "wanadoo.com": "wanadoo.fr", "wandoo.fr": "wanadoo.fr", "wanadoo.fe": "wanadoo.fr",
     "wanadoo.f": "wanadoo.fr", "wanadoo.fr.": "wanadoo.fr", "wannadoo.fr": "wanadoo.fr", "wanaddo.fr": "wanadoo.fr",
-    "orange.f": "orange.fr", "orange.fe": "orange.fr", "orange.com": "orange.fr", "oange.fr": "orange.fr", "ornage.fr": "orange.fr",
+    # Jamais orange.com ni laposte.fr : ce sont les vrais domaines des salariés d'Orange et de La Poste.
+    "orange.f": "orange.fr", "orange.fe": "orange.fr", "oange.fr": "orange.fr", "ornage.fr": "orange.fr",
     "hotmail.f": "hotmail.fr", "hotmial.fr": "hotmail.fr", "hotmial.com": "hotmail.com", "hotmai.fr": "hotmail.fr",
     "homail.fr": "hotmail.fr", "hotmail.fe": "hotmail.fr", "yahoo.f": "yahoo.fr", "yaho.fr": "yahoo.fr",
-    "yahou.fr": "yahoo.fr", "free.f": "free.fr", "laposte.fr": "laposte.net", "laposte.ne": "laposte.net",
+    "yahou.fr": "yahoo.fr", "free.f": "free.fr", "laposte.ne": "laposte.net",
     "sfr.f": "sfr.fr", "outlook.f": "outlook.fr", "live.f": "live.fr",
 }
 
