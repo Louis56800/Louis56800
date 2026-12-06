@@ -36,7 +36,7 @@ THEME = re.compile(r"\b(culture|culturel\w*|fetes?|festivites?|festivals?|animat
 ROLE_MOT = re.compile(r"(?:\d+\s*(?:er|e|eme|ere)\s+)?(?:maire[- ]adjointe?|adjointe?|conseill[eè]re?(?: municipale?)?"
                       r"(?: d[eé]l[eé]gu[eé]e?)?|d[eé]l[eé]gu[eé]e?)\b")
 HORS = re.compile(r"\b(presentation|deliberation|acces rapide|annuaire|actualite|compte[- ]rendu|ordre du jour|seance|"
-                  r"membre|suppleant|titulaire|syndicat|siege|sivom|sivu)")
+                  r"membre|suppleant|titulaire|syndicat|siege|sivom|sivu|recrutement|independant|consultant)")
 
 
 def plain11(s: str) -> str:
@@ -190,7 +190,9 @@ async def main_async(DATA: Path, part: str, conc: int):
 
 
 COUPE = re.compile(r"\s(?:Contacter|Contact|E-?mail|Courriel|Tél\.?|Téléphone|PDF|Télécharger|Lire la suite|En savoir plus|"
-                   r"Voir (?:la|le|les|sa|son)|Groupe|Liste|Permanence|Communistes|Socialistes|Majorité|Opposition)\b|"
+                   r"Voir (?:la|le|les|sa|son)|Groupe|Liste|Permanence|Communistes|Socialistes|Majorité|Opposition|"
+                   r"[Pp]lus d.informations|Agenda|Il n.y a|Aucun|home|Accueil|group|Rendez-vous|Prendre|Retour|"
+                   r"Partager|Imprimer|Suivez|Facebook|Newsletter|Actualités|Cookies)\b|"
                    r"%[0-9a-fA-F]{2}|×|\s(?:Premi[eè]re?|Deuxi[eè]me|Troisi[eè]me|Quatri[eè]me|Cinqui[eè]me|Sixi[eè]me|"
                    r"Septi[eè]me|Huiti[eè]me|Neuvi[eè]me|Dixi[eè]me|Onzi[eè]me|Douzi[eè]me)\b|\s[A-ZÉÈ][a-zéèëï-]+\s[A-ZÉÈ]{2,}")
 BATI = re.compile(r"(travaux|urbanisme|bati|vert|voirie|batiment|immobilier|cadre de vie|naturel)")
@@ -199,10 +201,13 @@ BATI = re.compile(r"(travaux|urbanisme|bati|vert|voirie|batiment|immobilier|cadr
 def nettoyer_delegation(d: str) -> str:
     """Coupe ce qui suit la délégation sur la page (bouton Contacter, élu suivant, document…). '' si hors sujet."""
     d = COUPE.split(d)[0].strip(" -–:,·|")
+    d = re.sub(r"(?:\s+(?:M\.|Mme|Mr|Monsieur|Madame|Les conseillers|\d+|[•■▪]))+$", "", d).strip(" -–:,·|")
     p = plain(d)
     themes = {m.group(1) for m in THEME.finditer(p)}
     if not themes or HORS.search(p) or (themes <= {"patrimoine"} and BATI.search(p)):
         return ""
+    if themes <= {"associations", "loisirs", "vie associative"} and "sporti" in p:
+        return ""  # sport seulement (« associations sportives »)
     return d
 
 
@@ -221,7 +226,7 @@ def fusion(DATA: Path):
     df["delegation"] = df["delegation"].map(nettoyer_delegation)
     df = df[df["delegation"] != ""]
     # adjoint(e) d'abord, puis conseiller délégué, puis simple membre d'une commission
-    df["_p"] = df["delegation"].map(lambda d: 2 if "commission" in d else 0 if "adjoint" in d else 1)
+    df["_p"] = df["delegation"].map(lambda d: 2 if "commission" in plain(d) else 0 if "adjoint" in plain(d) else 1)
     df = df.sort_values(["org_id", "_p"]).drop_duplicates(["org_id", "nom"]).drop(columns="_p")
     df.to_csv(osint / "elus_delegations_pages.csv", index=False, quoting=csv.QUOTE_MINIMAL)
     print(f"{len(df)} élus culture / fêtes trouvés dans {df['org_id'].nunique()} communes")

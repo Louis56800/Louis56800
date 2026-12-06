@@ -97,6 +97,7 @@ def ecrire(out: Path, base: pd.DataFrame, resume: pd.DataFrame, conseils: pd.Dat
 <li><b>« Bdd responsable culture »</b> : une partie de ces « People &amp; Culture » sont des ressources humaines en entreprise, pas des services culturels. Elles sont archivées.</li>
 <li><b>La liste « export LinkedIn 2nd »</b> contient surtout des graphistes et artistes de jeux vidéo. Archivée.</li>
 <li><b>« Mairie 2 » (LinkedIn)</b> : les élus qui ne figurent plus au Répertoire national des élus depuis les municipales de mars 2026 sont archivés. Les autres adresses génériques de mairie sont adressées au maire en exercice.</li>
+<li><b>Les adresses lues sur les sites des mairies</b> : les sites de mairies publient aussi les emails des associations de la commune. Une adresse gmail, orange ou wanadoo n'est prise pour celle de la mairie que si elle ne contient que le nom de la commune (ex. « commune-de-warlus@orange.fr »). Sinon, elle est rangée dans le bon segment quand ses mots le disent (comité des fêtes, parents d'élèves, MJC, patrimoine, office de tourisme, union commerciale, ou une autre mairie du département). Les autres (clubs de sport, chasse, jumelage…) sont écartées.</li>
 <li><b>Les fonctions hors cible</b> (comptabilité, urbanisme, état civil, technique, informatique, RH, stagiaires…) et les adresses de service hors cible (compta@, urbanisme@, billetterie@ des théâtres…) sont archivées.</li>
 </ul>
 {_table(arch)}

@@ -73,12 +73,114 @@ GENERIQUES = {"club", "residence", "association", "ecole", "comite des fetes", "
               "union sportive", "centre de loisirs", "accueil de loisirs", "office de tourisme", "union commerciale"}
 
 
+# Sur le site d'une mairie, une adresse qui n'est pas celle de la mairie est souvent celle d'une association locale.
+# Ses mots disent laquelle : (expression, segment, libellé). Les autres associations (sport, jumelage…) sont écartées.
+ASSOS = [
+    (re.compile(r"comite|cdf|fete|festi|anim(?!o|al|aux|e\b)|foire|carnaval|kermesse|jeunes|noel(?!le)"), "comite_fetes",
+     "Association fêtes et animation"),
+    (re.compile(r"^ape|[._-]ape\b|apel|parents|peep|fcpe|soudes|sou[._-]des|amicale[._-]?laique|"
+                r"ecole(?![._-]?d[eu]?[._-]?(musique|danse|foot|rugby|tennis|judo|cirque|equitation|voile|ski|surf|peche|"
+                r"golf|conduite|art))"), "ecole",
+     "Association de parents d'élèves"),
+    (re.compile(r"ucia|ucac|^uca\b|commer[cç]|artisan|vitrine"), "union_commerciale", "Union commerciale"),
+    (re.compile(r"mjc|foyer|centre[._-]?social|maison[._-]?des[._-]?jeunes"), "mjc", "MJC / foyer"),
+    (re.compile(r"patrimoine|histoir|sauvegarde"), "assoc_historique", "Association patrimoine / histoire"),
+    (re.compile(r"office[._-]?de[._-]?tourisme|tourisme|syndicat[._-]?d[._-]?initiative"), "office_tourisme",
+     "Office de tourisme"),
+]
+MOTS_MAIRIE = re.compile(r"mairie|commune|comm|secretariat|secretaire|accueil|ville|saint|sainte|\d+")
+ARTICLES = re.compile(r"(les|des|sur|sous|lez|la|le|de|du|en|et|aux|au|l|d)")
+
+
+def lettres(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", plain(s))
+
+
+def noms_commune(nom: str) -> list[str]:
+    """Le nom d'une commune tel qu'on l'écrit dans une adresse : saintbonnetlechateau, stbonnetlechateau…"""
+    p = plain(nom)
+    v = {lettres(p), lettres(re.sub(r"\bsaint(e?)\b", r"st\1", p)), lettres(re.sub(r"^(le|la|les|l')\s*", "", p))}
+    return sorted((x for x in v if len(x) >= 4), key=len, reverse=True)
+
+
+def reste(txt: str, noms: list[str], toks: set[str]) -> str:
+    """Ce qui reste d'une adresse ou d'un domaine une fois ôtés le nom de la commune et les mots de mairie."""
+    t = lettres(txt)
+    for k in noms + sorted(toks, key=len, reverse=True):
+        t = t.replace(k, "")
+    return MOTS_MAIRIE.sub("", t)
+
+
+def index_communes(raw: Path) -> dict[str, list[tuple[str, str, str]]]:
+    """Par département : (nom en lettres, INSEE, nom) des communes, pour reconnaître mairie.fregouville@…"""
+    pop = pd.read_csv(raw / "open" / "pop2021" / "donnees_communes.csv", sep=";", dtype=str)
+    idx: dict[str, list] = {}
+    for dep, com, nom in zip(pop["DEP"], pop["COM"], pop["Commune"]):
+        for n in noms_commune(nom):
+            if len(n) >= 5:
+                idx.setdefault(dep, []).append((n, com, nom))
+    for v in idx.values():
+        v.sort(key=lambda x: len(x[0]), reverse=True)
+    return idx
+
+
+def dep_cible(c: dict) -> str:
+    ci, cp = c.get("code_insee", ""), c.get("cp", "")
+    if ci:
+        return ci[:3] if ci.startswith("97") else ci[:2]
+    if len(cp) == 5:
+        return cp[:3] if cp.startswith("97") else ("2A" if cp < "20200" else "2B") if cp.startswith("20") else cp[:2]
+    return ""
+
+
+def adresse_sur_site_mairie(local: str, dom: str, c: dict, idx: dict):
+    """Email trouvé sur le site d'une mairie ou d'une intercommunalité, hors du domaine du site.
+    Renvoie ("propre", None) si c'est la structure elle-même, ("autre_mairie", (insee, nom)) si c'est une autre
+    mairie du département, ("asso", (segment, libellé)) si c'est une association ciblée, (None, None) sinon."""
+    noms = noms_commune(c["ville"]) + noms_commune(re.sub(r"^.*?\s[-–]\s", "", c["organisation"]))
+    toks = tokens(c["organisation"], c["ville"])
+    webmail = is_webmail(dom)
+    label = dom.rsplit(".", 1)[0]
+    texte = lettres(local) if webmail else lettres(label) + " " + lettres(local)
+    a_son_nom = any(n in lettres(local) for n in noms + list(toks))
+    mairie_mot = bool(re.search(r"mairie|commune|^comm?de|secretariat", local)
+                      or (not webmail and "mairie" in label))
+    # association repérée à ses mots (comité, APE…), sauf si l'adresse dit « mairie » ou « commune »
+    if not mairie_mot:
+        for rx, seg, lab in ASSOS:
+            if rx.search(local if webmail else label):
+                return "asso", (seg, lab)
+    if c["segment"] == "mairie":
+        # messagerie gratuite : l'adresse ne doit contenir que le nom de la commune (ouzilly@orange.fr,
+        # commune-de-warlus@orange.fr, mairie.sendets33@wanadoo.fr) ; un mot de plus = une association
+        r = reste(local if webmail else label, noms, toks)
+        if mairie_mot and len(ARTICLES.sub("", r)) <= 4:
+            return "propre", None
+        if webmail and a_son_nom and ARTICLES.sub("", r) == "":  # pas « as », « bc », « tc » (clubs sportifs)
+            return "propre", None
+        if not webmail and len(r) <= 3:
+            return "propre", None
+        if not webmail and mairie_mot and a_son_nom:
+            return "propre", None  # mairie.stsauveurdepeyre@peyreenaubrac.fr (commune nouvelle)
+    elif not webmail and not mairie_mot and any(t in label for t in toks):
+        return "propre", None  # intercommunalité : domaine à son nom
+    if mairie_mot:
+        for n, com, nom in idx.get(dep_cible(c), []):
+            if n in texte and n not in noms:
+                return "autre_mairie", (com, nom)
+        if c["segment"] == "mairie" and "mairie" in local and a_son_nom:
+            return "propre", None
+    return None, None
+
+
 def nettoyer_org(org: str, lab: str, ville: str) -> str:
     """Nom d'une structure lu dans la page : on coupe au premier numéro, lien, mot de contact ou fonction."""
     o = re.split(r"<|\s0\d(?:[ .]?\d{2}|\s*$)|✉|☎|📞|📧|\(|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|horaires?|ouverture|ouvert|accueille|plan d.acc[eè]s|"
                  r"pr[ée]sidente|co-?pr[ée]sidente?s?|secr[ée]taire|tr[ée]sori[eè]re?|plus d|type de|adresse|site|"
                  r"responsable|renseignements?|infos?)\b", org, flags=re.I)[0]
     o = re.sub(r"\s+", " ", o).strip(" -–:,;.|/")
+    if "@" in o or "«" in o or (o[:1].islower() and len(o) > 40):  # morceau de phrase, pas un nom
+        o = ""
     if len(plain(o)) < 4 or plain(o) in GENERIQUES:
         o = f"{o or lab} – {ville}" if ville else (o or lab)
     return o[:80]
@@ -120,7 +222,8 @@ def main(data_dir: str):
         for d in {e["email"].split("@")[1] for e in r["emails"]}:
             dom_sites[d] += 1
 
-    rows, ecartes = [], Counter()
+    rows, ecartes, reclasses = [], Counter(), Counter()
+    idx = index_communes(raw)
     today = date.today().isoformat()
     ORDRE = {"service": 0, "generique": 1, "nominative": 2, "autre": 3, "hors_cible": 4}
     for r in brut:
@@ -152,27 +255,44 @@ def main(data_dir: str):
                 ecartes["contexte hors cible (salle, cantine, état civil…)"] += 1
                 continue
             autre = e["segment"] != c["segment"]
+            lien = None  # pour les sites de mairies : à qui est vraiment cette adresse
             if meme:
                 garde = True
             elif autre:
                 garde = True  # structure ciblée présentée sur la page (comité, APE, club…)
+            elif c["segment"] in ("mairie", "interco"):
+                lien, info = adresse_sur_site_mairie(local, dom, c, idx)
+                garde = lien is not None
             elif is_webmail(dom):
-                garde = c["segment"] in PETITES or (c["segment"] in ("mairie", "interco") and
-                                                     ("mairie" in local or any(t in local for t in toks)))
+                garde = c["segment"] in PETITES
             else:
                 garde = any(t in dom for t in toks)
             if not garde:
                 ecartes["email d'une autre structure (non lié au site)"] += 1
                 continue
             civ, pre, nom = personne(ctx)
-            org = nettoyer_org(e["organisation"], e["sous_type"], c["ville"].title()) if autre else c["organisation"]
+            ville = c["ville"].title() if c["ville"].isupper() else c["ville"]
+            org = nettoyer_org(e["organisation"], e["sous_type"], ville) if autre else c["organisation"]
+            seg, st, org_id, insee = e["segment"], e["sous_type"] or c["sous_type"], c["org_id"], c["code_insee"]
+            propre = not autre and lien in (None, "propre")
+            if lien == "autre_mairie":
+                insee, nom_com = info
+                org, seg, st, org_id, ville = f"Mairie - {nom_com}", "mairie", "Mairie", f"mairie:{insee}", nom_com
+                reclasses["autre mairie du département (nom de la commune dans l'adresse)"] += 1
+            elif lien == "asso":
+                seg, st = info
+                org = f"{st} – {ville}"
+                reclasses[f"association locale : {st}"] += 1
+            if not propre:
+                org_id = (org_id if lien == "autre_mairie" else f"osint:{_h(plain(org), c['cp'])}" if autre
+                          else f"osint:{_h(plain(org), local, c['cp'])}")  # associations : une par adresse
             rows.append(R(
                 email=email, civilite=civ, prenom=pre, nom=nom, fonction=fonction(ctx),
-                organisation=org, segment=e["segment"], sous_type=e["sous_type"] or c["sous_type"],
-                adresse="" if autre else c["adresse"], cp=c["cp"], ville=c["ville"], code_insee=c["code_insee"],
-                telephone="" if autre else c["telephone"], site_web="" if autre else c["site_web"],
-                capacite="" if autre else c["capacite"],
-                org_id=f"osint:{_h(plain(org), c['cp'])}" if autre else c["org_id"],
+                organisation=org, segment=seg, sous_type=st,
+                adresse=c["adresse"] if propre else "", cp=c["cp"] if lien != "autre_mairie" else "",
+                ville=ville, code_insee=insee,
+                telephone=c["telephone"] if propre else "", site_web=c["site_web"] if propre else "",
+                capacite=c["capacite"] if propre else "", org_id=org_id,
                 source=f"OSINT : site {host}", source_date=today, officiel=bool(meme and not autre),
                 note_source=f"publié sur {e['page']} — « …{re.sub(chr(10), ' ', ctx[-110:]).strip()} »"))
     out = pd.DataFrame(rows, columns=COLONNES).drop_duplicates("email")
@@ -181,6 +301,8 @@ def main(data_dir: str):
           f"({sum(1 for r in brut if r['statut'] == 'ok')} sites lus)")
     for k, v in ecartes.most_common():
         print(f"  écartés : {v} — {k}")
+    for k, v in reclasses.most_common():
+        print(f"  reclassés : {v} — {k}")
     print(out["segment"].value_counts().to_string())
 
     # Élus culture / fêtes : gardés seulement s'ils siègent au conseil municipal de la commune (RNE)
