@@ -55,6 +55,22 @@ def tokens(*textes) -> set[str]:
     return out
 
 
+GENERIQUES = {"club", "residence", "association", "ecole", "comite des fetes", "comite d'animation", "foyer rural",
+              "musee", "festival", "theatre", "mediatheque", "bibliotheque", "creche", "amicale", "ape", "mjc",
+              "union sportive", "centre de loisirs", "accueil de loisirs", "office de tourisme", "union commerciale"}
+
+
+def nettoyer_org(org: str, lab: str, ville: str) -> str:
+    """Nom d'une structure lu dans la page : on coupe au premier numéro, lien, mot de contact ou fonction."""
+    o = re.split(r"<|\s0\d[ .]?\d{2}|✉|☎|📞|📧|\(|\b(?:contact|courriel|e-?mail|mail|t[ée]l|t[ée]l[ée]phone|pr[ée]sident|"
+                 r"pr[ée]sidente|co-?pr[ée]sidente?s?|secr[ée]taire|tr[ée]sori[eè]re?|plus d|type de|adresse|site|"
+                 r"responsable|renseignements?|infos?)\b", org, flags=re.I)[0]
+    o = re.sub(r"\s+", " ", o).strip(" -–:,;.|/")
+    if len(plain(o)) < 4 or plain(o) in GENERIQUES:
+        o = f"{o or lab} – {ville}" if ville else (o or lab)
+    return o[:80]
+
+
 def personne(ctx: str) -> tuple[str, str, str]:
     m = None
     for m in PERSONNE.finditer(ctx[-140:]):
@@ -129,7 +145,7 @@ def main(data_dir: str):
                 ecartes["email d'une autre structure (non lié au site)"] += 1
                 continue
             civ, pre, nom = personne(ctx)
-            org = e["organisation"] if autre else c["organisation"]
+            org = nettoyer_org(e["organisation"], e["sous_type"], c["ville"].title()) if autre else c["organisation"]
             rows.append(R(
                 email=email, civilite=civ, prenom=pre, nom=nom, fonction=fonction(ctx),
                 organisation=org, segment=e["segment"], sous_type=e["sous_type"] or c["sous_type"],
@@ -167,6 +183,9 @@ def main(data_dir: str):
                                   "prenom": pre, "nom": nom, "delegation": d["fonction"], "page": d["page"]})
                     break
     dl = pd.DataFrame(deleg, columns=["org_id", "code_insee", "civilite", "prenom", "nom", "delegation", "page"])
+    pages = osint / "elus_delegations_pages.csv"  # résultats de osint_elus.py (pages « élus » des mairies)
+    if pages.exists():
+        dl = pd.concat([pd.read_csv(pages, dtype=str).fillna(""), dl], ignore_index=True)
     dl = dl.drop_duplicates(["org_id", "nom"])
     dl.to_csv(osint / "elus_delegations.csv", index=False)
     print(f"{len(dl)} élus culture / fêtes / animation identifiés et vérifiés dans le RNE ({dl['org_id'].nunique()} communes)")

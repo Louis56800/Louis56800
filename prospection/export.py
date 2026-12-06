@@ -7,7 +7,8 @@ Usage : python3 export.py DOSSIER_DONNEES  →  DOSSIER_DONNEES/sortie/export/
                                    (+ un 2e contact s'il vise précisément le bon service) ;
   conseils/csv/a_verifier/<id>.csv adresses « risque » (vieux fournisseurs, domaines sans serveur mail…) :
                                    à envoyer en petit volume, ou à faire vérifier ;
-  familles/<famille>/<type>.xlsx   la base active, un fichier par type de structure (par région au-delà de 20 000) ;
+  familles/<famille>.xlsx          la base active, un onglet par type de structure ; mairies et écoles à part,
+                                   en classeurs par groupes de régions (un onglet par région) ;
   archives.xlsx                    contacts écartés et la raison de chaque archivage ;
   a_completer/<famille>.xlsx       structures ciblées pour lesquelles on n'a encore aucun email ;
   statistiques.xlsx                chiffres par segment, conseil, source, raison d'archivage, vérification.
@@ -34,7 +35,7 @@ REF = Path(__file__).resolve().parent / "ref"
 STATUTS_ENVOI = ("valide", "probable")
 SCORE_2E_CONTACT = 85      # un 2e contact par structure s'il vise le bon service (culture@, fetes@, élu…)
 MAX_PAR_STRUCTURE = 2
-MAX_LIGNES_FICHIER = 20000  # au-delà, un fichier par région (limite de taille pour le Drive)
+MAX_LIGNES_FICHIER = 25000  # au-delà, plusieurs classeurs par groupes de régions (limite de taille pour le Drive)
 MAX_LIGNES_CONSEIL = 60000  # au-delà, un classeur par type de structure
 
 
@@ -150,18 +151,31 @@ def main(data_dir: str):
     for seg, info in labels.items():
         familles.setdefault(info["groupe"], []).append(seg)
     for fam, segs in familles.items():
+        onglets = {}
         for s in segs:
             x = actifs[actifs["segment"] == s]
             if not len(x):
                 continue
-            (out / "familles" / fam).mkdir(exist_ok=True)
             lab = labels[s]["label"]
             if len(x) <= MAX_LIGNES_FICHIER:
-                xlsx(out / "familles" / fam / fichier(f"{lab}.xlsx"), {lab: x[list(COLONNES_FAMILLE)].rename(columns=COLONNES_FAMILLE)})
+                onglets[lab] = x[list(COLONNES_FAMILLE)].rename(columns=COLONNES_FAMILLE)
                 continue
-            for reg, y in x.groupby(x["region"].replace("", "Région inconnue")):
-                xlsx(out / "familles" / fam / fichier(f"{lab} – {reg}.xlsx"),
-                     {lab: y[list(COLONNES_FAMILLE)].rename(columns=COLONNES_FAMILLE)})
+            # Gros segment (mairies, écoles) : des classeurs séparés, par groupes de régions
+            x = x.assign(region=x["region"].replace("", "Région inconnue"))
+            groupes, cour, n = [], [], 0
+            for reg, nb in x["region"].value_counts().sort_index().items():
+                if cour and n + nb > MAX_LIGNES_FICHIER:
+                    groupes.append(cour)
+                    cour, n = [], 0
+                cour.append(reg)
+                n += nb
+            groupes.append(cour)
+            for k, regs in enumerate(groupes, 1):
+                y = x[x["region"].isin(regs)]
+                xlsx(out / "familles" / fichier(f"{fam} – {lab} ({k} sur {len(groupes)}).xlsx"),
+                     {r[:31]: z[list(COLONNES_FAMILLE)].rename(columns=COLONNES_FAMILLE) for r, z in y.groupby("region")})
+        if onglets:
+            xlsx(out / "familles" / fichier(f"{fam}.xlsx"), onglets)
 
     # 3. Archives
     arch = base[~base["actif"]].copy()

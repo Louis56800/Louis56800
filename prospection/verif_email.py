@@ -114,6 +114,9 @@ def normalize(raw: str) -> tuple[str, list[str]]:
         return s, notes
     local, domain = s.split("@")
     domain = domain.strip(".")
+    if domain.startswith("www.") and domain.count(".") >= 2:
+        notes.append(f"« www. » retiré du domaine ({domain})")
+        domain = domain[4:]
     if domain in TYPO_DOMAINS:
         notes.append(f"faute corrigée : {domain} → {TYPO_DOMAINS[domain]}")
         domain = TYPO_DOMAINS[domain]

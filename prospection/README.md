@@ -11,6 +11,7 @@ Ces scripts rassemblent vos bases de contacts et les données publiques. Ils vé
 | 1 | `sources/rna_filtre.py` | Sélectionne dans le Répertoire national des associations (2,3 M) celles qui sont actives et ciblées : comités des fêtes, APE, unions commerciales, associations historiques, MJC, festivals, offices de tourisme, culture geek. |
 | 2 | `cibles_osint.py` | Liste les sites officiels à lire : mairies, intercommunalités, campings 3 à 5★, villages de vacances, hôtels 4 et 5★, musées, festivals, EHPAD, associations, universités. Un site n'est lu qu'une fois, et les sites de chaînes ou de plateformes sont écartés. |
 | 3 | `osint_sites.py` | Lit l'accueil et jusqu'à 6 pages utiles de chaque site (contact, culture, fêtes, associations, élus…), dans le respect du fichier robots.txt. Relève les emails publiés et le texte qui les précède (« Comité des fêtes : … »). Sur les sites de mairies, relève aussi les élus chargés de la culture ou des fêtes. |
+| 3 bis | `osint_elus.py` | Sur chaque site de mairie, lit la page « élus / équipe municipale ». Y repère les conseillers en exercice (Répertoire national des élus) et la délégation écrite à côté de leur nom (culture, fêtes, animation, vie associative, patrimoine, tourisme). |
 | 4 | `osint_vers_contacts.py` | Garde les emails qui appartiennent à la structure ou à une autre structure ciblée présentée sur la page. Écarte les webmasters, DPO, médiateurs, agences et modèles de site. Les élus repérés sont vérifiés dans le Répertoire national des élus. |
 | 5 | `build.py` | Assemble la base maître (voir le détail ci-dessous). |
 | 6 | `export.py` | Produit un fichier par conseil, un classeur par famille, les archives, la liste « à compléter » et les statistiques. |
@@ -31,12 +32,14 @@ D=/chemin/vers/DOSSIER_DONNEES        # raw/drive (vos BDD), raw/open (données 
 python3 sources/rna_filtre.py $D/raw/open/rna $D/raw/open/rna_cibles.csv
 python3 cibles_osint.py $D
 for i in 0 1 2 3; do python3 osint_sites.py $D/raw/osint/cibles.csv $D/raw/osint --part $i/4 & done; wait
+for i in 0 1 2 3; do python3 osint_elus.py $D --part $i/4 & done; wait
+python3 osint_elus.py $D --fusion
 python3 osint_vers_contacts.py $D
 python3 build.py $D
 python3 export.py $D
 ```
 
-`osint_sites.py` reprend là où il s'était arrêté. Pour relire tous les sites, supprimez `raw/osint/osint_brut_*.jsonl`. Les vérifications DNS sont gardées 30 jours (`dns_cache.json`).
+`osint_sites.py` et `osint_elus.py` reprennent là où ils s'étaient arrêtés. Pour tout relire, supprimez `raw/osint/osint_brut_*.jsonl` et `raw/osint/elus_pages_*.jsonl`. Sur 4 cœurs, la lecture complète prend environ 1 h 30. Les vérifications DNS sont gardées 30 jours (`dns_cache.json`).
 
 ## Vérification des emails (`verif_email.py`)
 
