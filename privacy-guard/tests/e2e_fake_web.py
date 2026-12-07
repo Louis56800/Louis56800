@@ -46,7 +46,7 @@ st = {r["domain"]: (r["status"], r["category"]) for r in c.execute("SELECT * FRO
 print(s1); print(st)
 ok = lambda cond, msg: (print(("PASS " if cond else "FAIL ") + msg), cond)[1]
 res = [
- ok(st["localhost"][0] in ("requested", "rejected") and any(r["status"] == "requested" for r in c.execute("SELECT * FROM exposures WHERE domain='localhost'")), "courtier confirmé → demande générée"),
+ ok(st["localhost"][0] in ("drafted", "rejected") and any(r["status"] == "drafted" for r in c.execute("SELECT * FROM exposures WHERE domain='localhost'")), "courtier confirmé → demande générée"),
  ok(st["127.0.0.1"][0] == "protected", "site légitime protégé, jamais touché"),
  ok(any(r["status"] == "rejected" for r in c.execute("SELECT * FROM exposures WHERE url LIKE '%/other'")), "faux positif écarté (autre personne)"),
  ok(st["127.0.0.3"][0] == "review", "annuaire inversé → validation humaine requise"),
@@ -57,7 +57,7 @@ eml = next((tmp / "outbox").iterdir()).read_text()
 res.append(ok("/p/jean-dupont" in eml and "Jean Dupont" in eml, "email contient les URLs et l'identité"))
 s2 = pipeline.run(P, hours=0.1, auto=True, send=False, rate=0, provs=provs, log=lambda m: None)
 res.append(ok(s2.get("requetes_ok", 0) == 0, "reprise : aucune requête refaite"))
-c.execute("UPDATE exposures SET next_check='2000-01-01T00:00:00+00:00' WHERE status='requested'"); c.commit()
+c.execute("UPDATE exposures SET status='requested', attempts=1, next_check='2000-01-01T00:00:00+00:00' WHERE status='drafted'"); c.commit()  # simule une demande réellement envoyée
 s3 = pipeline.run(P, hours=0.1, auto=True, send=False, rate=0, provs=provs, log=lambda m: None)
 res.append(ok(s3.get("relances", 0) == 1, "page toujours en ligne → relance (mise en demeure)"))
 REMOVED["v"] = True

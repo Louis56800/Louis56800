@@ -239,6 +239,21 @@ def cmd_registry_import(a):
     print(registry.import_csv(a.csv), "courtiers importés.")
 
 
+def cmd_cycle(a):
+    """Cycle complet reprenable (pour une planification mensuelle) : lit les copies locales de pg/protections et pg/approvals
+    (~/.privacy-guard/protections.json, approvals.json, synchronisées avant l'appel), recherche, relances, re-contrôle, envois AUTORISÉS
+    (sinon brouillons), puis écrit targets.json et le rapport. Les publications pg/targets, pg/report, pg/progress se font depuis ces fichiers."""
+    import json
+    from .engine import pipeline, policy, report
+    ap = policy.approvals()
+    live = bool(ap.get("final") is True and ap.get("method") == "engine" and (ap.get("auto") or ap.get("domains")))
+    stats = pipeline.run(prof.load(), hours=a.hours, auto=live, send=live)
+    t = report.targets()
+    open(a.out_dir.rstrip("/") + "/targets.json", "w", encoding="utf-8").write(json.dumps(t, ensure_ascii=False))
+    report.build(a.out_dir.rstrip("/") + "/REPORT.md")
+    print("Bilan :", json.dumps(stats, ensure_ascii=False), f"| {len(t['items'])} courtier(s) dans targets.json")
+
+
 def cmd_targets(a):
     import json
     from .engine import report
@@ -288,6 +303,7 @@ def main():
     x = s.add_parser("review"); x.add_argument("--approve", nargs="+"); x.add_argument("--protect", nargs="+"); x.set_defaults(f=cmd_review)
     x = s.add_parser("protect-import", help="CSV d'export de gestionnaire de mots de passe → protège tous vos comptes"); x.add_argument("csv"); x.set_defaults(f=cmd_protect_import)
     x = s.add_parser("registry-import", help="importe un CSV de registre de courtiers (ex. CalPrivacy)"); x.add_argument("csv"); x.set_defaults(f=cmd_registry_import)
+    x = s.add_parser("cycle"); x.add_argument("--hours", type=float, default=5); x.add_argument("--out-dir", default="."); x.set_defaults(f=cmd_cycle)
     x = s.add_parser("targets"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_targets)
     x = s.add_parser("report"); x.add_argument("--out"); x.set_defaults(f=cmd_report)
     s.add_parser("status").set_defaults(f=cmd_status)

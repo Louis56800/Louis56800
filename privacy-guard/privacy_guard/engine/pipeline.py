@@ -115,7 +115,7 @@ def contact_for(b, domain):
 
 def send_requests(c, profile, reg, auto, send, aggressive, log):
     st = Counter()
-    rows = c.execute("SELECT * FROM exposures WHERE status IN ('confirmed','review','no_contact') ORDER BY domain").fetchall()
+    rows = c.execute("SELECT * FROM exposures WHERE status IN ('confirmed','review','no_contact','drafted') ORDER BY domain").fetchall()
     by = {}
     for r in rows: by.setdefault(r["domain"], []).append(r)
     for d, items in by.items():
@@ -131,7 +131,7 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
         if not b:   # jamais de demande automatique hors registre de courtiers
             for r in items: c.execute("UPDATE exposures SET status='review' WHERE id=?", (r["id"],))
             st["a_valider"] += len(items); continue
-        recent = c.execute("SELECT 1 FROM requests WHERE domain=? AND sent_at>? AND status!='failed'", (d, store.iso(store.now() - dt.timedelta(days=60)))).fetchone()
+        recent = c.execute("SELECT 1 FROM requests WHERE domain=? AND sent_at>? AND status!='failed' AND mode!='outbox'", (d, store.iso(store.now() - dt.timedelta(days=60)))).fetchone()
         if recent:
             continue
         to = contact_for(b, d)
@@ -143,11 +143,12 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
         urls = "\n".join(f"  - {r['url']}" for r in items)
         body += ("\n\nPages concernées / Pages concerned :\n" + urls)
         try:
-            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], send and policy.may_send(d))   # sinon : brouillon outbox/
+            real = bool(send and policy.may_send(d, b, to) and mailout.configured())
+            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], real)   # sinon : brouillon outbox/
             ts, nxt = store.now(), store.now() + dt.timedelta(days=RECHECK_DAYS)
-            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status) VALUES(?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "sent"))
-            for r in items: c.execute("UPDATE exposures SET status='requested',contact=?,requested_at=?,next_check=?,attempts=attempts+1 WHERE id=?", (to, store.iso(ts), store.iso(nxt), r["id"]))
-            st["demandes_" + ("envoyees" if mode == "smtp" else "preparees")] += 1; log(f"  → demande {mode} : {d} ({len(items)} page(s)) → {to}")
+            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "sent" if real else "draft", mailout.last_id))
+            for r in items: c.execute("UPDATE exposures SET status=?,contact=?,requested_at=?,next_check=?,attempts=attempts+? WHERE id=?", ("requested" if real else "drafted", to, store.iso(ts), store.iso(nxt), 1 if real else 0, r["id"]))
+            st["demandes_" + ("preparees" if mode == "outbox" else "envoyees")] += 1; log(f"  → demande {mode} : {d} ({len(items)} page(s)) → {to}")
         except Exception as e:
             c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, d, to, store.iso(store.now()), "smtp", len(items), "failed", str(e)[:120])); st["demandes_echec"] += 1
     return st
@@ -156,21 +157,21 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
 def recheck(c, profile, send, log):
     """Vérifie que les données ont réellement disparu (ce qu'Incogni ne montre pas)."""
     st = Counter()
-    for r in c.execute("SELECT * FROM exposures WHERE status IN ('requested','persistent') AND next_check<=?", (store.iso(store.now()),)).fetchall():
+    for r in c.execute("SELECT * FROM exposures WHERE status IN ('requested','persistent','drafted') AND next_check<=?", (store.iso(store.now()),)).fetchall():
         try:
             sc, _ = verify.fetch_and_score(r["url"], profile)
         except Exception as e:
             sc = 0 if "404" in str(e) or "410" in str(e) else None
         if sc is not None and sc < CONFIRM:
             c.execute("UPDATE exposures SET status='removed' WHERE id=?", (r["id"],)); st["supprimees_verifiees"] += 1; continue
-        if sc is None: continue
+        if sc is None or r["status"] == "drafted": continue   # brouillon jamais envoyé : pas de relance
         if r["attempts"] >= 3:
             c.execute("UPDATE exposures SET status='escalate' WHERE id=?", (r["id"],)); st["a_escalader_cnil"] += 1; continue
         subject = "RELANCE – demande d'effacement sans suite (art. 12.3 RGPD)"
         body = (f"Madame, Monsieur,\n\nMa demande d'effacement du {r['requested_at'][:10]} n'a pas été suivie d'effet : la page {r['url']} contient toujours mes données. "
                 f"Je vous mets en demeure d'y remédier sous 8 jours, à défaut je saisirai la CNIL.\n\n{profile['first_name']} {profile['last_name']}")
         if r["contact"]:
-            try: mailout.deliver(r["contact"], subject, body, (profile["emails"] or [None])[0], send)
+            try: mailout.deliver(r["contact"], subject, body, (profile["emails"] or [None])[0], bool(send and policy.may_send(r["domain"], registry.find(r["domain"], registry.load()), r["contact"]) and mailout.configured()))
             except Exception: pass
         c.execute("UPDATE exposures SET status='persistent',attempts=attempts+1,next_check=? WHERE id=?", (store.iso(store.now() + dt.timedelta(days=RESEND_DAYS)), r["id"])); st["relances"] += 1
     return st

@@ -45,11 +45,16 @@ def approvals():
         return {}
 
 
-def may_send(domain):
-    """Envoi réel autorisé UNIQUEMENT si : domaine approuvé ET method == 'engine' ET final == True (et jamais pour un domaine protégé)."""
+def may_send(domain, broker=None, contact=None):
+    """Envoi réel autorisé UNIQUEMENT si : approbation finale (method=='engine', final==True), domaine non protégé, et
+    - domaine listé dans approvals.domains, OU
+    - approvals.auto==True ET courtier du registre dont le contact est verified:true ET le courrier part à CE contact vérifié (jamais un email deviné)."""
     a = approvals()
-    return bool(a.get("final") is True and a.get("method") == "engine" and domain in set(a.get("domains", []))
-                and not is_protected(domain, []))
+    if not (a.get("final") is True and a.get("method") == "engine") or is_protected(domain, []):
+        return False
+    if domain in set(a.get("domains", [])):
+        return True
+    return bool(a.get("auto") is True and broker and broker.get("verified") is True and broker.get("email") and contact == broker["email"])
 
 
 def classify(url, allow, reg):
