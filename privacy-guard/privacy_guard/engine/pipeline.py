@@ -223,10 +223,31 @@ def preventive(c, profile, send, log=print):
         to = b.get("email"); d = registry._reg_domain(to) if to else None   # domaine de l'email vérifié = domaine du courtier
         if not d or not to or policy.is_protected(d, allow) or d in policy.NON_DELETABLE or not registry.verified_source(b): st["prev_sans_contact_verifie"] += 1; continue
         if c.execute("SELECT 1 FROM outbox WHERE domain=? AND kind='preventive' AND state IN ('pending','sent') AND created>?", (d, since)).fetchone(): continue
+        if c.execute("SELECT 1 FROM outbox WHERE domain=? AND kind='preventive' AND state='sent'", (d,)).fetchone(): continue   # déjà contacté : seule la relance (30 j) peut suivre
         st["prev_eligibles"] += 1
         if send and policy.may_send(d, b, to, "preventive"):
             lang = b.get("lang") or ("fr" if b.get("country") == "FR" else "en")
             subject, body = templates.render(profile, lang if lang in ("fr", "en") else "en", preventive=True)
             if outbox.queue(c, d, to, subject, body, "preventive", []): st["prev_en_file"] += 1; log(f"  → préventif en file : {d}")
+    c.commit()
+    return st
+
+
+def preventive_reminders(c, profile, send, log=print):
+    """Relance à 30 jours d'un courrier préventif envoyé, SAUF si le courtier a répondu (domaine listé dans ~/.privacy-guard/replies.json)."""
+    import json
+    from ..profile import HOME
+    try: replied = set(json.loads((HOME / "replies.json").read_text(encoding="utf-8")))
+    except Exception: replied = set()
+    st = Counter(); limit = store.iso(store.now() - dt.timedelta(days=30))
+    for r in c.execute("SELECT * FROM outbox WHERE kind='preventive' AND state='sent' AND created<?", (limit,)).fetchall():
+        d = r["domain"]
+        if d in replied or c.execute("SELECT 1 FROM outbox WHERE domain=? AND kind='preventive_reminder'", (d,)).fetchone(): continue
+        b = registry.find(d, registry.load(), preventive=True)
+        if not (send and b and policy.may_send(d, b, r["to_addr"], "preventive")): continue
+        body = (f"Madame, Monsieur,\n\nSans réponse de votre part à ma demande du {r['created'][:10]} (accès art. 15, effacement art. 17, opposition art. 21 RGPD), "
+                f"je vous rappelle que le délai d'un mois (art. 12.3) est écoulé. Je vous mets en demeure d'y répondre sous 8 jours, à défaut je saisirai la CNIL.\n\n"
+                f"{profile['first_name']} {profile['last_name']}")
+        if outbox.queue(c, d, r["to_addr"], "RELANCE – demande RGPD sans réponse (art. 12.3)", body, "preventive_reminder", []): st["prev_relances_en_file"] += 1
     c.commit()
     return st

@@ -72,7 +72,7 @@ def targets():
     have = {i["domain"]: i for i in items}
     for b in reg:
         if not b.get("preventive"): continue
-        d = sorted(registry.domains_of(b))[0] if registry.domains_of(b) else None
+        d = registry._reg_domain(b["email"]) if b.get("email") else (sorted(registry.domains_of(b))[0] if registry.domains_of(b) else None)
         if not d or policy.is_protected(d, allow): continue
         if d in have: have[d]["preventive"] = True; continue
         items.append(dict(domain=d, name=b.get("name", d), category=b.get("category", ""), pages=0, contact=b.get("email", ""), verified=registry.verified_source(b),
