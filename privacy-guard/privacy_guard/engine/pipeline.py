@@ -220,7 +220,7 @@ def preventive(c, profile, send, log=print):
     since = store.iso(store.now() - dt.timedelta(days=PREVENTIVE_GAP_DAYS))
     for b in registry.load():
         if not b.get("preventive"): continue
-        d = next(iter(sorted(registry.domains_of(b))), None); to = b.get("email")
+        to = b.get("email"); d = registry._reg_domain(to) if to else None   # domaine de l'email vérifié = domaine du courtier
         if not d or not to or policy.is_protected(d, allow) or d in policy.NON_DELETABLE or not registry.verified_source(b): st["prev_sans_contact_verifie"] += 1; continue
         if c.execute("SELECT 1 FROM outbox WHERE domain=? AND kind='preventive' AND state IN ('pending','sent') AND created>?", (d, since)).fetchone(): continue
         st["prev_eligibles"] += 1

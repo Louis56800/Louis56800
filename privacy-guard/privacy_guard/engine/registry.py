@@ -31,8 +31,9 @@ def domains_of(b):
     return {d for d in ds if d and d not in ("gmail.com", "outlook.com")}
 
 
-def find(domain, reg):
+def find(domain, reg, preventive=False):
     for b in reg:
+        if preventive and not b.get("preventive"): continue
         if any(domain == d or domain.endswith("." + d) for d in domains_of(b)):
             return b
     return None
