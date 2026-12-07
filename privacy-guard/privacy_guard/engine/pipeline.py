@@ -69,7 +69,10 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
         c.execute("INSERT OR REPLACE INTO queries VALUES(?,?,?,?,?)", (q, p.name, store.iso(store.now()), len(res), None)); stats["requetes_ok"] += 1
         for r in res:
             url = r["url"].split("#")[0]
-            if c.execute("SELECT 1 FROM exposures WHERE url=?", (url,)).fetchone():
+            known = c.execute("SELECT status FROM exposures WHERE url=?", (url,)).fetchone()
+            if known and known["status"] == "recheck":
+                c.execute("DELETE FROM exposures WHERE url=?", (url,)); known = None   # page illisible la fois précédente : on retente (extrait + navigateur)
+            if known:
                 c.execute("UPDATE exposures SET last_seen=? WHERE url=?", (store.iso(store.now()), url)); continue
             cat, d, b = policy.classify(url, allow, reg)
             ts = store.iso(store.now())
