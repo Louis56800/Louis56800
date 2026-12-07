@@ -7,13 +7,15 @@ class DuckDuckGo:
     name = "duckduckgo"
     def __init__(self): self.base = os.environ.get("PG_DDG_URL", "https://html.duckduckgo.com/html/")
     def search(self, q, page=1):
-        _, html = netfree.http(self.base + "?q=" + urllib.parse.quote(q) + (f"&s={(page - 1) * 30}" if page > 1 else ""), timeout=20)
+        _, page = netfree.http(self.base + "?q=" + urllib.parse.quote(q) + (f"&s={(page - 1) * 30}" if page > 1 else ""), timeout=20)
         out = []
-        for m in re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
+        for m in re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', page, re.S):
             href, title = m.group(1), re.sub("<[^>]+>", "", m.group(2))
             u = re.search(r"uddg=([^&]+)", href)
-            out.append({"url": urllib.parse.unquote(u.group(1)) if u else href, "title": title.strip()})
-        if not out and re.search(r"(captcha|anomaly|unusual traffic)", html, re.I):
+            sn = re.search(r'class="result__snippet"[^>]*>(.*?)</a>', page[m.end():m.end() + 3000], re.S)
+            out.append({"url": urllib.parse.unquote(u.group(1)) if u else href, "title": title.strip(),
+                        "snippet": re.sub("<[^>]+>", " ", sn.group(1)).strip() if sn else ""})
+        if not out and re.search(r"(captcha|anomaly|unusual traffic)", page, re.I):
             raise RuntimeError("DuckDuckGo demande un captcha : limitation de débit (ralentir/attendre)")
         return out
 
@@ -35,7 +37,9 @@ class Bing:
                 try: href = base64.urlsafe_b64decode(u[2:] + "=" * (-len(u[2:]) % 4)).decode()
                 except Exception: continue
             if href.startswith("http"):
-                out.append({"url": href, "title": htmllib.unescape(re.sub("<[^>]+>", "", m.group(2))).strip()})
+                sn = re.search(r'<p[^>]*class="[^"]*b_lineclamp[^"]*"[^>]*>(.*?)</p>', it, re.S) or re.search(r'<div class="b_caption[^"]*"[^>]*>(.*?)</div>', it, re.S)
+                out.append({"url": href, "title": htmllib.unescape(re.sub("<[^>]+>", "", m.group(2))).strip(),
+                            "snippet": htmllib.unescape(re.sub("<[^>]+>", " ", sn.group(1))).strip() if sn else ""})
         if not out and re.search(r"(captcha|unusual traffic|verify you are a human|are you a robot)", doc, re.I):
             raise RuntimeError("Bing demande une vérification anti-robot : limitation de débit (ralentir/attendre)")
         return out
@@ -49,7 +53,7 @@ class Brave:
             raise RuntimeError("BRAVE_API_KEY absente (gratuit : api.search.brave.com)")
         _, b = netfree.http(f"https://api.search.brave.com/res/v1/web/search?count=20&offset={page - 1}&q=" + urllib.parse.quote(q),
                             {"X-Subscription-Token": self.key, "accept": "application/json"})
-        return [{"url": r["url"], "title": r.get("title", "")} for r in json.loads(b).get("web", {}).get("results", [])]
+        return [{"url": r["url"], "title": r.get("title", ""), "snippet": r.get("description", "")} for r in json.loads(b).get("web", {}).get("results", [])]
 
 
 class SearXNG:
@@ -59,7 +63,7 @@ class SearXNG:
         if not self.base:
             raise RuntimeError("SEARXNG_URL absente (instance SearXNG perso/publique avec format=json)")
         _, b = netfree.http(self.base.rstrip("/") + "/search?format=json&pageno=%d&q=" % page + urllib.parse.quote(q))
-        return [{"url": r["url"], "title": r.get("title", "")} for r in json.loads(b).get("results", [])]
+        return [{"url": r["url"], "title": r.get("title", ""), "snippet": r.get("content", "")} for r in json.loads(b).get("results", [])]
 
 
 def available():

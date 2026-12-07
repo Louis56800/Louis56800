@@ -58,4 +58,11 @@ def targets():
         stt = min((TARGET_STATUS[r["status"]] for r in rows), key=order.index)
         items.append(dict(domain=d, name=b.get("name", d), category=rows[0]["category"], pages=len([r for r in rows if r["status"] != "removed"]),
                           contact=b.get("email", ""), verified=registry.verified_source(b), status=stt))
+    # angles morts : domaines de courtiers/annuaires dont les pages sont bloquées (défi anti-bot, 403/429) : listés, jamais contournés
+    done = {i["domain"] for i in items}
+    for r in c.execute("SELECT domain, n, reason FROM blind ORDER BY n DESC"):
+        d = r["domain"]; b = registry.find(d, reg)
+        if d in done or policy.is_protected(d, allow) or not b: continue
+        items.append(dict(domain=d, name=b.get("name", d), category="broker", pages=0, contact=b.get("email", ""), verified=registry.verified_source(b),
+                          status="angle mort", blind=True, blocked_pages=r["n"], reason=r["reason"]))
     return {"updated": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), "items": items}

@@ -43,6 +43,7 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
     provs = provs or providers.available()
     dead, fails = set(), Counter()
     deadline = time.time() + hours * 3600
+    blind_doms = {r[0] for r in c.execute("SELECT domain FROM blind")}
     per_domain = Counter(r["domain"] for r in c.execute("SELECT domain FROM exposures"))
     for i, q in enumerate(todo):
         nconf = c.execute("SELECT COUNT(*) FROM exposures WHERE status IN ('confirmed','review','requested')").fetchone()[0]
@@ -77,9 +78,31 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
                           (url, d, cat, r.get("title", ""), "", 0, "protected", ts, ts)); stats["protege_ignore"] += 1; continue
             if per_domain[d] >= MAX_PAGES_PER_DOMAIN:
                 continue
+            ev = ""
             try:
-                sc, found = verify.fetch_and_score(url, profile)
+                if d in blind_doms:
+                    raise RuntimeError("angle mort : domaine déjà bloqué, on n'insiste pas")
+                try:
+                    sc, found = verify.fetch_and_score(url, profile)
+                except Exception as e:
+                    code = str(e)
+                    retry = isinstance(e, verify.NeedsBrowser) or "403" in code or "405" in code or "412" in code
+                    if not retry or d in blind_doms or os.environ.get("PG_NO_BROWSER"):
+                        raise
+                    try:
+                        sc, found = verify.fetch_browser(url, profile); ev = "browser"
+                    except verify.Blind as b:
+                        blind_doms.add(d); c.execute("INSERT OR IGNORE INTO blind(domain,n,reason) VALUES(?,0,?)", (d, str(b)[:80]))
+                        raise RuntimeError("angle mort : " + str(b))
             except Exception as e:
+                if d in blind_doms or "429" in str(e):
+                    c.execute("INSERT INTO blind(domain,n,reason) VALUES(?,1,?) ON CONFLICT(domain) DO UPDATE SET n=n+1", (d, "429 trop de requêtes" if "429" in str(e) else "accès refusé"))
+                sc, found = verify.score(f"{r.get('title', '')} {r.get('snippet', '')}", profile)   # preuve par extrait
+                if sc >= CONFIRM:
+                    c.execute("INSERT INTO exposures(url,domain,category,title,matched,score,status,first_seen,last_seen,note) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                              (url, d, cat, r.get("title", ""), ",".join(found), sc, "confirmed", ts, ts, "evidence=snippet")); per_domain[d] += 1
+                    stats["confirmees"] += 1; stats["confirmees_extrait"] += 1; log(f"  ✔ exposition confirmée (extrait) [{cat}] {d} ({','.join(found)})")
+                    continue
                 c.execute("INSERT INTO exposures(url,domain,category,title,matched,score,status,first_seen,last_seen,note) VALUES(?,?,?,?,?,?,?,?,?,?)",
                           (url, d, cat, r.get("title", ""), "", 0, "unverified", ts, ts, str(e)[:100])); stats["page_illisible"] += 1; continue
             status = "confirmed" if sc >= CONFIRM else "rejected"

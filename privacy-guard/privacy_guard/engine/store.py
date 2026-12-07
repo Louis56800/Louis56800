@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS allow(domain TEXT PRIMARY KEY, why TEXT);
 CREATE TABLE IF NOT EXISTS provider_health(provider TEXT PRIMARY KEY, ok INT DEFAULT 0, fail INT DEFAULT 0, last_error TEXT);
 CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, domain TEXT, broker TEXT, to_addr TEXT, sent_at TEXT, mode TEXT, n_urls INT, status TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, domain TEXT, to_addr TEXT, subject TEXT, body TEXT, kind TEXT, ids TEXT, created TEXT, state TEXT DEFAULT 'pending', error TEXT);
+CREATE TABLE IF NOT EXISTS blind(domain TEXT PRIMARY KEY, n INT DEFAULT 0, reason TEXT);
 """
 
 
