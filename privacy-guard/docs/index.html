@@ -21,12 +21,20 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;font-size:13px}.hide{display:none}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block}
 .notice{border-left:4px solid var(--warn);padding:8px 12px;background:var(--bg);border-radius:6px;margin-bottom:12px}
+.prog{position:sticky;top:57px;z-index:1;background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px}
+.prog .t{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}.prog .b{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px;position:relative}
+.prog .b i{display:block;height:100%;background:var(--acc);border-radius:6px;transition:width .6s}.prog .b i.run{background-image:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--ok)}.dot.live{animation:pl 1.2s ease-in-out infinite}@keyframes pl{50%{opacity:.3}}
+.dot.slow{background:var(--warn)}.dot.dead{background:var(--bad)}
 </style></head><body>
 <header><h1>🛡️ privacy-guard</h1><span class="tag">Vos données restent ici, sauf ce que vous transmettez à Claude (onglet Profil)</span>
 <button class="p" id="scanBtn">Lancer la vérification</button></header>
+<div id="prog" class="prog hide"></div>
 <main><nav id="nav"></nav><div id="v"></div></main>
 <dialog id="dlg"><div id="dlgc"></div><p style="text-align:right"><button onclick="dlg.close()">Fermer</button></p></dialog>
 <script>
+const PBASE=[{"cat":"Comptes & messagerie","essential":true,"domains":["apple.com","free.fr","gmail.com","gmx.fr","google.com","hotmail.com","hotmail.fr","icloud.com","laposte.net","live.com","live.fr","microsoft.com","msn.com","office.com","orange.fr","outlook.com","outlook.fr","proton.me","protonmail.com","sfr.fr","wanadoo.fr","yahoo.com","yahoo.fr","youtube.com","zoho.com"]},{"cat":"Réseaux sociaux & messageries","essential":true,"domains":["discord.com","facebook.com","instagram.com","linkedin.com","messenger.com","pinterest.com","reddit.com","signal.org","snapchat.com","telegram.org","threads.net","tiktok.com","tumblr.com","twitch.tv","twitter.com","whatsapp.com","x.com"]},{"cat":"Paiement & banques","essential":true,"domains":["banque-edel.fr","banquepopulaire.fr","bnpparibas.com","bnpparibas.net","boursobank.com","boursorama.com","caisse-epargne.fr","cetelem.fr","cic.fr","cmb.fr","cofidis.fr","credit-agricole.fr","creditmutuel.fr","fortuneo.fr","hellobank.fr","ing.fr","labanquepostale.fr","lcl.fr","lydia-app.com","lyf.eu","mabanque.bnpparibas","mastercard.com","monabanq.com","n26.com","paylib.fr","paypal.com","qonto.com","revolut.com","societegenerale.com","societegenerale.fr","sofinco.fr","stripe.com","visa.com","wise.com","younited-credit.com"]},{"cat":"Assurances & mutuelles","essential":true,"domains":["alan.com","allianz.fr","april.fr","axa.fr","direct-assurance.fr","generali.fr","groupama.fr","harmonie-mutuelle.fr","lemonade.com","leocare.eu","macif.fr","maif.fr","malakoffhumanis.com","matmut.fr","mgen.fr","mma.fr","olivier-assurances.com","ornikar.com","swisslife.fr"]},{"cat":"Administration & santé","essential":true,"domains":["ameli.fr","ants.gouv.fr","caf.fr","cnil.fr","colissimo.fr","doctolib.fr","europa.eu","franceconnect.gouv.fr","francetravail.fr","gouv.fr","impots.gouv.fr","laposte.fr","lassuranceretraite.fr","mairie.fr","mesconseilscovid.fr","monespacesante.fr","mutualite.fr","pole-emploi.fr","qare.fr","service-public.fr"]},{"cat":"Télécoms & énergie","essential":true,"domains":["b-and-you.fr","bouyguestelecom.fr","edf.fr","enercoop.fr","engie.fr","free.fr","lamobile.fr","lebara.fr","lycamobile.fr","nrjmobile.fr","orange.fr","ovh.com","ovh.net","ovhcloud.com","prixtel.com","red-by-sfr.fr","sfr.fr","sosh.fr","suez.fr","totalenergies.fr","veolia.com"]},{"cat":"Travail, cloud & outils","essential":true,"domains":["adobe.com","anthropic.com","atlassian.com","canva.com","chatgpt.com","claude.ai","cloudflare.com","dropbox.com","figma.com","gandi.net","github.com","gitlab.com","google.fr","medium.com","notion.com","notion.so","openai.com","slack.com","trello.com","wordpress.com","zoom.us"]},{"cat":"Transport & voyages","essential":true,"domains":["airbnb.com","airbnb.fr","airfrance.com","airfrance.fr","blablacar.com","blablacar.fr","bolt.eu","booking.com","easyjet.com","expedia.fr","getyourguide.fr","hotels.com","idfm.fr","iledefrance-mobilites.fr","klm.com","lime.bike","oui.sncf","ratp.fr","ryanair.com","sncf-connect.com","sncf.com","transavia.com","tripadvisor.fr","uber.com","vueling.com"]},{"cat":"Achats en ligne","essential":false,"domains":["aliexpress.com","amazon.com","amazon.fr","auchan.fr","backmarket.fr","boulanger.com","carrefour.fr","castorama.fr","cdiscount.com","darty.com","decathlon.fr","deliveroo.fr","e-leclerc.com","ebay.com","ebay.fr","fnac.com","hm.com","ikea.com","intermarche.com","just-eat.fr","kiabi.com","ldlc.com","leboncoin.fr","leclercdrive.fr","leroymerlin.fr","lidl.fr","manomano.fr","monoprix.fr","picard.fr","rakuten.fr","sephora.fr","shein.com","showroomprive.com","temu.com","ubereats.com","veepee.fr","vinted.fr","zalando.fr","zara.com"]},{"cat":"Streaming, jeux & médias","essential":false,"domains":["20minutes.fr","arte.tv","canalplus.com","deezer.com","disneyplus.com","ea.com","epicgames.com","france.tv","francetvinfo.fr","lefigaro.fr","lemonde.fr","lesechos.fr","liberation.fr","mediapart.fr","molotov.tv","mozilla.org","mycanal.fr","netflix.com","nintendo.com","ouest-france.fr","playstation.com","primevideo.com","radiofrance.fr","spotify.com","steampowered.com","tf1.fr","ubisoft.com","wikipedia.org","xbox.com"]},{"cat":"Emploi, études & logement","essential":false,"domains":["apec.fr","bienici.com","coursera.org","duolingo.com","ecoledirecte.com","indeed.com","indeed.fr","index-education.com","logic-immo.com","malt.fr","openclassrooms.com","pap.fr","parcoursup.gouv.fr","pronote.net","seloger.com","udemy.com","welcometothejungle.com"]}];
 const BROKERS=[{"id": "pagesjaunes", "name": "PagesJaunes (Solocal)", "email": "dpo@solocal.com", "search_url": "https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui={first}+{last}"}, {"id": "118712", "name": "118 712", "email": "dpo@118712.fr", "search_url": "https://www.118712.fr/recherche/{last}-{first}"}, {"id": "societecom", "name": "Societe.com", "email": "contact@societe.com", "search_url": "https://www.societe.com/cgi-bin/search?champs={first}+{last}"}, {"id": "pappers", "name": "Pappers", "email": "dpo@pappers.fr", "search_url": "https://www.pappers.fr/recherche?q={first}+{last}"}, {"id": "verif", "name": "Verif.com", "email": "contact@verif.com", "search_url": "https://www.verif.com/recherche/{first}+{last}"}, {"id": "copainsdavant", "name": "Copains d'avant", "email": "dpo@copainsdavant.com"}, {"id": "criteo", "name": "Criteo", "email": "privacy@criteo.com"}, {"id": "kaspr", "name": "Kaspr", "email": "privacy@kaspr.io"}, {"id": "lusha", "name": "Lusha", "email": "privacy@lusha.com"}, {"id": "zoominfo", "name": "ZoomInfo", "email": "privacy@zoominfo.com"}, {"id": "apollo", "name": "Apollo.io", "email": "privacy@apollo.io"}, {"id": "rocketreach", "name": "RocketReach", "email": "privacy@rocketreach.co"}, {"id": "acxiom", "name": "Acxiom / LiveRamp", "email": "privacy@liveramp.com"}, {"id": "experian", "name": "Experian Marketing", "email": "dpo@experian.com"}, {"id": "oracle", "name": "Oracle Advertising", "email": "privacy_ww@oracle.com"}, {"id": "epsilon", "name": "Epsilon", "email": "privacy@epsilon.com"}, {"id": "spokeo", "name": "Spokeo", "email": "privacy@spokeo.com", "search_url": "https://www.spokeo.com/{first}-{last}"}, {"id": "whitepages", "name": "Whitepages", "email": "privacy@whitepages.com", "search_url": "https://www.whitepages.com/name/{first}-{last}"}, {"id": "radaris", "name": "Radaris", "email": "privacy@radaris.com", "search_url": "https://radaris.com/p/{first}/{last}/"}, {"id": "beenverified", "name": "BeenVerified", "email": "privacy@beenverified.com"}, {"id": "intelius", "name": "Intelius", "email": "privacy@intelius.com"}, {"id": "mylife", "name": "MyLife", "email": "privacy@mylife.com"}, {"id": "truecaller", "name": "Truecaller", "email": "privacy@truecaller.com"}, {"id": "sync_me", "name": "Sync.ME", "email": "privacy@sync.me"}];
 const LEGIT=["google.com","facebook.com","instagram.com","linkedin.com","x.com","twitter.com","youtube.com","wikipedia.org","github.com","amazon.fr","amazon.com","apple.com","microsoft.com","gouv.fr","service-public.fr","ameli.fr","laposte.fr","orange.fr","sfr.fr","free.fr","bouyguestelecom.fr","cnil.fr"];
 const SHADY=/(people-?search|reverse-?phone|annuaire-?inverse|qui-?m-?appelle|who-?called|numero-?inconnu|whitepages|lookup|background-?check|find-?people|trouver-?personne|numeros?-?telephone)/i;
@@ -43,17 +51,18 @@ let view=S.profile?'dash':'prof';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dom=u=>{try{let h=new URL(/^[a-z]+:\/\//i.test(u)?u:'https://'+u).hostname.toLowerCase();return h.replace(/^www\./,'')}catch{return u}};
-const prot=d=>[...LEGIT,...S.allow].some(x=>d==x||d.endsWith('.'+x));
+const baseDoms=()=>PBASE.filter(c=>c.essential||!(S.offCats||[]).includes(c.cat)).flatMap(c=>c.domains);
+const prot=d=>[...LEGIT,...baseDoms(),...S.allow].some(x=>d==x||d.endsWith('.'+x));
 function brokerFor(d){return BROKERS.find(b=>{const ds=[b.email&&b.email.split('@')[1],b.search_url&&dom(b.search_url)].filter(Boolean);return ds.some(x=>d==x||d.endsWith('.'+x))})}
 function classify(url){const d=dom(url);if(prot(d))return['protected',d];if(brokerFor(d))return['broker',d];
  if(PASTE.test(url))return['leak_paste',d];if(SHADY.test(url))return['people_search',d];return['unknown',d]}
 function addFinding(f){const key=[f.kind,f.domain,f.target,f.url].join('|');if(S.findings.some(x=>x.key==key))return 0;
  S.findings.push({...f,key,id:S.nid++,status:f.category=='protected'?'protected':'new',seen:new Date().toISOString()});return 1}
-const tabs=[['dash','Tableau de bord'],['res','Résultats'],['search','Recherche'],['calls','Appels'],['prof','Profil'],['allow','Sites protégés'],['data','Sauvegarde']];
+const tabs=[['dash','Tableau de bord'],['res','Résultats'],['req','Demandes'],['search','Recherche'],['calls','Appels'],['prof','Profil'],['allow','Sites protégés'],['data','Sauvegarde']];
 nav.innerHTML=tabs.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
 nav.onclick=e=>{if(e.target.dataset.k){view=e.target.dataset.k;draw()}};
 function draw(){nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k==view));
- if(!S.profile&&view!='prof')view='prof';bind=null;v.innerHTML={dash,res,search,calls,prof,allow,data}[view]();bind&&bind()}
+ if(!S.profile&&view!='prof')view='prof';bind=null;v.innerHTML={dash,res,req,search,calls,prof,allow,data}[view]();bind&&bind()}
 let bind=null;
 
 
@@ -68,6 +77,24 @@ async function loadReport(){const el=document.getElementById('engineReport');if(
  try{const d=await getDoc('pg/report');if(!d||!d.updated){el.textContent=DB?'Pas encore de rapport : Claude le publiera ici après la première recherche.':'Base indisponible dans ce contexte.';return}
   el.innerHTML=`<div class="l">Mis à jour : ${esc(d.updated)}</div><div class="grid" style="margin-top:8px">${Object.entries(d.kpis||{}).map(([k,v])=>`<div class="card" style="margin:0"><div class="k">${esc(v)}</div><div class="l">${esc(k)}</div></div>`).join('')}</div><pre>${esc(d.summary||'')}</pre>`}
  catch(e){el.textContent='Lecture impossible : '+e.message}}
+
+
+// ------------ Barre de progression (publiée par le moteur de recherche dans pg/progress)
+const PHASE={prepare:'Préparation',search:'Recherche sur le web',verify:'Vérification du contenu des pages',requests:'Préparation des demandes',recheck:'Re-contrôle des suppressions',done:'Terminé',error:'Problème'};
+const fmtDur=ms=>{if(!isFinite(ms)||ms<0)return'';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+async function pollProgress(){const el=document.getElementById('prog');let d=null;try{d=await getDoc('pg/progress')}catch{}
+ if(!d||!d.updated){el.classList.add('hide');return}
+ el.classList.remove('hide');const upd=new Date(d.updated).getTime(),age=Date.now()-upd,done=d.state=='done',err=d.state=='error';
+ const total=+d.total||0,n=+d.done||0,pct=done?100:total?Math.min(99,Math.round(n/total*100)):0;
+ let eta='';if(!done&&!err&&total&&n>0&&d.started){const el2=upd-new Date(d.started).getTime();if(el2>0)eta=' · il reste environ '+fmtDur((total-n)*(el2/n))}
+ const live=!done&&!err&&age<10*60000,slow=!done&&!err&&age>=10*60000&&age<30*60000,dead=!done&&!err&&age>=30*60000;
+ el.innerHTML=`<div class="t"><span class="dot ${live?'live':slow?'slow':dead||err?'dead':''}"></span>
+ <b>${done?'✅ Recherche terminée':err?'⚠️ Problème':dead?'⏸️ Plus de nouvelles du moteur':'🔎 Le moteur travaille'}</b>
+ <span>${esc(PHASE[d.phase]||d.phase||'')}</span>${total?`<span>· ${n.toLocaleString('fr-FR')} / ${total.toLocaleString('fr-FR')} requêtes (${pct} %)</span>`:''}${eta&&live?`<span class="l">${eta}</span>`:''}
+ ${d.confirmed!=null?`<span>· ${d.confirmed} page(s) confirmée(s)</span>`:''}<span class="l" style="margin-left:auto">dernier signe de vie : il y a ${fmtDur(age)||'moins d’1 min'}</span></div>
+ <div class="b"><i class="${live?'run':''}" style="width:${pct}%"></i></div>
+ ${d.note?`<div class="l" style="margin-top:6px">${esc(d.note)}</div>`:''}${dead?'<div class="l bad" style="margin-top:6px">Aucune mise à jour depuis plus de 30 min : la session de recherche est peut-être arrêtée. Dites-le moi dans le chat.</div>':''}`}
+(async()=>{for(let i=0;i<20&&!DB;i++)await new Promise(r=>setTimeout(r,500));if(DB){pollProgress();setInterval(pollProgress,15000)}})();
 
 // ------------ Dashboard
 function dash(){bind=loadReport;const f=S.findings,n=x=>f.filter(x).length,c={};f.forEach(r=>c[r.category]=(c[r.category]||0)+1);
@@ -115,9 +142,10 @@ function mailText(f){const p=S.profile,en=!/\.(fr|eu)$/.test(f.domain),b=brokerF
  :`Madame, Monsieur, Délégué à la protection des données,\n\nSur le fondement des articles 17 et 21 du RGPD, je vous demande de supprimer l'ensemble des données personnelles me concernant et de cesser toute prospection, vente ou partage.\n\nIdentifiants :\n${ids}\n\nAu titre de l'article 15, indiquez-moi la source de mes données et les tiers destinataires, afin que l'effacement leur soit répercuté (art. 19). Réponse attendue sous un mois (art. 12.3). Je ne joindrai pas de pièce d'identité sans demande motivée.\n\nCordialement,\n${me}`;
  if(f.category=='leak_paste'){body=`Abuse / takedown : this page publishes my personal data without consent (GDPR Art. 17, DSA Art. 16): ${f.url}\n\n`+body;subj='Takedown – personal data (GDPR Art. 17)'}
  return{to:b?.email||'',subj,body}}
-function draft(id){const f=S.findings.find(x=>x.id==id);
+function draft(id){return draftObj(S.findings.find(x=>x.id==id))}
+function draftObj(f,to){
  if(!ACT.includes(f.category)||prot(f.domain)){dlgc.innerHTML='<p class="bad">Cible protégée ou non supprimable : aucune demande générée.</p>';return dlg.showModal()}
- const m=mailText(f);dlgc.innerHTML=`<b>Demande à ${esc(f.domain)}</b>${m.to?'':'<div class="notice">Contact inconnu : cherchez l’email DPO / « vie privée » du site et saisissez-le ci-dessous. Les contacts du registre sont à vérifier.</div>'}
+ const m=mailText(f);if(to)m.to=to;dlgc.innerHTML=`<b>Demande à ${esc(f.domain)}</b>${m.to?'':'<div class="notice">Contact inconnu : cherchez l’email DPO / « vie privée » du site et saisissez-le ci-dessous. Les contacts du registre sont à vérifier.</div>'}
  <label>Destinataire</label><input id="mto" value="${esc(m.to)}"><label>Objet</label><input id="msu" value="${esc(m.subj)}"><label>Message</label><textarea id="mbo" rows="12">${esc(m.body)}</textarea>
  <p class="row"><button class="p" id="bg">Ouvrir dans Gmail</button><button id="bm">Ouvrir dans ma messagerie (mailto)</button><button id="bc">Copier</button><button id="bs">J’ai envoyé ✓</button></p>
  <p class="l">Rien n’est envoyé automatiquement : vous relisez et envoyez vous-même.</p>`;
@@ -127,6 +155,28 @@ function draft(id){const f=S.findings.find(x=>x.id==id);
  bc.onclick=()=>navigator.clipboard.writeText(mbo.value).then(()=>bc.textContent='Copié ✓');
  bs.onclick=()=>{f.status='sent';f.acted_at=new Date().toISOString();f.contact=mto.value;save();dlg.close();draw()};dlg.showModal()}
 function protect(d){d=dom(d);if(!d)return;if(!S.allow.includes(d))S.allow.push(d);S.findings.forEach(f=>{if(f.domain==d&&f.status=='new'){f.category='protected';f.status='protected'}});save();draw()}
+
+
+// ------------ Phase 2 : demandes aux courtiers (validation par l'utilisateur)
+function req(){bind=loadReq;return `<div class="notice"><b>Phase 2 — envoi des demandes de suppression aux courtiers.</b> Rien n’est envoyé sans votre accord : cochez les courtiers, choisissez comment envoyer, puis validez. Les sites de votre liste protégée sont exclus d’office.</div>
+ <div class="card" id="reqBody">Chargement…</div>`}
+async function loadReq(){const el=document.getElementById('reqBody');if(!el)return;let t=null,a=null;try{t=await getDoc('pg/targets');a=await getDoc('pg/approvals')}catch{}
+ if(!t||!t.items||!t.items.length){el.innerHTML=DB?'<span class="l">Aucun courtier à contacter pour l’instant : la liste apparaît ici dès que le moteur a confirmé des expositions.</span>':'<span class="l">Base indisponible dans ce contexte.</span>';return}
+ const ok=new Set((a&&a.domains)||[]);const rows=t.items.map(x=>({...x,prot:prot(x.domain)}));
+ el.innerHTML=`<p class="l">Liste publiée par le moteur le ${esc(String(t.updated||'').slice(0,16).replace('T',' '))}.</p><table><tr><th></th><th>Courtier</th><th>Pages trouvées</th><th>Contact</th><th>État</th><th></th></tr>
+ ${rows.map(x=>`<tr><td><input type="checkbox" class="ap" data-d="${esc(x.domain)}" ${x.prot?'disabled':(ok.has(x.domain)?'checked':'')} style="width:auto"></td>
+ <td>${esc(x.name||x.domain)}<div class="l">${esc(x.domain)}${x.prot?' · <span class="bad">protégé : exclu</span>':''}</div></td><td>${esc(x.pages)}</td>
+ <td>${x.contact?esc(x.contact)+(x.verified?' <span class="ok">✓ vérifié</span>':' <span class="warn">à vérifier</span>'):'<span class="bad">aucun email (formulaire web)</span>'}</td>
+ <td><span class="tag">${esc(x.status||'à demander')}</span></td>
+ <td>${x.contact&&!x.prot?`<button data-v="${esc(x.domain)}" data-c="${esc(x.contact)}" class="vw">Voir / envoyer moi-même</button>`:''}</td></tr>`).join('')}</table>
+ <h4>Comment envoyer ?</h4>
+ <label class="row" style="color:var(--ink)"><input type="radio" name="meth" value="manual" style="width:auto" ${a&&a.method=='manual'?'checked':''}> Je les envoie moi-même depuis ma messagerie (bouton « Voir / envoyer moi-même » : Mail sur iPhone/Mac s’ouvre avec le courrier prêt).</label>
+ <label class="row" style="color:var(--ink)"><input type="radio" name="meth" value="engine" style="width:auto" ${a&&a.method=='engine'?'checked':''}> Envoi automatique par le moteur, avec rappels et relances à 30 jours (nécessite un compte d’envoi : je vous guiderai, aucune clé n’est à écrire dans le chat).</label>
+ <label class="row" style="color:var(--ink)"><input type="checkbox" id="fin" style="width:auto" ${a&&a.final?'checked':''}> Je confirme : le moteur peut envoyer les courriers aux courtiers cochés (au nom de ${esc((S.profile&&S.profile.first_name)||'moi')} ${esc((S.profile&&S.profile.last_name)||'')}).</label>
+ <p><button class="p" id="saveAp">Enregistrer mes choix</button> <span id="apSt" class="l"></span></p>`;
+ document.querySelectorAll('.vw').forEach(b=>b.onclick=()=>draftObj({domain:b.dataset.v,category:'broker',url:'',id:0},b.dataset.c));
+ saveAp.onclick=async()=>{const d=[...document.querySelectorAll('.ap')].filter(x=>x.checked).map(x=>x.dataset.d),m=(document.querySelector('input[name=meth]:checked')||{}).value||'';
+  try{await setDoc('pg/approvals',{domains:d,method:m,final:!!fin.checked&&m=='engine',at:new Date().toISOString()});apSt.textContent='✓ Enregistré ('+d.length+' courtiers)'}catch(e){apSt.textContent='Échec : '+e.message}}}
 
 // ------------ Recherche (liens + classeur d'URLs)
 function search(){const p=S.profile,ids=[...p.phones,...p.emails,`${p.first_name} ${p.last_name} ${p.city||''}`.trim()];
@@ -175,11 +225,21 @@ function prof(){const p=S.profile||{first_name:'',last_name:'',city:'',emails:[]
  <div class="card"><b>1. Transmettre mon profil à Claude</b><p class="l">Pour lancer la vraie recherche sur le web. Les informations ci-dessus sont copiées dans la base privée de cette page, lisible uniquement par Claude pour cette tâche (page visible de vous seul).</p>
  <label class="row" style="color:var(--ink)"><input type="checkbox" id="consent" style="width:auto"> J’autorise Claude à lire ces informations pour effectuer la recherche et préparer les demandes de suppression.</label>
  <p><button class="p" id="sendP">Transmettre mon profil</button> <span id="sendState" class="l">${S.sentAt?'✓ Transmis le '+esc(S.sentAt.slice(0,16).replace('T',' ')):''}</span></p></div>
- <div class="card"><b>2. Protéger mes comptes existants</b><p class="l">Choisissez l’export de votre gestionnaire de mots de passe (CSV de Bitwarden, 1Password, Chrome, Dashlane…). <b>Il est lu uniquement dans votre navigateur : seuls les noms de domaine sont extraits. Mots de passe, identifiants et notes ne sont ni conservés ni envoyés.</b></p>
+ <div class="card"><b>2. Protéger mes comptes existants</b><p class="l"><b>Pas d’export possible (ex. app Mots de passe d’Apple) ? Ignorez cette étape</b> : l’onglet « Sites protégés » contient déjà une liste de services courants et accepte vos ajouts à la main. Sinon, Choisissez l’export de votre gestionnaire de mots de passe (CSV de Bitwarden, 1Password, Chrome, Dashlane…). <b>Il est lu uniquement dans votre navigateur : seuls les noms de domaine sont extraits. Mots de passe, identifiants et notes ne sont ni conservés ni envoyés.</b></p>
  <input type="file" id="acct" accept=".csv,.txt"><div id="acctOut"></div></div>`}
-function allow(){bind=()=>{addAl.onclick=()=>protect(al.value)};return `<div class="card"><b>Sites protégés : aucune demande ne leur sera jamais générée</b>
- <p class="l">Par défaut : ${LEGIT.join(', ')}. Ajoutez vos banques, employeur, comptes réels…</p><div class="row"><input id="al" placeholder="exemple.com" style="max-width:300px"><button id="addAl">Ajouter</button></div>
- <p>${S.allow.map(d=>`<span class="tag">${esc(d)} <a href="#" onclick="S.allow=S.allow.filter(x=>x!='${esc(d)}');save();draw();return false">✕</a></span> `).join('')}</p></div>`}
+function extractSites(t){const out=new Set();(t.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi)||[]).forEach(x=>out.add(x.toLowerCase().replace(/^www\./,'')));
+ const idx={};PBASE.forEach(c=>c.domains.forEach(d=>{const l=d.split('.')[0];if(l.length>3)idx[l]=d}));t.toLowerCase().split(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/).forEach(w=>{if(idx[w])out.add(idx[w])});return[...out].sort()}
+function allow(){const off=S.offCats||[];
+ bind=()=>{document.querySelectorAll('.cat').forEach(cb=>cb.onchange=()=>{S.offCats=[...document.querySelectorAll('.cat')].filter(x=>!x.checked).map(x=>x.dataset.c);save();draw()});
+  addAl.onclick=()=>{extractSites(al.value).forEach(d=>{if(!S.allow.includes(d))S.allow.push(d)});save();draw()};
+  sendProt.onclick=async()=>{try{await setDoc('pg/protections',{offCategories:off,extra:S.allow,at:new Date().toISOString()});protSt.textContent='✓ Transmis au moteur'}catch(e){protSt.textContent='Échec : '+e.message}}};
+ return `<div class="card"><b>Sites et services que l’outil ne touchera jamais</b>
+ <p class="l">Pas besoin d’export : la liste ci-dessous couvre les services courants (banques, administration, santé, télécoms, messageries, grandes marques…). <b>Règle supplémentaire : une demande de suppression ne part que vers un courtier de données identifié</b> ; un site qui n’est pas un courtier n’en reçoit jamais.</p>
+ <table><tr><th></th><th>Catégorie</th><th>Services</th></tr>${PBASE.map(c=>`<tr><td><input type="checkbox" class="cat" data-c="${esc(c.cat)}" ${c.essential?'checked disabled':(off.includes(c.cat)?'':'checked')} style="width:auto"></td><td>${esc(c.cat)}${c.essential?' <span class="tag">toujours protégé</span>':''}</td><td class="l">${c.domains.length} sites : ${esc(c.domains.slice(0,8).join(', '))}…</td></tr>`).join('')}</table></div>
+ <div class="card"><b>Ajouter mes propres services</b><p class="l">Collez n’importe quel texte : noms de sites, adresses, liste copiée depuis l’app Mots de passe d’Apple (lecture de la liste à l’écran, un site par ligne…). Les domaines et les noms connus sont reconnus automatiquement. Rien d’autre que ces noms n’est conservé.</p>
+ <textarea id="al" rows="4" placeholder="ex. doctolib, mabanque.fr, Navigo, leboncoin…"></textarea><p><button id="addAl">Ajouter à la liste protégée</button></p>
+ <p>${S.allow.map(d=>`<span class="tag">${esc(d)} <a href="#" onclick="S.allow=S.allow.filter(x=>x!='${esc(d)}');save();draw();return false">✕</a></span> `).join('')||'<span class="l">Aucun ajout personnalisé.</span>'}</p>
+ <p><button class="p" id="sendProt">Enregistrer et transmettre au moteur</button> <span id="protSt" class="l"></span></p></div>`}
 function data(){bind=()=>{imp.onchange=async()=>{try{S=JSON.parse(await imp.files[0].text());save();view='dash';draw()}catch{alert('Fichier invalide')}};
  impb.onclick=()=>{try{S=JSON.parse(impt.value);save();view='dash';draw()}catch{alert('Texte invalide')}};wipe.onclick=()=>{try{localStorage.removeItem(KEY)}catch{};S={profile:null,allow:[],findings:[],sources:[],nid:1};view='prof';draw()}};
  return `<div class="card"><b>Sauvegarde</b><label>Exporter : copiez ce texte</label><textarea readonly rows="4" onclick="this.select()">${esc(JSON.stringify(S))}</textarea>
