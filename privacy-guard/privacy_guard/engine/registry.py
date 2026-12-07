@@ -55,3 +55,39 @@ def import_csv(path):
     cur += [b for b in out if b["id"] not in ids]
     p.write_text(json.dumps(cur, indent=1, ensure_ascii=False), encoding="utf-8")
     return len(out)
+
+
+def _reg_domain(d):
+    d = d.lower().strip().split("@")[-1]
+    parts = d.split(".")
+    if len(parts) >= 3 and parts[-2] in ("co", "com", "org", "net", "ac", "gov") and len(parts[-1]) == 2:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def _mx_ok(domain):
+    """MX valide via DoH, avec cache disque. Réseau indisponible → False (jamais « vérifié » dans le doute)."""
+    cache_file = HOME / "mx_cache.json"
+    try: cache = json.loads(cache_file.read_text())
+    except Exception: cache = {}
+    if domain not in cache:
+        from ..netfree import mx_records
+        r = mx_records(domain)
+        if r is None: return False
+        cache[domain] = bool(r)
+        try: ensure_home(); cache_file.write_text(json.dumps(cache))
+        except Exception: pass
+    return cache[domain]
+
+
+def verified_source(b, mx=_mx_ok):
+    """Contact « vérifié » : (0) verified:true saisi à la main après lecture de la page officielle, OU contact IMPORTÉ du registre officiel
+    (déclaré par le courtier à l'autorité) tel quel, dont (b) le domaine a un MX valide et (c) est celui du site du courtier / un sous-domaine,
+    (un email chez un prestataire type OneTrust/TrustArc ne prouve pas qu'il s'agit du courtier : non vérifié). Tout autre cas : non vérifié."""
+    if not b or not b.get("email"): return False
+    if b.get("verified") is True: return True
+    if b.get("source") != "registre importé": return False          # (a) déclaré dans le registre, pas déduit
+    edom = b["email"].split("@")[-1].lower()
+    webs = {_reg_domain(dom(w)) for w in re.split(r"[;,\s]+", b.get("website", "")) if w.strip()}
+    if not ((_reg_domain(edom) in webs)): return False   # (c) prestataire de confidentialité (OneTrust…) : dans le doute → non vérifié
+    return bool(mx(edom))                                             # (b)

@@ -54,7 +54,7 @@ def may_send(domain, broker=None, contact=None):
         return False
     if domain in set(a.get("domains", [])):
         return True
-    return bool(a.get("auto") is True and broker and broker.get("verified") is True and broker.get("email") and contact == broker["email"])
+    return bool(a.get("auto") is True and broker and registry.verified_source(broker) and broker.get("email") and contact == broker["email"])
 
 
 def classify(url, allow, reg):

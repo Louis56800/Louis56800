@@ -57,5 +57,5 @@ def targets():
         order = ["à demander", "demandé", "toujours en ligne", "supprimé"]
         stt = min((TARGET_STATUS[r["status"]] for r in rows), key=order.index)
         items.append(dict(domain=d, name=b.get("name", d), category=rows[0]["category"], pages=len([r for r in rows if r["status"] != "removed"]),
-                          contact=b.get("email", ""), verified=bool(b.get("verified")), status=stt))
+                          contact=b.get("email", ""), verified=registry.verified_source(b), status=stt))
     return {"updated": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), "items": items}
