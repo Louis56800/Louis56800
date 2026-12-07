@@ -1,0 +1,137 @@
+"""Orchestrateur : plan → recherche (heures, reprenable) → filtre légitimes → vérification contenu → demandes → re-contrôle."""
+import datetime as dt, os, random, time
+from collections import Counter
+from .. import mailer, netfree, templates
+from . import mailout, plan as planner, policy, providers, registry, store, verify
+
+CONFIRM = 3
+MAX_PAGES_PER_DOMAIN = 6
+RESEND_DAYS, RECHECK_DAYS = 30, 30
+
+
+def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None, log=print, provs=None):
+    c = store.conn(); reg = registry.load()
+    allow = [r["domain"] for r in c.execute("SELECT domain FROM allow")]
+    rate = float(os.environ.get("PG_RATE", 8)) if rate is None else rate
+    stats = Counter()
+    # 1. recherche
+    queries = planner.build(profile, reg)
+    done = {r["q"] for r in c.execute("SELECT q FROM queries WHERE done_at IS NOT NULL")}
+    todo = [q for q in queries if q not in done]
+    log(f"Plan : {len(queries)} requêtes, {len(todo)} restantes (reprise automatique).")
+    provs = provs or providers.available()
+    dead, fails = set(), Counter()
+    deadline = time.time() + hours * 3600
+    per_domain = Counter(r["domain"] for r in c.execute("SELECT domain FROM exposures"))
+    for i, q in enumerate(todo):
+        if time.time() > deadline:
+            log("Durée max atteinte : arrêt propre, la prochaine exécution reprend ici."); break
+        live = [p for p in provs if p.name not in dead]
+        if not live:
+            log("Plus aucun moteur disponible : arrêt."); break
+        res, err = None, None
+        for p in live:
+            try:
+                res = p.search(q); c.execute("INSERT INTO provider_health(provider,ok) VALUES(?,1) ON CONFLICT(provider) DO UPDATE SET ok=ok+1", (p.name,)); fails[p.name] = 0; break
+            except Exception as e:
+                err = f"{p.name}: {str(e)[:120]}"; fails[p.name] += 1
+                c.execute("INSERT INTO provider_health(provider,fail,last_error) VALUES(?,1,?) ON CONFLICT(provider) DO UPDATE SET fail=fail+1,last_error=?", (p.name, err, err))
+                if fails[p.name] >= 4: dead.add(p.name); log(f"Moteur écarté : {err}")
+        if res is None:
+            c.execute("INSERT OR REPLACE INTO queries VALUES(?,?,?,?,?)", (q, "-", None, 0, err)); c.commit(); stats["requetes_echec"] += 1; time.sleep(rate); continue
+        c.execute("INSERT OR REPLACE INTO queries VALUES(?,?,?,?,?)", (q, p.name, store.iso(store.now()), len(res), None)); stats["requetes_ok"] += 1
+        for r in res:
+            url = r["url"].split("#")[0]
+            if c.execute("SELECT 1 FROM exposures WHERE url=?", (url,)).fetchone():
+                c.execute("UPDATE exposures SET last_seen=? WHERE url=?", (store.iso(store.now()), url)); continue
+            cat, d, b = policy.classify(url, allow, reg)
+            ts = store.iso(store.now())
+            if cat == "protected":
+                c.execute("INSERT INTO exposures(url,domain,category,title,matched,score,status,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?)",
+                          (url, d, cat, r.get("title", ""), "", 0, "protected", ts, ts)); stats["protege_ignore"] += 1; continue
+            if per_domain[d] >= MAX_PAGES_PER_DOMAIN:
+                continue
+            try:
+                sc, found = verify.fetch_and_score(url, profile)
+            except Exception as e:
+                c.execute("INSERT INTO exposures(url,domain,category,title,matched,score,status,first_seen,last_seen,note) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                          (url, d, cat, r.get("title", ""), "", 0, "unverified", ts, ts, str(e)[:100])); stats["page_illisible"] += 1; continue
+            status = "confirmed" if sc >= CONFIRM else "rejected"
+            c.execute("INSERT INTO exposures(url,domain,category,title,matched,score,status,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?)",
+                      (url, d, cat, r.get("title", ""), ",".join(found), sc, status, ts, ts))
+            per_domain[d] += 1; stats["confirmees" if status == "confirmed" else "faux_positifs_ecartes"] += 1
+            if status == "confirmed": log(f"  ✔ exposition confirmée [{cat}] {d} ({','.join(found)})")
+        c.commit()
+        time.sleep(rate * (0.7 + 0.6 * random.random()))
+    # 2. demandes
+    stats.update(send_requests(c, profile, reg, auto, send, aggressive, log))
+    # 3. re-contrôle des demandes anciennes
+    stats.update(recheck(c, profile, send, log))
+    c.commit()
+    return dict(stats)
+
+
+def contact_for(b, domain):
+    if b and b.get("email"): return b["email"]
+    try:
+        emails, _ = netfree.discover_contacts(domain)
+    except Exception:
+        emails = []
+    return emails[0] if emails else None
+
+
+def send_requests(c, profile, reg, auto, send, aggressive, log):
+    st = Counter()
+    rows = c.execute("SELECT * FROM exposures WHERE status IN ('confirmed','review','no_contact') ORDER BY domain").fetchall()
+    by = {}
+    for r in rows: by.setdefault(r["domain"], []).append(r)
+    for d, items in by.items():
+        cat = items[0]["category"]
+        b = registry.find(d, reg)
+        allowed = cat in policy.AUTO or (aggressive and cat == "people_search")
+        if not (auto and allowed):
+            for r in items: c.execute("UPDATE exposures SET status='review' WHERE id=?", (r["id"],))
+            st["a_valider"] += len(items); continue
+        recent = c.execute("SELECT 1 FROM requests WHERE domain=? AND sent_at>? AND status!='failed'", (d, store.iso(store.now() - dt.timedelta(days=60)))).fetchone()
+        if recent:
+            continue
+        to = contact_for(b, d)
+        if not to or not mailer.has_mx(to.split("@")[1]):
+            for r in items: c.execute("UPDATE exposures SET status='no_contact',note=? WHERE id=?", ((b or {}).get("optout_url") or "formulaire web à remplir", r["id"]))
+            st["sans_contact"] += len(items); continue
+        lang = (b or {}).get("lang") or ("fr" if d.endswith((".fr", ".eu")) else "en")
+        subject, body = templates.render(profile, lang)
+        urls = "\n".join(f"  - {r['url']}" for r in items)
+        body += ("\n\nPages concernées / Pages concerned :\n" + urls)
+        try:
+            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], send)
+            ts, nxt = store.now(), store.now() + dt.timedelta(days=RECHECK_DAYS)
+            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status) VALUES(?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "sent"))
+            for r in items: c.execute("UPDATE exposures SET status='requested',contact=?,requested_at=?,next_check=?,attempts=attempts+1 WHERE id=?", (to, store.iso(ts), store.iso(nxt), r["id"]))
+            st["demandes_" + ("envoyees" if mode == "smtp" else "preparees")] += 1; log(f"  → demande {mode} : {d} ({len(items)} page(s)) → {to}")
+        except Exception as e:
+            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, d, to, store.iso(store.now()), "smtp", len(items), "failed", str(e)[:120])); st["demandes_echec"] += 1
+    return st
+
+
+def recheck(c, profile, send, log):
+    """Vérifie que les données ont réellement disparu (ce qu'Incogni ne montre pas)."""
+    st = Counter()
+    for r in c.execute("SELECT * FROM exposures WHERE status IN ('requested','persistent') AND next_check<=?", (store.iso(store.now()),)).fetchall():
+        try:
+            sc, _ = verify.fetch_and_score(r["url"], profile)
+        except Exception as e:
+            sc = 0 if "404" in str(e) or "410" in str(e) else None
+        if sc is not None and sc < CONFIRM:
+            c.execute("UPDATE exposures SET status='removed' WHERE id=?", (r["id"],)); st["supprimees_verifiees"] += 1; continue
+        if sc is None: continue
+        if r["attempts"] >= 3:
+            c.execute("UPDATE exposures SET status='escalate' WHERE id=?", (r["id"],)); st["a_escalader_cnil"] += 1; continue
+        subject = "RELANCE – demande d'effacement sans suite (art. 12.3 RGPD)"
+        body = (f"Madame, Monsieur,\n\nMa demande d'effacement du {r['requested_at'][:10]} n'a pas été suivie d'effet : la page {r['url']} contient toujours mes données. "
+                f"Je vous mets en demeure d'y remédier sous 8 jours, à défaut je saisirai la CNIL.\n\n{profile['first_name']} {profile['last_name']}")
+        if r["contact"]:
+            try: mailout.deliver(r["contact"], subject, body, (profile["emails"] or [None])[0], send)
+            except Exception: pass
+        c.execute("UPDATE exposures SET status='persistent',attempts=attempts+1,next_check=? WHERE id=?", (store.iso(store.now() + dt.timedelta(days=RESEND_DAYS)), r["id"])); st["relances"] += 1
+    return st

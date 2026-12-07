@@ -1,0 +1,41 @@
+# Exécution sur les serveurs GitHub (internet complet, gratuit en dépôt privé : 2000 min/mois).
+# Prérequis : dépôt PRIVÉ ; secrets PG_PROFILE_JSON (+ PG_SMTP_HOST/PORT/USER/PASS pour l'envoi réel ; BRAVE_API_KEY optionnel).
+name: privacy-guard
+on:
+  schedule: [{cron: "17 5 1 * *"}]     # le 1er de chaque mois
+  workflow_dispatch:
+    inputs:
+      hours: {description: "durée max de recherche (h, ≤5)", default: "5"}
+      send: {description: "envoi réel des emails (sinon brouillons)", default: "false"}
+concurrency: privacy-guard
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e .
+      - name: Restaurer l'état (reprise)
+        uses: actions/cache@v4
+        with:
+          path: ~/.privacy-guard
+          key: pg-state-${{ github.run_id }}
+          restore-keys: pg-state-
+      - name: Profil (depuis le secret)
+        env: {PROFILE: "${{ secrets.PG_PROFILE_JSON }}"}
+        run: mkdir -p ~/.privacy-guard && printf '%s' "$PROFILE" > ~/.privacy-guard/profile.json && chmod 600 ~/.privacy-guard/profile.json
+      - name: Recherche + demandes + re-contrôle
+        env:
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+          PG_SMTP_HOST: ${{ secrets.PG_SMTP_HOST }}
+          PG_SMTP_PORT: ${{ secrets.PG_SMTP_PORT }}
+          PG_SMTP_USER: ${{ secrets.PG_SMTP_USER }}
+          PG_SMTP_PASS: ${{ secrets.PG_SMTP_PASS }}
+        run: |
+          SEND=""; [ "${{ github.event.inputs.send }}" = "true" ] && SEND="--send"
+          python -m privacy_guard run --hours "${{ github.event.inputs.hours || 5 }}" --auto $SEND --report REPORT.md
+          cat REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: rapport, path: "REPORT.md\n~/.privacy-guard/outbox", retention-days: 30}

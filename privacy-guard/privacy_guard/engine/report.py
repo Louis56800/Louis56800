@@ -1,0 +1,37 @@
+import datetime as dt
+from . import store
+
+LBL = {"broker": "Courtier de données", "lead_gen": "Prospection B2B", "people_search": "Annuaire inversé / people-search", "leak_paste": "Paste / leak",
+       "unknown": "À examiner", "protected": "Site légitime protégé"}
+ST = {"confirmed": "confirmée", "review": "⏳ à valider", "requested": "demande envoyée", "removed": "✅ supprimée (vérifié)", "persistent": "⚠️ toujours en ligne",
+      "escalate": "🚨 à escalader CNIL", "no_contact": "❌ sans contact", "unverified": "page illisible", "protected": "protégé", "rejected": "faux positif écarté"}
+
+
+def build(path=None):
+    c = store.conn()
+    ex = [dict(r) for r in c.execute("SELECT * FROM exposures ORDER BY score DESC, domain")]
+    cnt = lambda s: sum(1 for e in ex if e["status"] == s)
+    L = [f"# Rapport privacy-guard — {dt.date.today()}", ""]
+    q = c.execute("SELECT COUNT(*) n, SUM(done_at IS NOT NULL) ok, SUM(error IS NOT NULL) ko FROM queries").fetchone()
+    L += ["## Synthèse", "", "| Indicateur | Valeur |", "|---|---|",
+          f"| Requêtes de recherche | {q['n']} ({q['ok'] or 0} réussies, {q['ko'] or 0} en échec) |",
+          f"| Expositions confirmées (contenu vérifié) | {sum(cnt(s) for s in ('confirmed','review','requested','removed','persistent','escalate','no_contact'))} |",
+          f"| Demandes envoyées / préparées | {c.execute('SELECT COUNT(*) FROM requests').fetchone()[0]} |",
+          f"| ✅ Suppressions vérifiées | {cnt('removed')} |", f"| ⚠️ Toujours en ligne après demande | {cnt('persistent')} |",
+          f"| 🚨 À escalader | {cnt('escalate')} |", f"| ⏳ En attente de votre validation | {cnt('review')} |",
+          f"| ❌ Sans contact (formulaire manuel) | {cnt('no_contact')} |", f"| 🛡️ Sites légitimes épargnés | {cnt('protected')} |",
+          f"| Faux positifs écartés | {cnt('rejected')} |", ""]
+    L += ["## Santé des moteurs", "", "| Moteur | Réussites | Échecs | Dernière erreur |", "|---|---|---|---|"]
+    L += [f"| {r['provider']} | {r['ok']} | {r['fail']} | {r['last_error'] or ''} |" for r in c.execute("SELECT * FROM provider_health")] or ["| – | – | – | – |"]
+    L += ["", "## Expositions confirmées", "", "| Statut | Type | Site | Trouvé | Page |", "|---|---|---|---|---|"]
+    for e in ex:
+        if e["status"] in ("rejected", "protected", "unverified"): continue
+        L.append(f"| {ST.get(e['status'], e['status'])} | {LBL.get(e['category'], e['category'])} | {e['domain']} | {e['matched']} | {e['url']} |")
+    L += ["", "## Demandes", "", "| Date | Courtier | Destinataire | Pages | Mode | État |", "|---|---|---|---|---|---|"]
+    L += [f"| {r['sent_at'][:10]} | {r['broker']} | {r['to_addr']} | {r['n_urls']} | {r['mode']} | {r['status']} {r['note'] or ''} |" for r in c.execute("SELECT * FROM requests ORDER BY id DESC")]
+    L += ["", "## 🛡️ Sites légitimes épargnés (aucune demande envoyée)", ""]
+    L += [f"- {d}" for d in sorted({e['domain'] for e in ex if e['status'] == 'protected'})] or ["- (aucun)"]
+    text = "\n".join(L) + "\n"
+    if path:
+        open(path, "w", encoding="utf-8").write(text)
+    return text

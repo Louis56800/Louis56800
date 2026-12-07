@@ -1,0 +1,10 @@
+[project]
+name = "privacy-guard"
+version = "0.1.0"
+requires-python = ">=3.9"
+[project.scripts]
+privacy-guard = "privacy_guard.cli:main"
+[tool.setuptools]
+packages = ["privacy_guard", "privacy_guard.engine"]
+[tool.setuptools.package-data]
+privacy_guard = ["brokers.json", "ui.html"]

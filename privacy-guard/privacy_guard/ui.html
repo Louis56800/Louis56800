@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>privacy-guard</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mut:#6b7684;--line:#e3e7ec;--ok:#1a7f4b;--bad:#c0392b;--warn:#b7791f;--acc:#2456d6}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#182029;--ink:#e8edf3;--mut:#93a0ae;--line:#26313d;--ok:#4cc38a;--bad:#ff7b6b;--warn:#e5b04a;--acc:#6b93ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+h1{font-size:18px;margin:0;flex:1}main{max-width:1100px;margin:0 auto;padding:20px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 13px;border-radius:8px;cursor:pointer}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5;cursor:wait}
+nav{display:flex;gap:6px;margin-bottom:16px}nav button.on{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.k{font-size:28px;font-weight:650}.l{color:var(--mut);font-size:13px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}.tag{padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+input,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:640px;width:92%}
+pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;font-size:13px}.hide{display:none}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block}
+</style></head><body>
+<header><h1>🛡️ privacy-guard</h1><span id="mode" class="tag"></span>
+<label class="row" style="margin:0"><input type="checkbox" id="real" style="width:auto"> Envoi réel</label>
+<button class="p" id="scanBtn">Lancer la recherche</button></header>
+<main>
+<nav id="nav"></nav>
+<section id="v_dash"></section><section id="v_res" class="hide"></section>
+<section id="v_prof" class="hide"></section><section id="v_allow" class="hide"></section>
+</main>
+<dialog id="dlg"><div id="dlgc"></div><p style="text-align:right"><button onclick="dlg.close()">Fermer</button></p></dialog>
+<script>
+const T=new URLSearchParams(location.search).get('t');
+const api=(p,b)=>fetch('/api/'+p,{method:b?'POST':'GET',headers:{'x-token':T,'content-type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+const CAT={breach:['Fuite de données','Changer le mot de passe + 2FA. La société fuitée est une victime : aucune suppression envoyée.'],
+infostealer:['Infostealer (CRITIQUE)','Votre appareil a été infecté : antivirus, changer TOUS les mots de passe depuis un autre appareil.'],
+broker:['Courtier / annuaire','Demande d’effacement RGPD'],people_search:['Annuaire inversé / people-search','Demande d’effacement RGPD'],
+leak_paste:['Paste / leak public','Demande de retrait (abus/DSA)'],unknown:['À examiner','Vérifiez à la main avant d’agir'],protected:['Site légitime (protégé)','Jamais touché']};
+const ST={new:'à traiter',draft:'brouillon',sent:'envoyée',failed:'échec envoi',no_contact:'pas de contact',done:'supprimé ✓',refused:'refusé',protected:'protégé'};
+let R=null,view='dash';
+const tabs=[['dash','Tableau de bord'],['res','Résultats'],['prof','Profil'],['allow','Sites protégés']];
+nav.innerHTML=tabs.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+nav.onclick=e=>{if(e.target.dataset.k){view=e.target.dataset.k;draw()}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){R=await api('report');draw();if(R.scanning)setTimeout(load,1500)}
+function draw(){
+ nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k==view));
+ ['dash','res','prof','allow'].forEach(k=>document.getElementById("v_"+k).classList.toggle('hide',k!=view));
+ mode.textContent=R.demo?'MODE DÉMO':(R.smtp?'SMTP configuré':'SMTP absent → brouillons');
+ scanBtn.disabled=R.scanning;scanBtn.textContent=R.scanning?'Recherche en cours…':'Lancer la recherche';
+ if(!R.profile&&view!='prof'){view='prof';return draw()}
+ dash();res();prof();allow();
+}
+function dash(){const f=R.findings,s=R.status,c=R.cats;
+ const n=x=>f.filter(r=>x(r)).length;
+ const done=n(r=>r.status=='done'),sent=n(r=>r.status=='sent'),fail=n(r=>['failed','no_contact'].includes(r.status)),
+ todo=n(r=>r.status=='new'&&['broker','people_search','leak_paste','unknown'].includes(r.category));
+ const tot=f.length||1;
+ v_dash.innerHTML=`<div class="grid">
+ <div class="card"><div class="k">${f.length}</div><div class="l">expositions trouvées</div></div>
+ <div class="card"><div class="k bad">${c.infostealer||0}</div><div class="l">infostealers (critique)</div></div>
+ <div class="card"><div class="k ok">${done}</div><div class="l">supprimées (réussites)</div></div>
+ <div class="card"><div class="k">${sent}</div><div class="l">demandes envoyées</div></div>
+ <div class="card"><div class="k bad">${fail}</div><div class="l">échecs / sans contact</div></div>
+ <div class="card"><div class="k warn">${todo}</div><div class="l">à traiter</div></div>
+ <div class="card"><div class="k">${c.protected||0}</div><div class="l">sites légitimes épargnés</div></div>
+ <div class="card"><div class="k warn">${R.overdue.length}</div><div class="l">sans réponse &gt; 30 j</div></div></div>
+ <div class="card"><b>Répartition</b><div class="bar" style="margin:10px 0">${Object.entries(c).map(([k,v],i)=>`<i title="${CAT[k]?.[0]}" style="width:${v/tot*100}%;background:hsl(${i*55+200} 55% 55%)"></i>`).join('')}</div>
+ <div class="row">${Object.entries(c).map(([k,v],i)=>`<span class="l"><span style="color:hsl(${i*55+200} 55% 55%)">■</span> ${CAT[k]?.[0]} : ${v}</span>`).join('')||'<span class="l">Aucun résultat : lancez la recherche.</span>'}</div></div>
+ <div class="card" style="margin-top:12px"><b>Santé des sources (dernière recherche${R.run?' · '+R.run.started.slice(0,16).replace('T',' '):''})</b>
+ <table><tr><th>Source</th><th>État</th><th>Résultats</th><th>Détail</th></tr>${R.sources.map(s=>`<tr><td>${esc(s.source)}</td>
+ <td class="${s.status=='ok'?'ok':'bad'}">${s.status=='ok'?'✓ réussite':'✗ échec'}</td><td>${s.n}</td><td class="l">${esc(s.error)}</td></tr>`).join('')||'<tr><td colspan=4 class="l">Pas encore de recherche.</td></tr>'}</table></div>`}
+function res(){const rows=R.findings.slice().sort((a,b)=>(b.category=='infostealer')-(a.category=='infostealer'));
+ v_res.innerHTML=`<div class="card"><table><tr><th>Type</th><th>Où</th><th>Détail</th><th>État</th><th>Action</th></tr>
+ ${rows.map(f=>{const can=['broker','people_search','leak_paste','unknown'].includes(f.category)&&!['sent','done'].includes(f.status);
+ return `<tr><td><span class="tag">${CAT[f.category]?.[0]||f.category}</span></td>
+ <td>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noreferrer noopener">${esc(f.domain)}</a>`:esc(f.domain)}</td>
+ <td>${esc(f.detail)}<div class="l">${esc(CAT[f.category]?.[1]||'')}</div></td>
+ <td><span class="tag ${['failed','no_contact'].includes(f.status)?'bad':f.status=='done'?'ok':''}">${ST[f.status]||f.status}</span>${f.contact?`<div class="l">${esc(f.contact)}</div>`:''}</td>
+ <td>${can?`<button onclick="doAct(${f.id})">Demander la suppression</button>`:''}
+ ${f.status=='sent'?`<button onclick="mark(${f.id},'done')">Confirmé supprimé</button>`:''}
+ ${f.category=='unknown'?`<button onclick="protect('${esc(f.domain)}')">C’est légitime</button>`:''}</td></tr>`}).join('')||'<tr><td colspan=5 class="l">Rien à afficher.</td></tr>'}</table></div>`}
+function prof(){api('profile/get',{}).then(p=>{if(document.activeElement?.closest("#v_prof"))return;
+ const L=(k,l,m)=>`<label>${l}</label>${m?`<textarea id="p_${k}" rows="2" placeholder="un par ligne">${esc((p[k]||[]).join('\n'))}</textarea>`:`<input id="p_${k}" value="${esc(p[k]||'')}">`}`;
+ v_prof.innerHTML=`<div class="card"><b>Votre identité (reste sur votre machine)</b>${L('first_name','Prénom')}${L('last_name','Nom')}${L('city','Ville')}
+ ${L('emails','Emails',1)}${L('phones','Téléphones (format 06…, +33…)',1)}${L('addresses','Adresses',1)}${L('aliases','Autres noms / pseudos',1)}
+ <p><button class="p" onclick="saveP()">Enregistrer</button></p></div>`})}
+async function saveP(){const g=k=>document.getElementById('p_'+k).value,m=k=>g(k).split('\n');
+ await api('profile',{first_name:g('first_name'),last_name:g('last_name'),city:g('city'),emails:m('emails'),phones:m('phones'),addresses:m('addresses'),aliases:m('aliases')});view='dash';load()}
+function allow(){v_allow.innerHTML=`<div class="card"><b>Sites protégés : aucune demande ne leur sera jamais envoyée</b>
+ <p class="l">Vos comptes réels (banque, mail, réseaux, administrations) y sont déjà par défaut. Ajoutez-en ici.</p>
+ <div class="row"><input id="al" placeholder="exemple.com" style="max-width:300px"><button onclick="protect(al.value)">Ajouter</button></div>
+ <p>${R.allow.map(d=>`<span class="tag">${esc(d)} <a href="#" onclick="api('allow',{domain:'${esc(d)}',remove:1}).then(load);return false">✕</a></span> `).join('')||'<span class="l">Aucun ajout personnalisé.</span>'}</p></div>`}
+async function protect(d){if(d){await api('allow',{domain:d});load()}}
+async function mark(id,status){await api('mark',{id,status});load()}
+async function doAct(id){const r=await api('act',{id,send:real.checked});
+ dlgc.innerHTML=r.error?`<p class="bad">${esc(r.error)}</p>`:`<b>${{sent:'✓ Envoyée',draft:'Brouillon (rien envoyé)',failed:'✗ Échec d’envoi',no_contact:'Aucun email trouvé'}[r.status]}</b>
+ ${r.msg?`<p>${esc(r.msg)}</p>`:''}${r.to?`<p>À : ${esc(r.to)}</p>`:''}<p>Objet : ${esc(r.subject)}</p><pre>${esc(r.body)}</pre>`;dlg.showModal();load()}
+scanBtn.onclick=async()=>{await api('scan',{});setTimeout(load,500)};
+load();
+</script></body></html>

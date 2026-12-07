@@ -1,0 +1,10 @@
+1. Installer Python 3.9+ depuis python.org (cocher "Add Python to PATH").
+2. Dezipper ce dossier, ouvrir PowerShell dedans :
+     cd C:\Users\VOUS\Downloads\privacy-guard
+     pip install -e .
+     privacy-guard serve
+   (si "privacy-guard" n'est pas reconnu :  python -m privacy_guard serve)
+3. Essai avec donnees fictives :  $env:PG_DEMO=1; python -m privacy_guard serve
+4. Envoi reel d'emails (PowerShell) :
+     $env:PG_SMTP_HOST="smtp.gmail.com"; $env:PG_SMTP_PORT="587"
+     $env:PG_SMTP_USER="vous@gmail.com"; $env:PG_SMTP_PASS="mot-de-passe-application"

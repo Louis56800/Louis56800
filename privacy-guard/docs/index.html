@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>privacy-guard</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16202c;--mut:#6b7684;--line:#e3e7ec;--ok:#1a7f4b;--bad:#c0392b;--warn:#b7791f;--acc:#2456d6}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#182029;--ink:#e8edf3;--mut:#93a0ae;--line:#26313d;--ok:#4cc38a;--bad:#ff7b6b;--warn:#e5b04a;--acc:#6b93ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}main{max-width:1100px;margin:0 auto;padding:20px}a{color:var(--acc)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 13px;border-radius:8px;cursor:pointer}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5}
+nav{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}nav button.on{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.k{font-size:28px;font-weight:650}.l{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}.tag{padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+input,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:680px;width:92%}
+pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;font-size:13px}.hide{display:none}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}.bar i{display:block}
+.notice{border-left:4px solid var(--warn);padding:8px 12px;background:var(--bg);border-radius:6px;margin-bottom:12px}
+</style></head><body>
+<header><h1>🛡️ privacy-guard</h1><span class="tag">Vos données restent ici, sauf ce que vous transmettez à Claude (onglet Profil)</span>
+<button class="p" id="scanBtn">Lancer la vérification</button></header>
+<main><nav id="nav"></nav><div id="v"></div></main>
+<dialog id="dlg"><div id="dlgc"></div><p style="text-align:right"><button onclick="dlg.close()">Fermer</button></p></dialog>
+<script>
+const BROKERS=[{"id": "pagesjaunes", "name": "PagesJaunes (Solocal)", "email": "dpo@solocal.com", "search_url": "https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui={first}+{last}"}, {"id": "118712", "name": "118 712", "email": "dpo@118712.fr", "search_url": "https://www.118712.fr/recherche/{last}-{first}"}, {"id": "societecom", "name": "Societe.com", "email": "contact@societe.com", "search_url": "https://www.societe.com/cgi-bin/search?champs={first}+{last}"}, {"id": "pappers", "name": "Pappers", "email": "dpo@pappers.fr", "search_url": "https://www.pappers.fr/recherche?q={first}+{last}"}, {"id": "verif", "name": "Verif.com", "email": "contact@verif.com", "search_url": "https://www.verif.com/recherche/{first}+{last}"}, {"id": "copainsdavant", "name": "Copains d'avant", "email": "dpo@copainsdavant.com"}, {"id": "criteo", "name": "Criteo", "email": "privacy@criteo.com"}, {"id": "kaspr", "name": "Kaspr", "email": "privacy@kaspr.io"}, {"id": "lusha", "name": "Lusha", "email": "privacy@lusha.com"}, {"id": "zoominfo", "name": "ZoomInfo", "email": "privacy@zoominfo.com"}, {"id": "apollo", "name": "Apollo.io", "email": "privacy@apollo.io"}, {"id": "rocketreach", "name": "RocketReach", "email": "privacy@rocketreach.co"}, {"id": "acxiom", "name": "Acxiom / LiveRamp", "email": "privacy@liveramp.com"}, {"id": "experian", "name": "Experian Marketing", "email": "dpo@experian.com"}, {"id": "oracle", "name": "Oracle Advertising", "email": "privacy_ww@oracle.com"}, {"id": "epsilon", "name": "Epsilon", "email": "privacy@epsilon.com"}, {"id": "spokeo", "name": "Spokeo", "email": "privacy@spokeo.com", "search_url": "https://www.spokeo.com/{first}-{last}"}, {"id": "whitepages", "name": "Whitepages", "email": "privacy@whitepages.com", "search_url": "https://www.whitepages.com/name/{first}-{last}"}, {"id": "radaris", "name": "Radaris", "email": "privacy@radaris.com", "search_url": "https://radaris.com/p/{first}/{last}/"}, {"id": "beenverified", "name": "BeenVerified", "email": "privacy@beenverified.com"}, {"id": "intelius", "name": "Intelius", "email": "privacy@intelius.com"}, {"id": "mylife", "name": "MyLife", "email": "privacy@mylife.com"}, {"id": "truecaller", "name": "Truecaller", "email": "privacy@truecaller.com"}, {"id": "sync_me", "name": "Sync.ME", "email": "privacy@sync.me"}];
+const LEGIT=["google.com","facebook.com","instagram.com","linkedin.com","x.com","twitter.com","youtube.com","wikipedia.org","github.com","amazon.fr","amazon.com","apple.com","microsoft.com","gouv.fr","service-public.fr","ameli.fr","laposte.fr","orange.fr","sfr.fr","free.fr","bouyguestelecom.fr","cnil.fr"];
+const SHADY=/(people-?search|reverse-?phone|annuaire-?inverse|qui-?m-?appelle|who-?called|numero-?inconnu|whitepages|lookup|background-?check|find-?people|trouver-?personne|numeros?-?telephone)/i;
+const PASTE=/(pastebin|ghostbin|paste\.|doxbin|dox|breachforums|leak|dump|combolist|raidforums|telegra\.ph)/i;
+const CAT={breach:['Fuite de données','Changez le mot de passe + double authentification. La société fuitée est une victime : aucune demande de suppression.'],
+infostealer:['Infostealer (CRITIQUE)','Appareil infecté : antivirus, puis changer TOUS les mots de passe depuis un autre appareil.'],
+broker:['Courtier / annuaire','Demande d’effacement RGPD'],people_search:['Annuaire inversé / people-search','Demande d’effacement RGPD'],
+leak_paste:['Paste / leak public','Demande de retrait (abus / DSA)'],unknown:['À examiner','Vérifiez à la main avant d’agir'],protected:['Site légitime (protégé)','Jamais touché']};
+const ACT=['broker','people_search','leak_paste','unknown'];
+const ST={new:'à traiter',sent:'envoyée',done:'supprimé ✓',refused:'refusé',protected:'protégé'};
+const KEY='privacy-guard-v1';
+let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}S=S||{profile:null,allow:[],findings:[],sources:[],nid:1};
+let view=S.profile?'dash':'prof';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dom=u=>{try{let h=new URL(/^[a-z]+:\/\//i.test(u)?u:'https://'+u).hostname.toLowerCase();return h.replace(/^www\./,'')}catch{return u}};
+const prot=d=>[...LEGIT,...S.allow].some(x=>d==x||d.endsWith('.'+x));
+function brokerFor(d){return BROKERS.find(b=>{const ds=[b.email&&b.email.split('@')[1],b.search_url&&dom(b.search_url)].filter(Boolean);return ds.some(x=>d==x||d.endsWith('.'+x))})}
+function classify(url){const d=dom(url);if(prot(d))return['protected',d];if(brokerFor(d))return['broker',d];
+ if(PASTE.test(url))return['leak_paste',d];if(SHADY.test(url))return['people_search',d];return['unknown',d]}
+function addFinding(f){const key=[f.kind,f.domain,f.target,f.url].join('|');if(S.findings.some(x=>x.key==key))return 0;
+ S.findings.push({...f,key,id:S.nid++,status:f.category=='protected'?'protected':'new',seen:new Date().toISOString()});return 1}
+const tabs=[['dash','Tableau de bord'],['res','Résultats'],['search','Recherche'],['calls','Appels'],['prof','Profil'],['allow','Sites protégés'],['data','Sauvegarde']];
+nav.innerHTML=tabs.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+nav.onclick=e=>{if(e.target.dataset.k){view=e.target.dataset.k;draw()}};
+function draw(){nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k==view));
+ if(!S.profile&&view!='prof')view='prof';bind=null;v.innerHTML={dash,res,search,calls,prof,allow,data}[view]();bind&&bind()}
+let bind=null;
+
+
+// ------------ Transmission à Claude (base privée de cette page) + import des comptes (domaines uniquement)
+let DB=null;(async()=>{try{DB=await claude.use('db')}catch{DB=null}})();
+const getDoc=async p=>{if(!DB)return null;const sn=await Promise.race([DB.doc(p).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('délai')),10000))]);return sn&&typeof sn.data==='function'?sn.data():sn};
+const setDoc=(p,v)=>DB?DB.doc(p).set(v):Promise.reject(new Error('Base indisponible dans ce contexte'));
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','||c==';'){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows}
+function domainsFrom(text){const rows=parseCSV(text);if(!rows.length)return[];const h=rows[0].map(x=>x.toLowerCase().trim());const idx=h.map((x,i)=>/(url|uri|site|domain|website)/.test(x)?i:-1).filter(i=>i>=0);const out=new Set();
+ rows.slice(1).forEach(r=>idx.forEach(i=>{const v=(r[i]||'').trim();if(!v)return;const d=dom(v);if(d.includes('.')&&!/[\s\/]/.test(d))out.add(d)}));return[...out].sort()}
+async function loadReport(){const el=document.getElementById('engineReport');if(!el)return;
+ try{const d=await getDoc('pg/report');if(!d||!d.updated){el.textContent=DB?'Pas encore de rapport : Claude le publiera ici après la première recherche.':'Base indisponible dans ce contexte.';return}
+  el.innerHTML=`<div class="l">Mis à jour : ${esc(d.updated)}</div><div class="grid" style="margin-top:8px">${Object.entries(d.kpis||{}).map(([k,v])=>`<div class="card" style="margin:0"><div class="k">${esc(v)}</div><div class="l">${esc(k)}</div></div>`).join('')}</div><pre>${esc(d.summary||'')}</pre>`}
+ catch(e){el.textContent='Lecture impossible : '+e.message}}
+
+// ------------ Dashboard
+function dash(){bind=loadReport;const f=S.findings,n=x=>f.filter(x).length,c={};f.forEach(r=>c[r.category]=(c[r.category]||0)+1);
+ const od=f.filter(r=>r.status=='sent'&&Date.now()-new Date(r.acted_at)>30*864e5).length,tot=f.length||1;
+ return `<div class="grid">
+ <div class="card"><div class="k">${f.length}</div><div class="l">expositions trouvées</div></div>
+ <div class="card"><div class="k bad">${c.infostealer||0}</div><div class="l">infostealers (critique)</div></div>
+ <div class="card"><div class="k ok">${n(r=>r.status=='done')}</div><div class="l">supprimées (réussites)</div></div>
+ <div class="card"><div class="k">${n(r=>r.status=='sent')}</div><div class="l">demandes envoyées</div></div>
+ <div class="card"><div class="k bad">${n(r=>r.status=='refused')}</div><div class="l">refus / échecs</div></div>
+ <div class="card"><div class="k warn">${n(r=>r.status=='new'&&ACT.includes(r.category))}</div><div class="l">à traiter</div></div>
+ <div class="card"><div class="k">${c.protected||0}</div><div class="l">sites légitimes épargnés</div></div>
+ <div class="card"><div class="k warn">${od}</div><div class="l">sans réponse &gt; 30 j</div></div></div>
+ <div class="card"><b>Répartition</b><div class="bar" style="margin:10px 0">${Object.entries(c).map(([k,x],i)=>`<i style="width:${x/tot*100}%;background:hsl(${i*55+200} 55% 55%)"></i>`).join('')}</div>
+ <div class="row">${Object.entries(c).map(([k,x],i)=>`<span class="l"><span style="color:hsl(${i*55+200} 55% 55%)">■</span> ${CAT[k][0]} : ${x}</span>`).join('')||'<span class="l">Aucun résultat : lancez la vérification.</span>'}</div></div>
+ <div class="card"><b>Rapport du moteur de recherche (publié par Claude)</b><div id="engineReport" class="l" style="margin-top:8px">Chargement…</div></div>
+ <div class="card"><b>Santé des sources</b><table><tr><th>Source</th><th>État</th><th>Résultats</th><th>Détail</th></tr>${S.sources.map(s=>`<tr><td>${esc(s.name)}</td>
+ <td class="${s.status=='ok'?'ok':'bad'}">${s.status=='ok'?'✓ réussite':'✗ échec'}</td><td>${s.n}</td><td class="l">${esc(s.error||'')}</td></tr>`).join('')||'<tr><td colspan=4 class="l">Pas encore de vérification.</td></tr>'}</table></div>`}
+
+// ------------ Scan (sources CORS-compatibles, appelées directement depuis le navigateur)
+async function jget(url,t=12000){const c=new AbortController(),id=setTimeout(()=>c.abort(),t);
+ try{const r=await fetch(url,{signal:c.signal,referrerPolicy:'no-referrer'});if(r.status==404)return{notFound:true};if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(id)}}
+const SRC={
+ 'XposedOrNot (fuites email)':async p=>{let n=0;for(const e of p.emails){const d=await jget('https://api.xposedornot.com/v1/check-email/'+encodeURIComponent(e));
+   if(d.notFound)continue;for(const b of (d.breaches||[[]])[0])n+=addFinding({kind:'breach',category:'breach',domain:b,url:'',target:e,detail:`Fuite « ${b} » contient ${e}`})}return n},
+ 'Hudson Rock (infostealers)':async p=>{let n=0;for(const e of p.emails){const d=await jget('https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email?email='+encodeURIComponent(e));
+   for(const s of d.stealers||[])n+=addFinding({kind:'infostealer',category:'infostealer',domain:'malware',url:'',target:e,detail:`Appareil infecté le ${s.date_compromised||'?'} (${s.operating_system||'?'}) — CRITIQUE`})}return n}};
+async function scan(){scanBtn.disabled=true;scanBtn.textContent='Vérification…';S.sources=[];
+ for(const[name,fn]of Object.entries(SRC)){try{const n=await fn(S.profile);S.sources.push({name,status:'ok',n})}
+  catch(e){S.sources.push({name,status:'echec',n:0,error:(e.name=='AbortError'?'délai dépassé':e.message=='Failed to fetch'?'bloqué par le navigateur (CORS) ou service injoignable : utilisez le lien manuel dans « Recherche »':e.message)})}}
+ save();scanBtn.disabled=false;scanBtn.textContent='Lancer la vérification';view='dash';draw()}
+scanBtn.onclick=()=>S.profile?scan():(view='prof',draw());
+
+// ------------ Résultats + demandes
+function res(){return `<div class="card"><table><tr><th>Type</th><th>Où</th><th>Détail</th><th>État</th><th>Action</th></tr>
+ ${S.findings.slice().sort((a,b)=>(b.category=='infostealer')-(a.category=='infostealer')).map(f=>{const can=ACT.includes(f.category)&&['new','refused'].includes(f.status);
+ return `<tr><td><span class="tag">${CAT[f.category][0]}</span></td><td>${f.url?`<a href="${esc(f.url)}" target="_blank" rel="noreferrer noopener">${esc(f.domain)}</a>`:esc(f.domain)}</td>
+ <td>${esc(f.detail)}<div class="l">${esc(CAT[f.category][1])}</div></td><td><span class="tag">${ST[f.status]||f.status}</span></td>
+ <td>${can?`<button onclick="draft(${f.id})">Demander la suppression</button>`:''}${f.status=='sent'?`<button onclick="setSt(${f.id},'done')">Confirmé supprimé</button><button onclick="setSt(${f.id},'refused')">Refus / sans réponse</button>`:''}
+ ${f.category=='unknown'?`<button onclick="protect('${esc(f.domain)}')">C’est légitime</button>`:''}</td></tr>`}).join('')||'<tr><td colspan=5 class="l">Rien à afficher.</td></tr>'}</table></div>`}
+function setSt(id,s){S.findings.find(f=>f.id==id).status=s;save();draw()}
+function mailText(f){const p=S.profile,en=!/\.(fr|eu)$/.test(f.domain),b=brokerFor(f.domain),ids=[...p.emails.map(x=>'  - Email : '+x),...p.phones.map(x=>'  - '+(en?'Phone':'Téléphone')+' : '+x),...p.addresses.map(x=>'  - '+(en?'Address':'Adresse')+' : '+x)].join('\n'),me=p.first_name+' '+p.last_name;
+ let subj=en?'Erasure request (GDPR Art. 17) and objection (Art. 21)':"Demande d'effacement (art. 17 RGPD) et d'opposition (art. 21)";
+ let body=en?`Dear Data Protection Officer,\n\nUnder Articles 17 and 21 GDPR, I request erasure of all personal data you hold about me and that you stop any marketing, sale or sharing of it.\n\nIdentifiers:\n${ids}\n\nUnder Article 15, please state the source of my data and the third parties it was disclosed to, so erasure is passed on (Art. 19). Please reply within one month (Art. 12(3)). I will not attach ID unless you justify the need.\n\nKind regards,\n${me}`
+ :`Madame, Monsieur, Délégué à la protection des données,\n\nSur le fondement des articles 17 et 21 du RGPD, je vous demande de supprimer l'ensemble des données personnelles me concernant et de cesser toute prospection, vente ou partage.\n\nIdentifiants :\n${ids}\n\nAu titre de l'article 15, indiquez-moi la source de mes données et les tiers destinataires, afin que l'effacement leur soit répercuté (art. 19). Réponse attendue sous un mois (art. 12.3). Je ne joindrai pas de pièce d'identité sans demande motivée.\n\nCordialement,\n${me}`;
+ if(f.category=='leak_paste'){body=`Abuse / takedown : this page publishes my personal data without consent (GDPR Art. 17, DSA Art. 16): ${f.url}\n\n`+body;subj='Takedown – personal data (GDPR Art. 17)'}
+ return{to:b?.email||'',subj,body}}
+function draft(id){const f=S.findings.find(x=>x.id==id);
+ if(!ACT.includes(f.category)||prot(f.domain)){dlgc.innerHTML='<p class="bad">Cible protégée ou non supprimable : aucune demande générée.</p>';return dlg.showModal()}
+ const m=mailText(f);dlgc.innerHTML=`<b>Demande à ${esc(f.domain)}</b>${m.to?'':'<div class="notice">Contact inconnu : cherchez l’email DPO / « vie privée » du site et saisissez-le ci-dessous. Les contacts du registre sont à vérifier.</div>'}
+ <label>Destinataire</label><input id="mto" value="${esc(m.to)}"><label>Objet</label><input id="msu" value="${esc(m.subj)}"><label>Message</label><textarea id="mbo" rows="12">${esc(m.body)}</textarea>
+ <p class="row"><button class="p" id="bg">Ouvrir dans Gmail</button><button id="bm">Ouvrir dans ma messagerie (mailto)</button><button id="bc">Copier</button><button id="bs">J’ai envoyé ✓</button></p>
+ <p class="l">Rien n’est envoyé automatiquement : vous relisez et envoyez vous-même.</p>`;
+ const q=()=>[encodeURIComponent(mto.value),encodeURIComponent(msu.value),encodeURIComponent(mbo.value)];
+ bg.onclick=()=>{const[t,s,b]=q();open(`https://mail.google.com/mail/?view=cm&fs=1&to=${t}&su=${s}&body=${b}`,'_blank','noopener')};
+ bm.onclick=()=>{const[t,s,b]=q();location.href=`mailto:${t}?subject=${s}&body=${b}`};
+ bc.onclick=()=>navigator.clipboard.writeText(mbo.value).then(()=>bc.textContent='Copié ✓');
+ bs.onclick=()=>{f.status='sent';f.acted_at=new Date().toISOString();f.contact=mto.value;save();dlg.close();draw()};dlg.showModal()}
+function protect(d){d=dom(d);if(!d)return;if(!S.allow.includes(d))S.allow.push(d);S.findings.forEach(f=>{if(f.domain==d&&f.status=='new'){f.category='protected';f.status='protected'}});save();draw()}
+
+// ------------ Recherche (liens + classeur d'URLs)
+function search(){const p=S.profile,ids=[...p.phones,...p.emails,`${p.first_name} ${p.last_name} ${p.city||''}`.trim()];
+ bind=()=>{pasteBtn.onclick=()=>{const urls=(pasteBox.value.match(/https?:\/\/[^\s"'<>)]+/g)||[]);let n=0;urls.forEach(u=>{const[c,d]=classify(u);n+=addFinding({kind:'web',category:c,domain:d,url:u,target:'manuel',detail:'URL ajoutée depuis une recherche'})});save();view='res';draw()}};
+ return `<div class="notice">Un site web ne peut pas interroger Google ou les courtiers à votre place (blocage CORS). Ouvrez ces recherches, puis <b>collez ici les URLs</b> qui vous exposent : elles sont classées automatiquement (courtier, annuaire inversé, paste, site légitime protégé…).</div>
+ <div class="card"><b>1. Recherches prêtes à ouvrir</b><table>${ids.map(x=>`<tr><td>${esc(x)}</td><td>${[['Google','https://www.google.com/search?q='],['Bing','https://www.bing.com/search?q='],['DuckDuckGo','https://duckduckgo.com/?q=']].map(([n,u])=>`<a target="_blank" rel="noreferrer noopener" href="${u}${encodeURIComponent('"'+x+'"')}">${n}</a>`).join(' · ')}</td></tr>`).join('')}</table></div>
+ <div class="card"><b>2. Annuaires et courtiers</b><table>${BROKERS.filter(b=>b.search_url).map(b=>`<tr><td>${esc(b.name)}</td><td><a target="_blank" rel="noreferrer noopener" href="${esc(b.search_url.replace('{first}',encodeURIComponent(p.first_name.toLowerCase())).replace('{last}',encodeURIComponent(p.last_name.toLowerCase())).replace('{city}',encodeURIComponent(p.city||'')))}">Chercher mon nom</a></td></tr>`).join('')}</table></div>
+ <div class="card"><b>3. Coller les URLs trouvées</b><textarea id="pasteBox" rows="6" placeholder="https://…"></textarea><p><button class="p" id="pasteBtn">Classer ces URLs</button></p></div>
+ <div class="card"><b>Test d’un mot de passe (k-anonymat : seuls 5 caractères de son hash SHA-1 sont envoyés)</b><div class="row"><input id="pw" type="password" style="max-width:260px" autocomplete="off"><button id="pwb" onclick="pwTest()">Tester</button><span id="pwr"></span></div></div>`}
+async function pwTest(){try{const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(pw.value)),h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+ const t=await (await fetch('https://api.pwnedpasswords.com/range/'+h.slice(0,5),{referrerPolicy:'no-referrer'})).text();const m=t.split('\n').find(l=>l.startsWith(h.slice(5)));
+ pwr.innerHTML=m?`<span class="bad">⚠️ vu ${parseInt(m.split(':')[1])} fois dans des fuites : changez-le</span>`:'<span class="ok">✅ absent des fuites connues</span>';pw.value=''}catch(e){pwr.innerHTML='<span class="bad">échec : '+esc(e.message)+'</span>'}}
+
+// ------------ Appels (post-Bloctel) + analyse CSV locale
+function calls(){bind=()=>{csv.onchange=async()=>{const rows=(await csv.files[0].text()).split(/\r?\n/).map(l=>l.split(/[,;]/)).filter(r=>r.length>1);callOut.innerHTML=analyse(rows)}};
+ return `<div class="card"><b>Depuis le 11/08/2026 : Bloctel a fermé, le démarchage sans consentement préalable est interdit</b>
+ <ol><li>Pendant l’appel : « Je n’ai donné aucun consentement, je retire tout consentement et j’exerce mon droit d’opposition (art. 21 RGPD). Quelle est l’origine de mon numéro ? »</li>
+ <li>Exigez la <b>preuve du consentement</b> par écrit à l’entreprise (un contrat conclu après un appel non conforme est nul).</li>
+ <li>Signalez sur <a href="https://signal.conso.gouv.fr" target="_blank" rel="noopener">signal.conso.gouv.fr</a> et par SMS « SPAM » au 33700 ; plainte <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener">CNIL</a> sans réponse sous 1 mois.</li>
+ <li>Bloquez : importez le .vcf généré ci-dessous ; iOS « Silence des numéros inconnus », Android « Appelants inconnus ».</li>
+ <li>Cause racine : se retirer des annuaires/courtiers (onglets Recherche et Résultats).</li></ol></div>
+ <div class="card"><b>Analyser mon journal d’appels (CSV : numéro,date ISO,durée_s — traité dans votre navigateur)</b><p><input type="file" id="csv" accept=".csv,.txt"></p><div id="callOut"></div></div>`}
+function analyse(rows){const PRE=['0162','0163','0270','0271','0377','0378','0424','0425','0568','0569','0948','0949'],st={};
+ rows.forEach(r=>{let n=r[0].replace(/[^\d+]/g,'');if(n.startsWith('+33'))n='0'+n.slice(3);if(!/\d{6}/.test(n))return;const s=st[n]??={n:0,short:0,odd:0};s.n++;
+  const d=new Date(r[1]);if(!isNaN(d)&&(d.getHours()<10||d.getHours()>=20||d.getDay()%6==0))s.odd++;if(+r[2]<15)s.short++});
+ const out=Object.entries(st).map(([n,s])=>{let sc=0,w=[];if(PRE.some(p=>n.startsWith(p))){sc+=3;w.push('préfixe ARCEP réservé au démarchage')}if(/^08\d{8}$/.test(n)){sc+=3;w.push('numéro spécial')}
+  if(s.n>=2){sc+=2;w.push(s.n+' appels')}if(s.odd){sc+=1;w.push(s.odd+' hors horaires')}return[sc,n,w.join(' ; ')]}).filter(x=>x[0]>=2).sort((a,b)=>b[0]-a[0]);
+ if(!out.length)return'<p class="l">Aucun numéro suspect détecté.</p>';
+ const vcf=out.map(([,n])=>`BEGIN:VCARD\nVERSION:3.0\nFN:SPAM ${n}\nN:SPAM;${n};;;\nTEL;TYPE=CELL:${n}\nEND:VCARD`).join('\n');
+ return `<table>${out.map(([s,n,w])=>`<tr><td>${esc(n)}</td><td>score ${s}</td><td class="l">${esc(w)}</td></tr>`).join('')}</table>
+ <p class="l">Liste à bloquer (copiez-la ; collez dans un fichier .vcf à importer dans vos contacts, ou bloquez-les un par un) :</p><textarea readonly rows="5" onclick="this.select()">${esc(out.map(x=>x[1]).join("\n"))}</textarea><details><summary class="l">Version .vcf</summary><textarea readonly rows="6" onclick="this.select()">${esc(vcf)}</textarea></details>`}
+
+// ------------ Profil / protégés / données
+function prof(){const p=S.profile||{first_name:'',last_name:'',city:'',emails:[],phones:[],addresses:[]};
+ bind=()=>{saveP.onclick=()=>{const g=k=>document.getElementById('p_'+k).value,m=k=>g(k).split('\n').map(x=>x.trim()).filter(Boolean);
+  S.profile={first_name:g('first_name').trim(),last_name:g('last_name').trim(),city:g('city').trim(),emails:m('emails'),phones:m('phones'),addresses:m('addresses')};save();saveP.textContent='Enregistré ✓'};
+  sendP.onclick=async()=>{if(!S.profile){sendState.textContent='Enregistrez d’abord le profil.';return}if(!consent.checked){sendState.textContent='Cochez l’autorisation.';return}
+   try{await setDoc('pg/profile',{...S.profile,consent:true,at:new Date().toISOString()});S.sentAt=new Date().toISOString();save();sendState.textContent='✓ Transmis'}catch(e){sendState.textContent='Échec : '+e.message}};
+  acct.onchange=async()=>{const doms=domainsFrom(await acct.files[0].text());acct.value='';
+   acctOut.innerHTML=`<p><b>${doms.length}</b> domaines détectés. Retirez ceux que vous ne voulez pas protéger, puis validez.</p><textarea id="acctList" rows="8">${esc(doms.join('\n'))}</textarea><p><button class="p" id="acctGo">Protéger ces sites et transmettre la liste</button> <span id="acctSt" class="l"></span></p>`;
+   acctGo.onclick=async()=>{const l=acctList.value.split('\n').map(x=>x.trim()).filter(Boolean);l.forEach(d=>{if(!S.allow.includes(d))S.allow.push(d)});S.allow.forEach(d=>{S.findings.forEach(f=>{if(f.domain==d&&f.status=='new'){f.category='protected';f.status='protected'}})});save();
+    try{await setDoc('pg/accounts',{domains:l,at:new Date().toISOString()});acctSt.textContent='✓ '+l.length+' sites protégés et transmis'}catch(e){acctSt.textContent='Protégés localement ; transmission impossible : '+e.message}}};};
+ const L=(k,l,m)=>`<label>${l}</label>${m?`<textarea id="p_${k}" rows="2" placeholder="un par ligne">${esc((p[k]||[]).join('\n'))}</textarea>`:`<input id="p_${k}" value="${esc(p[k]||'')}">`}`;
+ return `<div class="card"><b>Votre identité</b><p class="l">Enregistrée dans le stockage local de ce navigateur. Elle n’est transmise à Claude que si vous le demandez plus bas (étape 1).</p>
+ ${L('first_name','Prénom')}${L('last_name','Nom')}${L('city','Ville')}${L('emails','Emails',1)}${L('phones','Téléphones (06…, +33…)',1)}${L('addresses','Adresses',1)}<p><button class="p" id="saveP">Enregistrer</button></p></div>
+ <div class="card"><b>1. Transmettre mon profil à Claude</b><p class="l">Pour lancer la vraie recherche sur le web. Les informations ci-dessus sont copiées dans la base privée de cette page, lisible uniquement par Claude pour cette tâche (page visible de vous seul).</p>
+ <label class="row" style="color:var(--ink)"><input type="checkbox" id="consent" style="width:auto"> J’autorise Claude à lire ces informations pour effectuer la recherche et préparer les demandes de suppression.</label>
+ <p><button class="p" id="sendP">Transmettre mon profil</button> <span id="sendState" class="l">${S.sentAt?'✓ Transmis le '+esc(S.sentAt.slice(0,16).replace('T',' ')):''}</span></p></div>
+ <div class="card"><b>2. Protéger mes comptes existants</b><p class="l">Choisissez l’export de votre gestionnaire de mots de passe (CSV de Bitwarden, 1Password, Chrome, Dashlane…). <b>Il est lu uniquement dans votre navigateur : seuls les noms de domaine sont extraits. Mots de passe, identifiants et notes ne sont ni conservés ni envoyés.</b></p>
+ <input type="file" id="acct" accept=".csv,.txt"><div id="acctOut"></div></div>`}
+function allow(){bind=()=>{addAl.onclick=()=>protect(al.value)};return `<div class="card"><b>Sites protégés : aucune demande ne leur sera jamais générée</b>
+ <p class="l">Par défaut : ${LEGIT.join(', ')}. Ajoutez vos banques, employeur, comptes réels…</p><div class="row"><input id="al" placeholder="exemple.com" style="max-width:300px"><button id="addAl">Ajouter</button></div>
+ <p>${S.allow.map(d=>`<span class="tag">${esc(d)} <a href="#" onclick="S.allow=S.allow.filter(x=>x!='${esc(d)}');save();draw();return false">✕</a></span> `).join('')}</p></div>`}
+function data(){bind=()=>{imp.onchange=async()=>{try{S=JSON.parse(await imp.files[0].text());save();view='dash';draw()}catch{alert('Fichier invalide')}};
+ impb.onclick=()=>{try{S=JSON.parse(impt.value);save();view='dash';draw()}catch{alert('Texte invalide')}};wipe.onclick=()=>{try{localStorage.removeItem(KEY)}catch{};S={profile:null,allow:[],findings:[],sources:[],nid:1};view='prof';draw()}};
+ return `<div class="card"><b>Sauvegarde</b><label>Exporter : copiez ce texte</label><textarea readonly rows="4" onclick="this.select()">${esc(JSON.stringify(S))}</textarea>
+ <label>Importer : choisissez un fichier .json ou collez le texte</label><input type="file" id="imp" accept=".json"><textarea id="impt" rows="3" placeholder="coller ici"></textarea><p><button id="impb">Importer le texte collé</button></p><p><button id="wipe">Tout effacer</button></p></div>`}
+draw();
+</script></body></html>
