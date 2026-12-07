@@ -12,6 +12,9 @@ def dom(u):
 
 def load():
     items = json.loads((Path(__file__).parent.parent / "brokers.json").read_text(encoding="utf-8"))["brokers"]
+    fr = Path(__file__).parent.parent / "brokers_fr.json"
+    if fr.exists():   # liste préventive FR/UE (preventive:true)
+        items = items + json.loads(fr.read_text(encoding="utf-8")).get("brokers", [])
     for p in (HOME / "registry-extra.json", os.environ.get("PG_EXTRA_REGISTRY")):
         if p and Path(p).exists():
             items = items + json.loads(Path(p).read_text(encoding="utf-8"))

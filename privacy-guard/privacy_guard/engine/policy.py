@@ -10,6 +10,11 @@ REVIEW = {"people_search", "leak_paste", "unknown"}   # jamais sans approbation 
 LEADGEN = re.compile(r"(kaspr|lusha|zoominfo|apollo|rocketreach|signalhire|contactout|leadiq|societeinfo|pappers|societe\.com|verif\.com)", re.I)
 
 
+# Registres publics à base légale : effacement impossible, jamais de courrier (mentionnés comme « non supprimables » dans le rapport).
+NON_DELETABLE = {"infogreffe.fr", "inpi.fr", "bodacc.fr", "data.inpi.fr", "service-public.fr", "legifrance.gouv.fr", "insee.fr", "data.gouv.fr",
+                 "journal-officiel.gouv.fr", "matchid.io", "justice.fr", "cadastre.gouv.fr"}
+
+
 def _user_protections():
     """~/.privacy-guard/protections.json = copie locale du doc pg/protections {offCategories:[...], extra:[...]}."""
     try:
@@ -45,13 +50,16 @@ def approvals():
         return {}
 
 
-def may_send(domain, broker=None, contact=None):
+def may_send(domain, broker=None, contact=None, kind="request"):
     """Envoi réel autorisé UNIQUEMENT si : approbation finale (method=='engine', final==True), domaine non protégé, et
     - domaine listé dans approvals.domains, OU
     - approvals.auto==True ET courtier du registre dont le contact est verified:true ET le courrier part à CE contact vérifié (jamais un email deviné)."""
     a = approvals()
     if not (a.get("final") is True and a.get("method") == "engine") or is_protected(domain, []):
         return False
+    if kind == "preventive":   # courrier préventif : approvals.preventive==true ET contact vérifié envoyé à CE contact, jamais via une simple liste de domaines
+        return bool(a.get("preventive") is True and broker and broker.get("preventive") and registry.verified_source(broker)
+                    and broker.get("email") and contact == broker["email"] and domain not in NON_DELETABLE)
     if domain in set(a.get("domains", [])):
         return True
     return bool(a.get("auto") is True and broker and registry.verified_source(broker) and broker.get("email") and contact == broker["email"])

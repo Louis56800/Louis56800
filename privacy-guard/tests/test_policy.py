@@ -33,6 +33,19 @@ M = [
  ("domaine protégé", ap({**E, "auto": True}, "google.com", b, "privacy@kaspr.io"), False),
  ("domaine approuvé explicitement", ap({**E, "domains": ["kaspr.io"]}, "kaspr.io", None, None), True),
 ]
+pb = {"email": "dpo@acme.com", "website": "https://acme.com", "source": "registre importé", "verified": False, "preventive": True}
+HOME.mkdir(parents=True, exist_ok=True); (HOME / "mx_cache.json").write_text(json.dumps({"acme.com": True, "google.com": True, "infogreffe.fr": True}))   # MX simulé via le cache
+P = [
+ ("préventif : approvals.preventive absent", ap({**E, "auto": True}, "acme.com", pb, "dpo@acme.com", "preventive"), False),
+ ("préventif autorisé", ap({**E, "preventive": True}, "acme.com", pb, "dpo@acme.com", "preventive"), True),
+ ("préventif : mauvais contact", ap({**E, "preventive": True}, "acme.com", pb, "x@acme.com", "preventive"), False),
+ ("préventif : non final", ap({"final": False, "method": "engine", "preventive": True}, "acme.com", pb, "dpo@acme.com", "preventive"), False),
+ ("préventif : entrée non préventive", ap({**E, "preventive": True}, "acme.com", {**pb, "preventive": False}, "dpo@acme.com", "preventive"), False),
+ ("préventif : domaine protégé", ap({**E, "preventive": True}, "google.com", {**pb, "website": "google.com", "email": "dpo@google.com"}, "dpo@google.com", "preventive"), False),
+ ("préventif : registre public non supprimable", ap({**E, "preventive": True}, "infogreffe.fr", {**pb, "website": "infogreffe.fr", "email": "dpo@infogreffe.fr"}, "dpo@infogreffe.fr", "preventive"), False),
+ ("domaines cochés ne suffisent pas au préventif", ap({**E, "domains": ["acme.com"]}, "acme.com", pb, "dpo@acme.com", "preventive"), False),
+]
+M += P
 bad = [n for n, got, exp in V + M if got is not exp]
 for n, got, exp in V + M: print(("PASS " if got is exp else "FAIL ") + n)
 print("ALL PASS" if not bad else "SOME FAILED"); sys.exit(1 if bad else 0)

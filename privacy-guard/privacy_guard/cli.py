@@ -252,6 +252,7 @@ def cmd_cycle(a):
     ap = policy.approvals()
     live = bool(ap.get("final") is True and ap.get("method") == "engine" and (ap.get("auto") or ap.get("domains")))
     stats = pipeline.run(prof.load(), hours=a.hours, auto=live, send=live)
+    stats.update(pipeline.preventive(__import__("privacy_guard.engine.store", fromlist=["conn"]).conn(), prof.load(), bool(ap.get("preventive") and live)))
     t = report.targets()
     open(a.out_dir.rstrip("/") + "/targets.json", "w", encoding="utf-8").write(json.dumps(t, ensure_ascii=False))
     open(a.out_dir.rstrip("/") + "/outbox.json", "w", encoding="utf-8").write(json.dumps(outbox.document(), ensure_ascii=False))   # → pg/outbox

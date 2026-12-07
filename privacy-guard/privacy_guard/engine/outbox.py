@@ -22,7 +22,7 @@ def document(c=None):
     items = []
     for r in c.execute("SELECT * FROM outbox WHERE state='pending' ORDER BY created"):
         b = registry.find(r["domain"], reg)
-        if not policy.may_send(r["domain"], b, r["to_addr"]):   # approbation retirée / domaine devenu protégé depuis : on retient
+        if not policy.may_send(r["domain"], b, r["to_addr"], "preventive" if r["kind"] == "preventive" else "request"):   # approbation retirée / domaine devenu protégé depuis : on retient
             continue
         items.append(dict(id=r["id"], domain=r["domain"], to=r["to_addr"], subject=r["subject"], body=r["body"], kind=r["kind"]))
     return {"updated": store.iso(store.now()), "items": items}

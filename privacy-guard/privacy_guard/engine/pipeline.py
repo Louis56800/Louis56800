@@ -205,3 +205,25 @@ def recheck(c, profile, send, log):
             outbox.queue(c, r["domain"], r["contact"], subject, body, "reminder", [r["id"]])
         c.execute("UPDATE exposures SET status='persistent',attempts=attempts+1,next_check=? WHERE id=?", (store.iso(store.now() + dt.timedelta(days=RESEND_DAYS)), r["id"])); st["relances"] += 1
     return st
+
+
+PREVENTIVE_GAP_DAYS = 60
+
+
+def preventive(c, profile, send, log=print):
+    """Demandes PRÉVENTIVES (type Incogni) : un courrier par courtier de brokers_fr.json, jamais de doublon sous 60 jours.
+    Mise en file UNIQUEMENT si may_send(kind='preventive') ; sinon rien ne part (comptage des courtiers éligibles seulement)."""
+    st = Counter(); allow = [r["domain"] for r in c.execute("SELECT domain FROM allow")]
+    since = store.iso(store.now() - dt.timedelta(days=PREVENTIVE_GAP_DAYS))
+    for b in registry.load():
+        if not b.get("preventive"): continue
+        d = next(iter(sorted(registry.domains_of(b))), None); to = b.get("email")
+        if not d or not to or policy.is_protected(d, allow) or d in policy.NON_DELETABLE or not registry.verified_source(b): st["prev_sans_contact_verifie"] += 1; continue
+        if c.execute("SELECT 1 FROM outbox WHERE domain=? AND kind='preventive' AND state IN ('pending','sent') AND created>?", (d, since)).fetchone(): continue
+        st["prev_eligibles"] += 1
+        if send and policy.may_send(d, b, to, "preventive"):
+            lang = b.get("lang") or ("fr" if b.get("country") == "FR" else "en")
+            subject, body = templates.render(profile, lang if lang in ("fr", "en") else "en", preventive=True)
+            if outbox.queue(c, d, to, subject, body, "preventive", []): st["prev_en_file"] += 1; log(f"  → préventif en file : {d}")
+    c.commit()
+    return st

@@ -54,7 +54,50 @@ Sincerely,
 """
 
 
-def render(profile, lang="fr"):
+FR_PREV = """Objet : Demande préventive — accès (art. 15), effacement (art. 17), opposition à la prospection (art. 21) — RGPD
+
+Madame, Monsieur, Délégué à la protection des données,
+
+Je ne sais pas si vous traitez des données me concernant. Sur le fondement du RGPD, je vous demande :
+1. (art. 15) de me confirmer si vous traitez des données personnelles me concernant, et le cas échéant d'en fournir une copie, de préciser leur origine (source), leurs finalités et les destinataires ;
+2. (art. 17) d'effacer l'ensemble de ces données, et de ne pas en recréer ;
+3. (art. 21) de cesser toute prospection, vente, location ou partage de ces données ;
+4. (art. 19) de notifier cet effacement aux destinataires auxquels vous les avez communiquées.
+
+Identifiants permettant de me retrouver :
+{identifiers}
+
+Si vous ne détenez aucune donnée me concernant, merci de me le confirmer. Conformément à l'article 12.3, je vous remercie de me répondre sous un mois. Si vous avez un doute raisonnable sur mon identité, indiquez-moi le moyen le moins intrusif de la confirmer ; je ne joindrai pas de pièce d'identité sans demande motivée.
+
+À défaut de réponse satisfaisante, je saisirai la CNIL ou l'autorité de contrôle compétente.
+
+Cordialement,
+{full_name}
+"""
+
+EN_PREV = """Subject: Preventive request — access (Art. 15), erasure (Art. 17), objection to marketing (Art. 21) — GDPR
+
+Dear Data Protection Officer,
+
+I do not know whether you process data about me. Under the GDPR, I request that you:
+1. (Art. 15) confirm whether you process personal data about me and, if so, provide a copy and state its source, purposes and recipients;
+2. (Art. 17) erase all such data and not recreate it;
+3. (Art. 21) stop any marketing, sale, rental or sharing of this data;
+4. (Art. 19) notify the recipients of this erasure.
+
+Identifiers to locate my records:
+{identifiers}
+
+If you hold no data about me, please confirm this. Per Article 12(3), please reply within one month. If you have reasonable doubts about my identity, tell me the least intrusive way to verify it; I will not attach ID documents unless you justify the request.
+
+Failing a satisfactory answer, I will lodge a complaint with the competent supervisory authority.
+
+Kind regards,
+{full_name}
+"""
+
+
+def render(profile, lang="fr", preventive=False):
     ids = []
     for k, label in (("emails", "Email"), ("phones", "Téléphone" if lang == "fr" else "Phone"),
                      ("addresses", "Adresse" if lang == "fr" else "Address")):
@@ -64,7 +107,7 @@ def render(profile, lang="fr"):
         ids.append(f"  - {'Autre nom' if lang == 'fr' else 'Also known as'} : {n}")
     if profile.get("birthdate"):
         ids.append(f"  - {'Date de naissance' if lang == 'fr' else 'Date of birth'} : {profile['birthdate']}")
-    t = {"fr": FR, "en": EN, "ccpa": CCPA}[lang]
+    t = ({"fr": FR_PREV, "en": EN_PREV, "ccpa": EN_PREV} if preventive else {"fr": FR, "en": EN, "ccpa": CCPA})[lang]
     full = f"{profile['first_name']} {profile['last_name']}"
     body = t.format(identifiers="\n".join(ids), full_name=full)
     subject, _, rest = body.partition("\n\n")
