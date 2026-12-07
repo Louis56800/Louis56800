@@ -65,4 +65,22 @@ def targets():
         if d in done or policy.is_protected(d, allow) or not b: continue
         items.append(dict(domain=d, name=b.get("name", d), category="broker", pages=0, contact=b.get("email", ""), verified=registry.verified_source(b),
                           status="angle mort", blind=True, blocked_pages=r["n"], reason=r["reason"]))
+    # liste préventive FR/UE (brokers_fr.json) : un item par courtier, statut selon la file d'envoi ; angles morts du fichier ajoutés
+    import json as _json
+    from pathlib import Path as _P
+    sent = {r["domain"] for r in c.execute("SELECT domain FROM outbox WHERE kind='preventive' AND state='sent'")}
+    have = {i["domain"]: i for i in items}
+    for b in reg:
+        if not b.get("preventive"): continue
+        d = sorted(registry.domains_of(b))[0] if registry.domains_of(b) else None
+        if not d or policy.is_protected(d, allow): continue
+        if d in have: have[d]["preventive"] = True; continue
+        items.append(dict(domain=d, name=b.get("name", d), category=b.get("category", ""), pages=0, contact=b.get("email", ""), verified=registry.verified_source(b),
+                          status="demandé" if d in sent else "à demander", preventive=True))
+    try:
+        for bl in _json.loads((_P(__file__).parent.parent / "brokers_fr.json").read_text(encoding="utf-8")).get("angles_morts", []):
+            if bl["domain"] not in have and not any(i["domain"] == bl["domain"] for i in items):
+                items.append(dict(domain=bl["domain"], name=bl["name"], category="préventif", pages=0, contact="", verified=False, status="angle mort", preventive=True, blind=True, reason=bl["reason"]))
+    except Exception:
+        pass
     return {"updated": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), "items": items}

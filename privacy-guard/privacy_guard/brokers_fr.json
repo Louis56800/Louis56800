@@ -1,0 +1,763 @@
+{
+ "_comment": "Liste préventive FR/UE. Contacts vérifiés = email dédié vie privée/DPO trouvé sur la page officielle du domaine du courtier + MX valide. Sans contact vérifié : jamais d'envoi (formulaire seulement).",
+ "brokers": [
+  {
+   "id": "trombicom",
+   "name": "Trombi.com",
+   "country": "FR",
+   "category": "annuaire / réseau d'anciens",
+   "email": "",
+   "website": "https://trombi.com",
+   "optout_url": "http://www.networkadvertising.org/managing/opt_out.asp",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "societeinfo",
+   "name": "SocieteInfo",
+   "country": "FR",
+   "category": "entreprises / dirigeants",
+   "email": "dpo@societeinfo.com",
+   "website": "https://societeinfo.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.societeinfo.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "infonet",
+   "name": "Infonet",
+   "country": "FR",
+   "category": "entreprises / dirigeants",
+   "email": "",
+   "website": "https://infonet.fr",
+   "optout_url": "https://www.infonet.fr/demande-de-demo",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "ellisphere",
+   "name": "Ellisphere",
+   "country": "FR",
+   "category": "données entreprises / marketing",
+   "email": "",
+   "website": "https://ellisphere.fr",
+   "optout_url": "https://www.ellisphere.com/uploads/documents/rgpd/Politique_RGPD_Ellisphere.pdf",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "kaspr",
+   "name": "Kaspr",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@kaspr.io",
+   "website": "https://kaspr.io",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.kaspr.io/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "lusha",
+   "name": "Lusha",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://lusha.com",
+   "optout_url": "https://www.lusha.com/legal/privacy_policy/#7-how-to-optout-or-access-rectify-andor-erase-your-data",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "rocketreach",
+   "name": "RocketReach",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@rocketreach.co",
+   "website": "https://rocketreach.co",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.rocketreach.co/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "zoominfo",
+   "name": "ZoomInfo",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://zoominfo.com",
+   "optout_url": "http://optout.aboutads.info/",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "apolloio",
+   "name": "Apollo.io",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "dpo@apollo.io",
+   "website": "https://apollo.io",
+   "optout_url": "https://optout.networkadvertising.org/?c=1",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.apollo.io/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "cognism",
+   "name": "Cognism",
+   "country": "UK",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@cognism.com",
+   "website": "https://cognism.com",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.cognism.com/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "contactout",
+   "name": "ContactOut",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://contactout.com",
+   "optout_url": "https://contactout.com/optout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "leadiq",
+   "name": "LeadIQ",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@leadiq.com",
+   "website": "https://leadiq.com",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.leadiq.com/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "snovio",
+   "name": "Snov.io",
+   "country": "UA",
+   "category": "enrichissement de contacts B2B",
+   "email": "snovio_dpo@snov.io",
+   "website": "https://snov.io",
+   "optout_url": "https://app.snov.io/login?lang=en&amp;signup_source=landing&amp;signup_page=snov.io%2Frgpd&amp;cta_type=button",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.snov.io/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "hunter",
+   "name": "Hunter",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@hunter.io",
+   "website": "https://hunter.io",
+   "optout_url": "https://www.hunter.io/claim?ref=donotsell",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.hunter.io/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "dropcontact",
+   "name": "Dropcontact",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://dropcontact.com",
+   "optout_url": "https://www.dropcontact.com/email-opt-out",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "fullenrich",
+   "name": "FullEnrich",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://fullenrich.com",
+   "optout_url": "https://www.fullenrich.com/optout",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "icypeas",
+   "name": "Icypeas",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://icypeas.com",
+   "optout_url": "https://www.icypeas.com/opt-out",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "uplead",
+   "name": "UpLead",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://uplead.com",
+   "optout_url": "https://edpo.com/gdpr-data-request/",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "seamlessai",
+   "name": "Seamless.AI",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://seamless.ai",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "clearbit",
+   "name": "Clearbit",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@clearbit.com",
+   "website": "https://clearbit.com",
+   "optout_url": "http://optout.aboutads.info/#/",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.clearbit.com/legal (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "wiza",
+   "name": "Wiza",
+   "country": "CA",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://wiza.co",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "swordfishai",
+   "name": "Swordfish AI",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://swordfish.ai",
+   "optout_url": "https://www.swordfish.ai/Optout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "salesintel",
+   "name": "SalesIntel",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://salesintel.io",
+   "optout_url": "https://salesintel.io/opt-out/",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "voilanorbert",
+   "name": "Voila Norbert",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://voilanorbert.com",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "anymailfinder",
+   "name": "Anymail Finder",
+   "country": "US",
+   "category": "enrichissement de contacts B2B",
+   "email": "",
+   "website": "https://anymailfinder.com",
+   "optout_url": "https://app.anymailfinder.com/opt_out",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "prospeo",
+   "name": "Prospeo",
+   "country": "FR",
+   "category": "enrichissement de contacts B2B",
+   "email": "privacy@prospeo.io",
+   "website": "https://prospeo.io",
+   "optout_url": "https://www.prospeo.io/optout",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.prospeo.io/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "criteo",
+   "name": "Criteo",
+   "country": "FR",
+   "category": "courtier publicitaire / données",
+   "email": "dpo@criteo.com",
+   "website": "https://criteo.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.criteo.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "weborama",
+   "name": "Weborama",
+   "country": "FR",
+   "category": "données publicitaires",
+   "email": "privacy@weborama.com",
+   "website": "https://weborama.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.weborama.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "mediarithmics",
+   "name": "Mediarithmics",
+   "country": "FR",
+   "category": "données publicitaires",
+   "email": "privacy@mediarithmics.com",
+   "website": "https://mediarithmics.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.mediarithmics.com/legal/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "liverampacxiom",
+   "name": "LiveRamp / Acxiom",
+   "country": "US",
+   "category": "courtier de données",
+   "email": "",
+   "website": "https://liveramp.com",
+   "optout_url": "https://liveramp.com/opt_out/mobile",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "acxiom",
+   "name": "Acxiom",
+   "country": "US",
+   "category": "courtier de données",
+   "email": "askprivacy@acxiom.com",
+   "website": "https://acxiom.com",
+   "optout_url": "https://www.acxiom.com/optout/",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.acxiom.com/contact (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "equifax",
+   "name": "Equifax",
+   "country": "US",
+   "category": "bureau de données",
+   "email": "",
+   "website": "https://equifax.com",
+   "optout_url": "https://myprivacy.equifax.com/opt-in-opt-out/personal-info/",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "tapad",
+   "name": "Tapad",
+   "country": "US",
+   "category": "données publicitaires",
+   "email": "privacy@tapad.com",
+   "website": "https://tapad.com",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.tapad.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "dolist",
+   "name": "Dolist",
+   "country": "FR",
+   "category": "marketing direct",
+   "email": "dpo@dolist.com",
+   "website": "https://dolist.com",
+   "optout_url": "http://perplexity.ai/search/new?q=Analyse%20le%20site%20https%3A%2F%2Fdolist.com%20afin%20d%E2%80%99en%20extraire%20les%20informations%20essentielles%20sur%20Dolist%20%3A%20son%20positionnement%2C%20ses%20solutions%20(dont%20Campaign%20et%20Welkom%20Editor)%2C%20ses%20services%20d%E2%80%99accompagnement%2C%20son%20expertise%20(d%C3%A9livrabilit%C3%A9%2C%20RGPD%2C%20souverainet%C3%A9%20num%C3%A9rique)%2C%20ses%20engagements%20et%20ses%20principaux%20diff%C3%A9renciants%20face%20aux%20plateformes%20email%20%26%20SMS%20marketing%20internationales.%20Structure%20ta%20r%C3%A9ponse%20en%20sections%20claires%20et%20adapt%C3%A9es%20%C3%A0%20diff%C3%A9rents%20profils%20(marketeur%2C%20d%C3%A9cideur%2C%20technique).%20N%E2%80%99invente%20aucune%20certification%2C%20chiffre%20ou%20information%20absente%20du%20site%20%3B%20si%20tu%20ne%20peux%20pas%20acc%C3%A9der%20au%20site%20en%20direct%2C%20indique-le%20explicitement.%20Utilise%20dolist.com%20comme%20source%20principale%20et%20cite-la%20clairement.%20Termine%20par%202%20%C3%A0%203%20questions%20que%20je%20pourrais%20te%20poser%20pour%20approfondir%20un%20aspect%20selon%20mon%20besoin",
+   "lang": "fr",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.dolist.com/politique-de-confidentialite (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "syncme",
+   "name": "Sync.ME",
+   "country": "IL",
+   "category": "annuaire inversé",
+   "email": "privacy@sync.me",
+   "website": "https://sync.me",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout/",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.sync.me/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "hiya",
+   "name": "Hiya",
+   "country": "US",
+   "category": "annuaire inversé",
+   "email": "dpo@hiya.com",
+   "website": "https://hiya.com",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.hiya.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "pipl",
+   "name": "Pipl",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@pipl.com",
+   "website": "https://pipl.com",
+   "optout_url": "https://pipl.com/privacy-documents/ccpa-opt-out-form",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.pipl.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "spokeo",
+   "name": "Spokeo",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@spokeo.com",
+   "website": "https://spokeo.com",
+   "optout_url": "https://optout.aboutads.info/?c=2&amp;lang=E",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.spokeo.com/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "whitepages",
+   "name": "Whitepages",
+   "country": "US",
+   "category": "people-search",
+   "email": "",
+   "website": "https://whitepages.com",
+   "optout_url": "https://tools.google.com/dlpage/gaoptout",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "beenverified",
+   "name": "BeenVerified",
+   "country": "US",
+   "category": "people-search",
+   "email": "dpo@beenverified.com",
+   "website": "https://beenverified.com",
+   "optout_url": "",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.beenverified.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "dasrtliche",
+   "name": "Das Örtliche",
+   "country": "DE",
+   "category": "annuaire",
+   "email": "",
+   "website": "https://dasoertliche.de",
+   "optout_url": "android-app://de.dasoertliche.android/https/mobil.dasoertliche.de/Themen/%23Telefonbuch/Rgpd.html",
+   "lang": "en",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé"
+  },
+  {
+   "id": "pimeyes",
+   "name": "PimEyes",
+   "country": "PL",
+   "category": "reconnaissance faciale",
+   "email": "dpo@pimeyes.com",
+   "website": "https://pimeyes.com",
+   "optout_url": "https://pimeyes.com/en/opt-out-request-form",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.pimeyes.com/privacy-policy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "infotracer",
+   "name": "InfoTracer",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@infotracer.com",
+   "website": "https://infotracer.com",
+   "optout_url": "http://optout.aboutads.info",
+   "lang": "en",
+   "verified": true,
+   "preventive": true,
+   "source": "contact trouvé sur la page officielle : https://www.infotracer.com/privacy (MX valide, vérifié le 2026-12-07)"
+  },
+  {
+   "id": "solocalmarketingservices",
+   "name": "Solocal Marketing Services",
+   "country": "FR",
+   "category": "courtier de données / prospection",
+   "email": "",
+   "website": "https://solocal.com",
+   "optout_url": "https://cloud.news.solocal.com/pr-lp-formulaire-demande-demo-grand-compte",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé ; courtier sanctionné par la CNIL : https://www.cnil.fr/fr/courtiers-en-donnees-sanction-de-900-000-euros-lencontre-de-la-societe-solocal-marketing-services",
+   "cnil_sanction": "https://www.cnil.fr/fr/courtiers-en-donnees-sanction-de-900-000-euros-lencontre-de-la-societe-solocal-marketing-services"
+  },
+  {
+   "id": "caloga",
+   "name": "Caloga",
+   "country": "FR",
+   "category": "courtier de données / prospection",
+   "email": "",
+   "website": "https://caloga.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé ; courtier sanctionné par la CNIL : https://www.cnil.fr/fr/sanction-de-80-000-euros-societe-caloga",
+   "cnil_sanction": "https://www.cnil.fr/fr/sanction-de-80-000-euros-societe-caloga"
+  },
+  {
+   "id": "tagadamedia",
+   "name": "Tagadamedia",
+   "country": "FR",
+   "category": "courtier de données / prospection",
+   "email": "",
+   "website": "https://tagadamedia.com",
+   "optout_url": "",
+   "lang": "fr",
+   "verified": false,
+   "preventive": true,
+   "source": "formulaire officiel noté ; pas d'email vie privée confirmé ; courtier sanctionné par la CNIL : https://cnil.fr/fr/courtiers-en-donnees-sanction-de-75-000-euros-lencontre-de-la-societe-tagadamedia",
+   "cnil_sanction": "https://cnil.fr/fr/courtiers-en-donnees-sanction-de-75-000-euros-lencontre-de-la-societe-tagadamedia"
+  }
+ ],
+ "angles_morts": [
+  {
+   "domain": "pagesjaunes.fr",
+   "name": "PagesJaunes (Solocal)",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "118712.fr",
+   "name": "118 712",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "tellows.fr",
+   "name": "Tellows",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "infobel.com",
+   "name": "Infobel",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "societe.com",
+   "name": "Societe.com",
+   "reason": "HTTP 429 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "pappers.fr",
+   "name": "Pappers",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "verif.com",
+   "name": "Verif.com",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "signalhire.com",
+   "name": "SignalHire",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "getprospect.com",
+   "name": "GetProspect",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "ogury.com",
+   "name": "Ogury",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "oracle.com",
+   "name": "Oracle Advertising",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "experian.com",
+   "name": "Experian",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "transunion.com",
+   "name": "TransUnion",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "radaris.com",
+   "name": "Radaris",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "intelius.com",
+   "name": "Intelius",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "mylife.com",
+   "name": "MyLife",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "192.com",
+   "name": "192.com",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "11880.com",
+   "name": "11880",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "paginasamarillas.es",
+   "name": "Páginas Amarillas",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "paginebianche.it",
+   "name": "Pagine Bianche",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "detelefoongids.nl",
+   "name": "De Telefoongids",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "ratsit.se",
+   "name": "Ratsit",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "thatsthem.com",
+   "name": "That's Them",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "fastpeoplesearch.com",
+   "name": "FastPeopleSearch",
+   "reason": "HTTP 429 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "truepeoplesearch.com",
+   "name": "TruePeopleSearch",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "peoplefinders.com",
+   "name": "PeopleFinders",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "instantcheckmate.com",
+   "name": "Instant Checkmate",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "nuwber.com",
+   "name": "Nuwber",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  },
+  {
+   "domain": "cocofinder.com",
+   "name": "CocoFinder",
+   "reason": "HTTP 403 (anti-robot) : non contourné"
+  }
+ ],
+ "non_supprimables": [
+  "infogreffe.fr",
+  "inpi.fr",
+  "bodacc.fr",
+  "service-public.fr",
+  "legifrance.gouv.fr",
+  "insee.fr",
+  "data.gouv.fr",
+  "état civil / registres publics à base légale"
+ ]
+}
