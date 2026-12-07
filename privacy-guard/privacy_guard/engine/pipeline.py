@@ -32,7 +32,7 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
         res, err = None, None
         for p in live:
             try:
-                res = p.search(q); c.execute("INSERT INTO provider_health(provider,ok) VALUES(?,1) ON CONFLICT(provider) DO UPDATE SET ok=ok+1", (p.name,)); fails[p.name] = 0; break
+                res = p.search(*_split(q)); c.execute("INSERT INTO provider_health(provider,ok) VALUES(?,1) ON CONFLICT(provider) DO UPDATE SET ok=ok+1", (p.name,)); fails[p.name] = 0; break
             except Exception as e:
                 err = f"{p.name}: {str(e)[:120]}"; fails[p.name] += 1
                 c.execute("INSERT INTO provider_health(provider,fail,last_error) VALUES(?,1,?) ON CONFLICT(provider) DO UPDATE SET fail=fail+1,last_error=?", (p.name, err, err))
@@ -69,6 +69,12 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
     stats.update(recheck(c, profile, send, log))
     c.commit()
     return dict(stats)
+
+
+def _split(q):
+    """'requête||p2' → ('requête', 2) : pagination encodée dans la clé de reprise."""
+    base, _, pg = q.partition("||p")
+    return base, int(pg or 1)
 
 
 def contact_for(b, domain):

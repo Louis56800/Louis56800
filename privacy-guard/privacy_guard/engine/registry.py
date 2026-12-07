@@ -38,15 +38,15 @@ def find(domain, reg):
 def import_csv(path):
     """Importe un CSV de registre (ex. registre des courtiers CalPrivacy) : détecte les colonnes nom / site / email / opt-out."""
     rows = list(csv.DictReader(open(path, newline="", encoding="utf-8-sig")))
-    col = lambda r, *keys: next((r[k].strip() for k in r if k and any(x in k.lower() for x in keys) and r[k] and r[k].strip()), "")
+    col = lambda r, *keys: next((r[k].strip() for k in r if k and any(x in k.lower() for x in keys) and not k.lower().startswith(("requests", "if the", "the data")) and r[k] and r[k].strip()), "")
     out = []
     for r in rows:
-        name, site = col(r, "name"), col(r, "website", "url", "site")
+        name, site = col(r, "name"), col(r, "primary website", "website", "url", "site")
         email = col(r, "email", "e-mail")
         if not name or not (site or email):
             continue
         out.append({"id": re.sub(r"[^a-z0-9]+", "", name.lower())[:24], "name": name, "country": "US", "category": "courtier de données",
-                    "email": email if "@" in email else "", "website": site, "optout_url": col(r, "opt-out", "optout", "delete"),
+                    "email": email if "@" in email else "", "website": site, "optout_url": col(r, "exercise", "opt-out", "optout"),
                     "lang": "ccpa", "verified": False, "source": "registre importé"})
     ensure_home()
     p = HOME / "registry-extra.json"
