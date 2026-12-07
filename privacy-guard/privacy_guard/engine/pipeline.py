@@ -9,21 +9,44 @@ MAX_PAGES_PER_DOMAIN = 6
 RESEND_DAYS, RECHECK_DAYS = 30, 30
 
 
+def _progress(state="running", phase="search", done=0, total=0, confirmed=0, started="", note=""):
+    """~/.privacy-guard/progress.json (lu par le tableau de bord). La note ne doit contenir AUCUNE donnée personnelle."""
+    import json
+    from ..profile import HOME, ensure_home
+    ensure_home()
+    f = HOME / "progress.json"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dict(state=state, phase=phase, done=done, total=total, confirmed=confirmed, started=started,
+                                   updated=store.iso(store.now()), note=note), ensure_ascii=False), encoding="utf-8")
+    tmp.replace(f)
+
+
+def _note(q):
+    m = __import__("re").match(r"site:([\w.-]+) ", q)
+    return f"Recherche sur les annuaires et courtiers ({m.group(1)})" if m else "Recherche des identifiants (pages web, annuaires inversés, fuites)"
+
+
 def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None, log=print, provs=None):
     c = store.conn(); reg = registry.load()
     allow = [r["domain"] for r in c.execute("SELECT domain FROM allow")]
     rate = float(os.environ.get("PG_RATE", 8)) if rate is None else rate
     stats = Counter()
+    started = store.iso(store.now())
+    _progress("running", "prepare", 0, 0, 0, started, "Préparation du plan de recherche")
     # 1. recherche
     queries = planner.build(profile, reg)
     done = {r["q"] for r in c.execute("SELECT q FROM queries WHERE done_at IS NOT NULL")}
     todo = [q for q in queries if q not in done]
+    ndone0 = len(queries) - len(todo)
+    _progress("running", "search", ndone0, len(queries), 0, started, "Recherche démarrée")
     log(f"Plan : {len(queries)} requêtes, {len(todo)} restantes (reprise automatique).")
     provs = provs or providers.available()
     dead, fails = set(), Counter()
     deadline = time.time() + hours * 3600
     per_domain = Counter(r["domain"] for r in c.execute("SELECT domain FROM exposures"))
     for i, q in enumerate(todo):
+        nconf = c.execute("SELECT COUNT(*) FROM exposures WHERE status IN ('confirmed','review','requested')").fetchone()[0]
+        _progress("running", "search", ndone0 + i, len(queries), nconf, started, _note(q))
         if time.time() > deadline:
             log("Durée max atteinte : arrêt propre, la prochaine exécution reprend ici."); break
         live = [p for p in provs if p.name not in dead]
@@ -64,10 +87,14 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
         c.commit()
         time.sleep(rate * (0.7 + 0.6 * random.random()))
     # 2. demandes
+    _progress("running", "requests", len(queries), len(queries), 0, started, "Classement des résultats (aucun envoi)")
     stats.update(send_requests(c, profile, reg, auto, send, aggressive, log))
     # 3. re-contrôle des demandes anciennes
+    _progress("running", "recheck", len(queries), len(queries), 0, started, "Re-contrôle des pages")
     stats.update(recheck(c, profile, send, log))
     c.commit()
+    nconf = c.execute("SELECT COUNT(*) FROM exposures WHERE status IN ('confirmed','review','requested')").fetchone()[0]
+    _progress("done", "done", len(queries), len(queries), nconf, started, "Recherche terminée")
     return dict(stats)
 
 
