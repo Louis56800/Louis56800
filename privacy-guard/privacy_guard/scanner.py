@@ -1,5 +1,5 @@
 """Moteur de recherche d'exposition : sources gratuites, classification, protection des sites légitimes."""
-import json, re, urllib.parse, concurrent.futures as cf
+import json, re, urllib.error, urllib.parse, concurrent.futures as cf
 from pathlib import Path
 from . import netfree
 
@@ -65,7 +65,11 @@ def src_leakcheck(p, allow):
 def src_infostealer(p, allow):
     out = []
     for e in p["emails"]:
-        _, b = netfree.http("https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email?email=" + urllib.parse.quote(e))
+        try:
+            _, b = netfree.http("https://cavalier.hudsonrock.com/api/json/v2/osint-tools/search-by-email?email=" + urllib.parse.quote(e))
+        except urllib.error.HTTPError as ex:
+            if ex.code == 400: continue   # domaine réservé / adresse refusée : pas de résultat
+            raise
         d = json.loads(b)
         for s in d.get("stealers", []):
             out.append(dict(kind="infostealer", category="infostealer", domain="malware", url="", target=e,

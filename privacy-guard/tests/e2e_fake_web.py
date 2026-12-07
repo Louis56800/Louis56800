@@ -38,6 +38,8 @@ os.environ["NO_PROXY"] = "*"; os.environ.pop("HTTP_PROXY", None); os.environ.pop
 from privacy_guard.engine import pipeline, store, report, providers
 P = dict(first_name="Jean", last_name="Dupont", city="Paris", emails=["jean.dupont@example.org"], phones=["06 12 34 56 78"], addresses=[], aliases=[])
 c = store.conn(); c.execute("INSERT INTO allow VALUES('127.0.0.1','test')"); c.commit()
+from privacy_guard import mailer
+mailer.has_mx = lambda d: True  # le faux courtier n'a pas de MX réel
 provs = [providers.DuckDuckGo()]
 s1 = pipeline.run(P, hours=0.1, auto=True, send=False, rate=0, provs=provs, log=lambda m: None)
 st = {r["domain"]: (r["status"], r["category"]) for r in c.execute("SELECT * FROM exposures")}

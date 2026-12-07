@@ -1,29 +1,237 @@
 {
  "_comment": "Registre éditable. 'email' = contact vie privée/DPO (best-effort, À VÉRIFIER : 'verified': false). 'optout_url' = formulaire web (non automatisable : captcha). 'search_url' : {first}/{last}/{city} remplacés. Ajoutez/corrigez librement.",
  "brokers": [
-  {"id":"pagesjaunes","name":"PagesJaunes (Solocal)","country":"FR","category":"annuaire","email":"dpo@solocal.com","optout_url":"https://www.pagesjaunes.fr/protection-des-donnees","search_url":"https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui={first}+{last}","verified":false},
-  {"id":"118712","name":"118 712","country":"FR","category":"annuaire","email":"dpo@118712.fr","search_url":"https://www.118712.fr/recherche/{last}-{first}","verified":false},
-  {"id":"societecom","name":"Societe.com","country":"FR","category":"entreprises/dirigeants","email":"contact@societe.com","optout_url":"https://www.societe.com/cgi-bin/contact","search_url":"https://www.societe.com/cgi-bin/search?champs={first}+{last}","verified":false},
-  {"id":"pappers","name":"Pappers","country":"FR","category":"entreprises/dirigeants","email":"dpo@pappers.fr","search_url":"https://www.pappers.fr/recherche?q={first}+{last}","verified":false},
-  {"id":"verif","name":"Verif.com","country":"FR","category":"entreprises/dirigeants","email":"contact@verif.com","search_url":"https://www.verif.com/recherche/{first}+{last}","verified":false},
-  {"id":"copainsdavant","name":"Copains d'avant","country":"FR","category":"réseau social","email":"dpo@copainsdavant.com","verified":false},
-  {"id":"criteo","name":"Criteo","country":"FR","category":"publicité","email":"privacy@criteo.com","optout_url":"https://www.criteo.com/privacy/","verified":false},
-  {"id":"kaspr","name":"Kaspr","country":"FR","category":"prospection B2B","email":"privacy@kaspr.io","optout_url":"https://www.kaspr.io/privacy-request","verified":false},
-  {"id":"lusha","name":"Lusha","country":"EU","category":"prospection B2B","email":"privacy@lusha.com","optout_url":"https://www.lusha.com/opt-out/","verified":false},
-  {"id":"zoominfo","name":"ZoomInfo","country":"US","category":"prospection B2B","email":"privacy@zoominfo.com","optout_url":"https://www.zoominfo.com/about-zoominfo/privacy-center","lang":"en","verified":false},
-  {"id":"apollo","name":"Apollo.io","country":"US","category":"prospection B2B","email":"privacy@apollo.io","lang":"en","verified":false},
-  {"id":"rocketreach","name":"RocketReach","country":"US","category":"prospection B2B","email":"privacy@rocketreach.co","lang":"en","verified":false},
-  {"id":"acxiom","name":"Acxiom / LiveRamp","country":"US","category":"courtier de données","email":"privacy@liveramp.com","optout_url":"https://liveramp.com/opt_out/","lang":"en","verified":false},
-  {"id":"experian","name":"Experian Marketing","country":"EU","category":"courtier de données","email":"dpo@experian.com","lang":"en","verified":false},
-  {"id":"oracle","name":"Oracle Advertising","country":"US","category":"courtier de données","email":"privacy_ww@oracle.com","lang":"en","verified":false},
-  {"id":"epsilon","name":"Epsilon","country":"US","category":"courtier de données","email":"privacy@epsilon.com","lang":"en","verified":false},
-  {"id":"spokeo","name":"Spokeo","country":"US","category":"people-search","email":"privacy@spokeo.com","optout_url":"https://www.spokeo.com/optout","search_url":"https://www.spokeo.com/{first}-{last}","lang":"ccpa","verified":false},
-  {"id":"whitepages","name":"Whitepages","country":"US","category":"people-search","email":"privacy@whitepages.com","optout_url":"https://www.whitepages.com/suppression-requests","search_url":"https://www.whitepages.com/name/{first}-{last}","lang":"ccpa","verified":false},
-  {"id":"radaris","name":"Radaris","country":"US","category":"people-search","email":"privacy@radaris.com","optout_url":"https://radaris.com/control/privacy","search_url":"https://radaris.com/p/{first}/{last}/","lang":"ccpa","verified":false},
-  {"id":"beenverified","name":"BeenVerified","country":"US","category":"people-search","email":"privacy@beenverified.com","optout_url":"https://www.beenverified.com/app/optout/search","lang":"ccpa","verified":false},
-  {"id":"intelius","name":"Intelius","country":"US","category":"people-search","email":"privacy@intelius.com","optout_url":"https://www.intelius.com/opt-out","lang":"ccpa","verified":false},
-  {"id":"mylife","name":"MyLife","country":"US","category":"people-search","email":"privacy@mylife.com","lang":"ccpa","verified":false},
-  {"id":"truecaller","name":"Truecaller","country":"EU","category":"annuaire téléphone","email":"privacy@truecaller.com","optout_url":"https://www.truecaller.com/unlisting","lang":"en","verified":false},
-  {"id":"sync_me","name":"Sync.ME","country":"EU","category":"annuaire téléphone","email":"privacy@sync.me","lang":"en","verified":false}
+  {
+   "id": "pagesjaunes",
+   "name": "PagesJaunes (Solocal)",
+   "country": "FR",
+   "category": "annuaire",
+   "email": "dpo@solocal.com",
+   "optout_url": "https://www.pagesjaunes.fr/protection-des-donnees",
+   "search_url": "https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui={first}+{last}",
+   "verified": false
+  },
+  {
+   "id": "118712",
+   "name": "118 712",
+   "country": "FR",
+   "category": "annuaire",
+   "email": "dpo@118712.fr",
+   "search_url": "https://www.118712.fr/recherche/{last}-{first}",
+   "verified": false
+  },
+  {
+   "id": "societecom",
+   "name": "Societe.com",
+   "country": "FR",
+   "category": "entreprises/dirigeants",
+   "email": "contact@societe.com",
+   "optout_url": "https://www.societe.com/pages/politique-de-protection-des-donnees-personnelles.html",
+   "search_url": "https://www.societe.com/cgi-bin/search?champs={first}+{last}",
+   "verified": false
+  },
+  {
+   "id": "pappers",
+   "name": "Pappers",
+   "country": "FR",
+   "category": "entreprises/dirigeants",
+   "email": "contact@pappers.fr",
+   "search_url": "https://www.pappers.fr/recherche?q={first}+{last}",
+   "verified": true,
+   "source": "https://www.pappers.fr/protection-des-donnees"
+  },
+  {
+   "id": "verif",
+   "name": "Verif.com",
+   "country": "FR",
+   "category": "entreprises/dirigeants",
+   "email": "contact@verif.com",
+   "search_url": "https://www.verif.com/recherche/{first}+{last}",
+   "verified": false
+  },
+  {
+   "id": "copainsdavant",
+   "name": "Copains d'avant",
+   "country": "FR",
+   "category": "réseau social",
+   "email": "dpo@copainsdavant.com",
+   "verified": false
+  },
+  {
+   "id": "criteo",
+   "name": "Criteo",
+   "country": "FR",
+   "category": "publicité",
+   "email": "dpo@criteo.com",
+   "optout_url": "https://www.criteo.com/privacy/",
+   "verified": true,
+   "source": "https://www.criteo.com/privacy/"
+  },
+  {
+   "id": "kaspr",
+   "name": "Kaspr",
+   "country": "FR",
+   "category": "prospection B2B",
+   "email": "privacy@kaspr.io",
+   "optout_url": "https://www.kaspr.io/privacy-request",
+   "verified": true,
+   "source": "https://www.kaspr.io/privacy-policy"
+  },
+  {
+   "id": "lusha",
+   "name": "Lusha",
+   "country": "EU",
+   "category": "prospection B2B",
+   "email": "privacy@lusha.com",
+   "optout_url": "https://www.lusha.com/privacy-center/request-removal/",
+   "verified": false
+  },
+  {
+   "id": "zoominfo",
+   "name": "ZoomInfo",
+   "country": "US",
+   "category": "prospection B2B",
+   "email": "privacy@zoominfo.com",
+   "optout_url": "https://www.zoominfo.com/about-zoominfo/privacy-center",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "apollo",
+   "name": "Apollo.io",
+   "country": "US",
+   "category": "prospection B2B",
+   "email": "privacy@apollo.io",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "rocketreach",
+   "name": "RocketReach",
+   "country": "US",
+   "category": "prospection B2B",
+   "email": "privacy@rocketreach.co",
+   "lang": "en",
+   "verified": true,
+   "source": "https://rocketreach.co/privacy"
+  },
+  {
+   "id": "acxiom",
+   "name": "Acxiom / LiveRamp",
+   "country": "US",
+   "category": "courtier de données",
+   "email": "privacy@liveramp.com",
+   "optout_url": "https://liveramp.com/opt_out/",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "experian",
+   "name": "Experian Marketing",
+   "country": "EU",
+   "category": "courtier de données",
+   "email": "dpo@experian.com",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "oracle",
+   "name": "Oracle Advertising",
+   "country": "US",
+   "category": "courtier de données",
+   "email": "privacy_ww@oracle.com",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "epsilon",
+   "name": "Epsilon",
+   "country": "US",
+   "category": "courtier de données",
+   "email": "privacy@epsilon.com",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "spokeo",
+   "name": "Spokeo",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@spokeo.com",
+   "optout_url": "https://www.spokeo.com/optout",
+   "search_url": "https://www.spokeo.com/{first}-{last}",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "whitepages",
+   "name": "Whitepages",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@whitepages.com",
+   "optout_url": "https://www.whitepages.com/suppression-requests",
+   "search_url": "https://www.whitepages.com/name/{first}-{last}",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "radaris",
+   "name": "Radaris",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@radaris.com",
+   "optout_url": "https://radaris.com/control/privacy",
+   "search_url": "https://radaris.com/p/{first}/{last}/",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "beenverified",
+   "name": "BeenVerified",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@beenverified.com",
+   "optout_url": "https://www.beenverified.com/app/optout/search",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "intelius",
+   "name": "Intelius",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@intelius.com",
+   "optout_url": "https://www.intelius.com/opt-out",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "mylife",
+   "name": "MyLife",
+   "country": "US",
+   "category": "people-search",
+   "email": "privacy@mylife.com",
+   "lang": "ccpa",
+   "verified": false
+  },
+  {
+   "id": "truecaller",
+   "name": "Truecaller",
+   "country": "EU",
+   "category": "annuaire téléphone",
+   "email": "privacy@truecaller.com",
+   "optout_url": "https://www.truecaller.com/unlisting",
+   "lang": "en",
+   "verified": false
+  },
+  {
+   "id": "sync_me",
+   "name": "Sync.ME",
+   "country": "EU",
+   "category": "annuaire téléphone",
+   "email": "privacy@sync.me",
+   "lang": "en",
+   "verified": false
+  }
  ]
 }

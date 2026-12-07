@@ -1,5 +1,5 @@
 """Moteurs de recherche. Tous optionnels : on utilise ceux qui répondent, et la santé de chacun est suivie."""
-import json, os, re, urllib.parse
+import base64, html as htmllib, json, os, re, urllib.parse
 from .. import netfree
 
 
@@ -15,6 +15,29 @@ class DuckDuckGo:
             out.append({"url": urllib.parse.unquote(u.group(1)) if u else href, "title": title.strip()})
         if not out and re.search(r"(captcha|anomaly|unusual traffic)", html, re.I):
             raise RuntimeError("DuckDuckGo demande un captcha : limitation de débit (ralentir/attendre)")
+        return out
+
+
+class Bing:
+    """Bing HTML (sans clé). Les liens sont des redirections bing.com/ck/a?u=a1<base64url> : on les décode.
+    Pas de contournement : si Bing sert un captcha/blocage, on lève une erreur et le moteur est mis en pause."""
+    name = "bing"
+    def __init__(self): self.base = os.environ.get("PG_BING_URL", "https://www.bing.com/search")
+    def search(self, q):
+        _, page = netfree.http(self.base + "?setlang=fr&cc=FR&q=" + urllib.parse.quote(q), {"Accept-Language": "fr-FR,fr;q=0.9"}, timeout=20)
+        out = []
+        for it in re.findall(r'<li class="b_algo".*?</li>', page, re.S):
+            m = re.search(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', it, re.S)
+            if not m: continue
+            href = htmllib.unescape(m.group(1))
+            u = urllib.parse.parse_qs(urllib.parse.urlparse(href).query).get("u", [""])[0]
+            if u.startswith("a1"):
+                try: href = base64.urlsafe_b64decode(u[2:] + "=" * (-len(u[2:]) % 4)).decode()
+                except Exception: continue
+            if href.startswith("http"):
+                out.append({"url": href, "title": htmllib.unescape(re.sub("<[^>]+>", "", m.group(2))).strip()})
+        if not out and re.search(r"(captcha|unusual traffic|verify you are a human|are you a robot)", page, re.I):
+            raise RuntimeError("Bing demande une vérification anti-robot : limitation de débit (ralentir/attendre)")
         return out
 
 
@@ -40,4 +63,4 @@ class SearXNG:
 
 
 def available():
-    return [DuckDuckGo(), Brave(), SearXNG()]
+    return [Bing(), DuckDuckGo(), Brave(), SearXNG()]

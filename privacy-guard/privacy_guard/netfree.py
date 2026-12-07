@@ -1,5 +1,5 @@
 """Outils gratuits maison remplaçant les services payants."""
-import json, re, urllib.parse, urllib.request
+import json, re, urllib.error, urllib.parse, urllib.request
 
 UA = {"user-agent": "Mozilla/5.0 (privacy-guard personal tool)"}
 
@@ -26,11 +26,12 @@ def xposed_breaches(email):
     try:
         _, b = http("https://api.xposedornot.com/v1/check-email/" + urllib.parse.quote(email))
     except urllib.error.HTTPError as e:
-        if e.code == 404:
+        if e.code in (400, 404):
             return []
         raise
     d = json.loads(b)
-    return d.get("breaches", [[]])[0]
+    br = d.get("breaches") or [[]]   # absent => {"Error":"Not found"} (HTTP 200)
+    return br[0] if br else []
 
 
 # --- Découverte automatique des contacts vie privée d'un courtier ---
@@ -50,6 +51,7 @@ def discover_contacts(domain):
                 st, html = http(scheme + domain + p, timeout=12)
             except Exception:
                 continue
+            html = re.sub(r"\s*[\[(]\s*at\s*[\])]\s*", "@", html, flags=re.I)  # « dpo [at] criteo.com »
             for m in EMAIL.findall(html):
                 if not BAD_TLD.search(m):
                     emails[m.lower()] = emails.get(m.lower(), 0) + (3 if GOOD.search(m) else 1)
