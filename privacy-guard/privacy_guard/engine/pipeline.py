@@ -1,5 +1,5 @@
 """Orchestrateur : plan → recherche (heures, reprenable) → filtre légitimes → vérification contenu → demandes → re-contrôle."""
-import datetime as dt, os, random, time
+import datetime as dt, os, random, re, time
 from collections import Counter
 from .. import mailer, netfree, templates
 from . import mailout, plan as planner, policy, providers, registry, store, verify
@@ -62,6 +62,9 @@ def run(profile, hours=5.0, auto=False, send=False, aggressive=False, rate=None,
                 if fails[p.name] >= 4: dead.add(p.name); log(f"Moteur écarté : {err}")
         if res is None:
             c.execute("INSERT OR REPLACE INTO queries VALUES(?,?,?,?,?)", (q, "-", None, 0, err)); c.commit(); stats["requetes_echec"] += 1; time.sleep(rate); continue
+        m = re.match(r"site:(\S+) ", q)
+        if m:   # le moteur renvoie des pages hors-sujet quand le domaine n'a aucun résultat : on ne garde que le domaine demandé
+            res = [r for r in res if registry.dom(r["url"]) == m.group(1) or registry.dom(r["url"]).endswith("." + m.group(1))]
         c.execute("INSERT OR REPLACE INTO queries VALUES(?,?,?,?,?)", (q, p.name, store.iso(store.now()), len(res), None)); stats["requetes_ok"] += 1
         for r in res:
             url = r["url"].split("#")[0]
