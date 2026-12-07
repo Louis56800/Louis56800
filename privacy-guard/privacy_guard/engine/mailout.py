@@ -11,7 +11,7 @@ last_id = ""   # identifiant du dernier message envoyé (journal)
 
 
 def transport():
-    return os.environ.get("PG_TRANSPORT", "smtp").lower()
+    return os.environ.get("PG_TRANSPORT", "outbox").lower()
 
 
 def _key(name):

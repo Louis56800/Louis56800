@@ -2,7 +2,7 @@
 import datetime as dt, os, random, re, time
 from collections import Counter
 from .. import mailer, netfree, templates
-from . import mailout, plan as planner, policy, providers, registry, store, verify
+from . import mailout, outbox, plan as planner, policy, providers, registry, store, verify
 
 CONFIRM = 3
 MAX_PAGES_PER_DOMAIN = 6
@@ -146,11 +146,16 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
         urls = "\n".join(f"  - {r['url']}" for r in items)
         body += ("\n\nPages concernées / Pages concerned :\n" + urls)
         try:
-            real = bool(send and policy.may_send(d, b, to) and mailout.configured())
-            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], real)   # sinon : brouillon outbox/
-            ts, nxt = store.now(), store.now() + dt.timedelta(days=RECHECK_DAYS)
-            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "sent" if real else "draft", mailout.last_id))
-            for r in items: c.execute("UPDATE exposures SET status=?,contact=?,requested_at=?,next_check=?,attempts=attempts+? WHERE id=?", ("requested" if real else "drafted", to, store.iso(ts), store.iso(nxt), 1 if real else 0, r["id"]))
+            if send and policy.may_send(d, b, to):   # autorisé : file d'envoi (envoyée par la session parente), jamais envoyé ici
+                oid = outbox.queue(c, d, to, subject, body, "request", [r["id"] for r in items])
+                if oid:
+                    for r in items: c.execute("UPDATE exposures SET status='queued',contact=? WHERE id=?", (to, r["id"]))
+                    st["demandes_en_file"] += 1; log(f"  → en file d'envoi : {d} ({len(items)} page(s))")
+                continue
+            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], False)   # brouillon outbox/
+            ts = store.now()
+            c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "draft", ""))
+            for r in items: c.execute("UPDATE exposures SET status='drafted',contact=? WHERE id=?", (to, r["id"]))
             st["demandes_" + ("preparees" if mode == "outbox" else "envoyees")] += 1; log(f"  → demande {mode} : {d} ({len(items)} page(s)) → {to}")
         except Exception as e:
             c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status,note) VALUES(?,?,?,?,?,?,?,?)", (d, d, to, store.iso(store.now()), "smtp", len(items), "failed", str(e)[:120])); st["demandes_echec"] += 1
@@ -171,10 +176,9 @@ def recheck(c, profile, send, log):
         if r["attempts"] >= 3:
             c.execute("UPDATE exposures SET status='escalate' WHERE id=?", (r["id"],)); st["a_escalader_cnil"] += 1; continue
         subject = "RELANCE – demande d'effacement sans suite (art. 12.3 RGPD)"
-        body = (f"Madame, Monsieur,\n\nMa demande d'effacement du {r['requested_at'][:10]} n'a pas été suivie d'effet : la page {r['url']} contient toujours mes données. "
+        body = (f"Madame, Monsieur,\n\nMa demande d'effacement du {(r['requested_at'] or '')[:10]} n'a pas été suivie d'effet : la page {r['url']} contient toujours mes données. "
                 f"Je vous mets en demeure d'y remédier sous 8 jours, à défaut je saisirai la CNIL.\n\n{profile['first_name']} {profile['last_name']}")
-        if r["contact"]:
-            try: mailout.deliver(r["contact"], subject, body, (profile["emails"] or [None])[0], bool(send and policy.may_send(r["domain"], registry.find(r["domain"], registry.load()), r["contact"]) and mailout.configured()))
-            except Exception: pass
+        if r["contact"] and send and policy.may_send(r["domain"], registry.find(r["domain"], registry.load()), r["contact"]):
+            outbox.queue(c, r["domain"], r["contact"], subject, body, "reminder", [r["id"]])
         c.execute("UPDATE exposures SET status='persistent',attempts=attempts+1,next_check=? WHERE id=?", (store.iso(store.now() + dt.timedelta(days=RESEND_DAYS)), r["id"])); st["relances"] += 1
     return st

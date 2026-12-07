@@ -37,7 +37,7 @@ def build(path=None):
     return text
 
 
-TARGET_STATUS = {"drafted": "à demander", "confirmed": "à demander", "review": "à demander", "no_contact": "à demander", "requested": "demandé",
+TARGET_STATUS = {"queued": "à demander", "drafted": "à demander", "confirmed": "à demander", "review": "à demander", "no_contact": "à demander", "requested": "demandé",
                  "removed": "supprimé", "persistent": "toujours en ligne", "escalate": "toujours en ligne"}
 
 
@@ -48,7 +48,7 @@ def targets():
     c, reg = store.conn(), registry.load()
     allow = [r["domain"] for r in c.execute("SELECT domain FROM allow")]
     by = {}
-    for r in c.execute("SELECT * FROM exposures WHERE status IN ('drafted','confirmed','review','no_contact','requested','removed','persistent','escalate') AND score>=3"):
+    for r in c.execute("SELECT * FROM exposures WHERE status IN ('queued','drafted','confirmed','review','no_contact','requested','removed','persistent','escalate') AND score>=3"):
         if r["category"] not in policy.AUTO or policy.is_protected(r["domain"], allow): continue
         by.setdefault(r["domain"], []).append(r)
     items = []

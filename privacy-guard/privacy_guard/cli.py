@@ -245,11 +245,16 @@ def cmd_cycle(a):
     (sinon brouillons), puis écrit targets.json et le rapport. Les publications pg/targets, pg/report, pg/progress se font depuis ces fichiers."""
     import json
     from .engine import pipeline, policy, report
+    from .engine import outbox
+    from .profile import HOME
+    try: outbox.apply_sent(json.loads((HOME / "sent.json").read_text(encoding="utf-8")))   # copie locale de pg/sent
+    except FileNotFoundError: pass
     ap = policy.approvals()
     live = bool(ap.get("final") is True and ap.get("method") == "engine" and (ap.get("auto") or ap.get("domains")))
     stats = pipeline.run(prof.load(), hours=a.hours, auto=live, send=live)
     t = report.targets()
     open(a.out_dir.rstrip("/") + "/targets.json", "w", encoding="utf-8").write(json.dumps(t, ensure_ascii=False))
+    open(a.out_dir.rstrip("/") + "/outbox.json", "w", encoding="utf-8").write(json.dumps(outbox.document(), ensure_ascii=False))   # → pg/outbox
     report.build(a.out_dir.rstrip("/") + "/REPORT.md")
     print("Bilan :", json.dumps(stats, ensure_ascii=False), f"| {len(t['items'])} courtier(s) dans targets.json")
 
