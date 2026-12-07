@@ -125,6 +125,12 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
         if not (auto and allowed):
             for r in items: c.execute("UPDATE exposures SET status='review' WHERE id=?", (r["id"],))
             st["a_valider"] += len(items); continue
+        if policy.is_protected(d, allow := [r["domain"] for r in c.execute("SELECT domain FROM allow")]):
+            for r in items: c.execute("UPDATE exposures SET status='protected' WHERE id=?", (r["id"],))
+            continue
+        if not b:   # jamais de demande automatique hors registre de courtiers
+            for r in items: c.execute("UPDATE exposures SET status='review' WHERE id=?", (r["id"],))
+            st["a_valider"] += len(items); continue
         recent = c.execute("SELECT 1 FROM requests WHERE domain=? AND sent_at>? AND status!='failed'", (d, store.iso(store.now() - dt.timedelta(days=60)))).fetchone()
         if recent:
             continue
@@ -137,7 +143,7 @@ def send_requests(c, profile, reg, auto, send, aggressive, log):
         urls = "\n".join(f"  - {r['url']}" for r in items)
         body += ("\n\nPages concernées / Pages concerned :\n" + urls)
         try:
-            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], send)
+            mode = mailout.deliver(to, subject, body, (profile["emails"] or [None])[0], send and policy.may_send(d))   # sinon : brouillon outbox/
             ts, nxt = store.now(), store.now() + dt.timedelta(days=RECHECK_DAYS)
             c.execute("INSERT INTO requests(domain,broker,to_addr,sent_at,mode,n_urls,status) VALUES(?,?,?,?,?,?,?)", (d, (b or {}).get("name", d), to, store.iso(ts), mode, len(items), "sent"))
             for r in items: c.execute("UPDATE exposures SET status='requested',contact=?,requested_at=?,next_check=?,attempts=attempts+1 WHERE id=?", (to, store.iso(ts), store.iso(nxt), r["id"]))

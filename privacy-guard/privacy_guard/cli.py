@@ -239,6 +239,14 @@ def cmd_registry_import(a):
     print(registry.import_csv(a.csv), "courtiers importés.")
 
 
+def cmd_targets(a):
+    import json
+    from .engine import report
+    t = report.targets()
+    open(a.out, "w", encoding="utf-8").write(json.dumps(t, ensure_ascii=False))
+    print(f"{len(t['items'])} courtier(s) → {a.out}")
+
+
 def cmd_report(a):
     from .engine import report
     print(report.build(a.out))
@@ -280,6 +288,7 @@ def main():
     x = s.add_parser("review"); x.add_argument("--approve", nargs="+"); x.add_argument("--protect", nargs="+"); x.set_defaults(f=cmd_review)
     x = s.add_parser("protect-import", help="CSV d'export de gestionnaire de mots de passe → protège tous vos comptes"); x.add_argument("csv"); x.set_defaults(f=cmd_protect_import)
     x = s.add_parser("registry-import", help="importe un CSV de registre de courtiers (ex. CalPrivacy)"); x.add_argument("csv"); x.set_defaults(f=cmd_registry_import)
+    x = s.add_parser("targets"); x.add_argument("--out", required=True); x.set_defaults(f=cmd_targets)
     x = s.add_parser("report"); x.add_argument("--out"); x.set_defaults(f=cmd_report)
     s.add_parser("status").set_defaults(f=cmd_status)
     x = s.add_parser("mark"); x.add_argument("id", type=int); x.add_argument("status", choices=["sent", "done", "refused", "todo"]); x.set_defaults(f=cmd_mark)

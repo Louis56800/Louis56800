@@ -35,3 +35,27 @@ def build(path=None):
     if path:
         open(path, "w", encoding="utf-8").write(text)
     return text
+
+
+TARGET_STATUS = {"confirmed": "à demander", "review": "à demander", "no_contact": "à demander", "requested": "demandé",
+                 "removed": "supprimé", "persistent": "toujours en ligne", "escalate": "toujours en ligne"}
+
+
+def targets():
+    """Doc pg/targets : un item par courtier du registre (broker/lead_gen) avec ≥1 exposition confirmée. Aucune donnée personnelle."""
+    import datetime as dt
+    from . import policy, registry, store
+    c, reg = store.conn(), registry.load()
+    allow = [r["domain"] for r in c.execute("SELECT domain FROM allow")]
+    by = {}
+    for r in c.execute("SELECT * FROM exposures WHERE status IN ('confirmed','review','no_contact','requested','removed','persistent','escalate') AND score>=3"):
+        if r["category"] not in policy.AUTO or policy.is_protected(r["domain"], allow): continue
+        by.setdefault(r["domain"], []).append(r)
+    items = []
+    for d, rows in sorted(by.items()):
+        b = registry.find(d, reg) or {}
+        order = ["à demander", "demandé", "toujours en ligne", "supprimé"]
+        stt = min((TARGET_STATUS[r["status"]] for r in rows), key=order.index)
+        items.append(dict(domain=d, name=b.get("name", d), category=rows[0]["category"], pages=len([r for r in rows if r["status"] != "removed"]),
+                          contact=b.get("email", ""), verified=bool(b.get("verified")), status=stt))
+    return {"updated": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(), "items": items}

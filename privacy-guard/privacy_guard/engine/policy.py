@@ -1,5 +1,7 @@
 """Filtre des sites légitimes + politique d'action. RÈGLE D'OR : on ne demande JAMAIS de suppression à un site protégé."""
-import csv, re
+import csv, json, re
+from pathlib import Path
+from ..profile import HOME
 from . import registry
 from ..scanner import LEGIT_DEFAULT, SHADY_WORDS, PASTE_WORDS
 
@@ -8,8 +10,46 @@ REVIEW = {"people_search", "leak_paste", "unknown"}   # jamais sans approbation 
 LEADGEN = re.compile(r"(kaspr|lusha|zoominfo|apollo|rocketreach|signalhire|contactout|leadiq|societeinfo|pappers|societe\.com|verif\.com)", re.I)
 
 
+def _user_protections():
+    """~/.privacy-guard/protections.json = copie locale du doc pg/protections {offCategories:[...], extra:[...]}."""
+    try:
+        return json.loads((HOME / "protections.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def protected_domains():
+    """Base de services légitimes (protected_base.json) moins les catégories NON essentielles décochées, plus les ajouts de l'utilisateur."""
+    up = _user_protections()
+    off = set(up.get("offCategories", []))
+    out = set(LEGIT_DEFAULT) | {str(d).lower() for d in up.get("extra", [])}
+    try:
+        for cat in json.loads((Path(__file__).parent / "protected_base.json").read_text(encoding="utf-8")):
+            if cat.get("essential") or cat["cat"] not in off:   # une catégorie essentielle ne peut jamais être décochée
+                out |= {d.lower() for d in cat["domains"]}
+    except Exception:
+        pass
+    return out
+
+
 def is_protected(domain, allow):
-    return any(domain == d or domain.endswith("." + d) for d in set(LEGIT_DEFAULT) | set(allow))
+    domain = domain.lower()
+    return any(domain == d or domain.endswith("." + d) for d in protected_domains() | set(allow))
+
+
+def approvals():
+    """~/.privacy-guard/approvals.json = copie du doc pg/approvals {domains, method, final}."""
+    try:
+        return json.loads((HOME / "approvals.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def may_send(domain):
+    """Envoi réel autorisé UNIQUEMENT si : domaine approuvé ET method == 'engine' ET final == True (et jamais pour un domaine protégé)."""
+    a = approvals()
+    return bool(a.get("final") is True and a.get("method") == "engine" and domain in set(a.get("domains", []))
+                and not is_protected(domain, []))
 
 
 def classify(url, allow, reg):
