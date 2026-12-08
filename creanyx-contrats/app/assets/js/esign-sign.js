@@ -87,10 +87,10 @@ export async function signingView(root, opts) {
     }
     const act = async () => {
       if (z.type === 'signature') {
-        const png = await drawDialog({ title: 'Votre signature', hint: 'Elle sera apposée à chaque emplacement « Signature » de tous les documents.' });
+        const png = await drawDialog({ title: 'Votre signature', hint: 'Elle sera apposée à chaque emplacement « Signature » de tous les documents.', name: meS?.name });
         if (png) st.signature = png;
       } else if (z.type === 'paraphe') {
-        const png = await drawDialog({ title: 'Vos initiales (paraphe)', hint: 'Elles seront apposées sur toutes les pages à parapher.', small: true });
+        const png = await drawDialog({ title: 'Vos initiales (paraphe)', hint: 'Elles seront apposées sur toutes les pages à parapher.', small: true, name: meS?.name });
         if (png) st.initials = png;
       } else if (z.type === 'case') st.values[z.id] = !st.values[z.id];
       paint();

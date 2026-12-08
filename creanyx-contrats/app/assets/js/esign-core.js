@@ -164,23 +164,86 @@ export function signaturePad(canvas, onChange) {
   };
 }
 
-/** Fenêtre de dessin (signature ou paraphe). Renvoie une image PNG (data URL) ou null si annulé. */
-export function drawDialog({ title, hint, small = false }) {
+// Signatures « toutes faites » : le nom tapé, écrit dans une police manuscrite (fichiers dans assets/fonts, licence OFL).
+export const SIGN_FONTS = [
+  { id: 'gv', family: 'CRX Great Vibes', label: 'Élégante' },
+  { id: 'ds', family: 'CRX Dancing Script', label: 'Simple' },
+  { id: 'al', family: 'CRX Allura', label: 'Fine' },
+];
+// Dernier choix (dessin ou police), repris pour le paraphe après la signature.
+const lastChoice = { mode: 'draw', font: 'gv' };
+
+/** Initiales d'un nom : « Louis CALMEAU » → « L.C. », « Jean-Pierre Durand » → « J-P.D. ». */
+export function initialsOf(name) {
+  return String(name || '').trim().split(/\s+/).filter(Boolean)
+    .map((w) => w.split('-').filter(Boolean).map((p) => p[0].toUpperCase()).join('-') + '.').join('');
+}
+
+/** Image PNG (fond transparent) du texte écrit dans la police choisie. */
+export async function typedSignaturePNG(text, fontId, small = false) {
+  const f = SIGN_FONTS.find((x) => x.id === fontId) || SIGN_FONTS[0];
+  const size = small ? 72 : 96;
+  const font = `${size}px "${f.family}"`;
+  try { await document.fonts.load(font, text); } catch { /* police indisponible : police cursive du système */ }
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.font = `${font}, cursive`;
+  const w = Math.ceil(ctx.measureText(text).width);
+  const padX = Math.round(size * 0.45), padY = Math.round(size * 0.35);
+  c.width = Math.min(1400, w + padX * 2); c.height = Math.round(size * 1.3) + padY * 2;
+  ctx.font = `${font}, cursive`; ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, padX, c.height / 2, c.width - padX * 2);
+  return c.toDataURL('image/png');
+}
+
+/**
+ * Fenêtre de signature (ou de paraphe) : dessiner à la main, ou choisir une signature toute faite à partir du nom.
+ * Renvoie une image PNG (data URL) ou null si annulé.
+ */
+export function drawDialog({ title, hint, small = false, name = '' }) {
+  const preset = small ? initialsOf(name) : String(name || '').trim();
   return new Promise((resolve) => {
     const back = document.createElement('div'); back.className = 'modal-back';
     back.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3 style="margin-top:0">${esc(title)}</h3>
       <p class="note" style="margin-top:0">${esc(hint)}</p>
-      <div class="pad-wrap${small ? ' small' : ''}"><canvas></canvas><div class="pad-hint">${small ? 'Vos initiales ici' : 'Signez ici'}</div></div>
-      <div class="row" style="margin-top:10px"><button class="btn small" data-a="clear">Effacer</button><span class="spacer"></span>
+      <div class="es-tabs es-sigmode" role="tablist">
+        <button type="button" role="tab" class="es-tab" data-mode="draw">✍︎ Dessiner</button>
+        <button type="button" role="tab" class="es-tab" data-mode="type">Aa Toute faite</button></div>
+      <div data-pane="draw"><div class="pad-wrap${small ? ' small' : ''}"><canvas></canvas><div class="pad-hint">${small ? 'Vos initiales ici' : 'Signez ici avec le doigt ou la souris'}</div></div>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-a="clear">Effacer</button></div></div>
+      <div data-pane="type" hidden>
+        <label class="f">${small ? 'Vos initiales' : 'Votre prénom et nom'}
+          <input type="text" class="es-typed-in" maxlength="${small ? 12 : 60}" autocomplete="off" value="${esc(preset)}"></label>
+        <div class="es-fonts" role="radiogroup" aria-label="Style de signature">${SIGN_FONTS.map((f) => `<button type="button" role="radio" class="es-font" data-font="${f.id}" aria-label="${esc(f.label)}"><span style="font-family:'${f.family}',cursive"></span></button>`).join('')}</div>
+        <p class="note" style="margin:6px 0 0">Choisissez un style. ${small ? '' : 'Elle a la même valeur qu\'une signature dessinée : c\'est le code reçu par e-mail qui vous identifie.'}</p></div>
+      <div class="row" style="margin-top:12px"><span class="spacer"></span>
       <button class="btn" data-a="cancel">Annuler</button><button class="btn primary" data-a="ok" disabled>Valider</button></div></div>`;
     document.body.appendChild(back);
     const m = back.querySelector('.modal');
     const ok = m.querySelector('[data-a=ok]');
-    const pad = signaturePad(m.querySelector('canvas'), (isEmpty) => { m.querySelector('.pad-hint').hidden = !isEmpty; ok.disabled = isEmpty; });
+    const inp = m.querySelector('.es-typed-in');
+    let mode = lastChoice.mode, font = lastChoice.font;
+    const pad = signaturePad(m.querySelector('canvas'), () => refresh());
+    function refresh() {
+      m.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode); });
+      m.querySelector('[data-pane=draw]').hidden = mode !== 'draw';
+      m.querySelector('[data-pane=type]').hidden = mode !== 'type';
+      m.querySelector('.pad-hint').hidden = !pad.isEmpty();
+      const txt = inp.value.trim();
+      m.querySelectorAll('.es-font').forEach((b) => { b.firstChild.textContent = txt || (small ? 'A.B.' : 'Prénom Nom'); b.classList.toggle('on', b.dataset.font === font); b.setAttribute('aria-checked', b.dataset.font === font); });
+      ok.disabled = mode === 'draw' ? pad.isEmpty() : !txt;
+    }
+    m.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; refresh(); if (mode === 'type') inp.focus(); }; });
+    m.querySelectorAll('.es-font').forEach((b) => { b.onclick = () => { font = b.dataset.font; refresh(); }; });
+    inp.addEventListener('input', refresh);
     const close = (v) => { back.remove(); resolve(v); };
     m.querySelector('[data-a=clear]').onclick = () => pad.clear();
     m.querySelector('[data-a=cancel]').onclick = () => close(null);
-    ok.onclick = () => close(pad.toPNG());
+    ok.onclick = async () => {
+      lastChoice.mode = mode; lastChoice.font = font;
+      close(mode === 'draw' ? pad.toPNG() : await typedSignaturePNG(inp.value.trim(), font, small));
+    };
+    refresh();
   });
 }
 

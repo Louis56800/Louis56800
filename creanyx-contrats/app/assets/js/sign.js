@@ -4,6 +4,7 @@ import { store } from './store.js?v=dev';
 import { buildFromSnapshot } from './contract.js?v=dev';
 import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest } from './render.js?v=dev';
 import { esc, canonicalJSON, sha256Hex, urlToDataURL } from './util.js?v=dev';
+import { SIGN_FONTS, typedSignaturePNG } from './esign-core.js?v=dev';
 
 window.__crxStarted = true;
 const root = document.getElementById('root');
@@ -133,9 +134,16 @@ async function main() {
         <label class="f">Qualité<input id="sQual" value="${esc(me.quality || '')}" placeholder="Maire, Président(e)…"></label>
         <label class="f full">E-mail<input id="sEmail" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
       </div>
-      <p class="note" style="margin:14px 0 6px">Signez dans le cadre ci-dessous (doigt, stylet ou souris) :</p>
-      <div class="pad-wrap"><canvas id="pad"></canvas><div class="pad-hint" id="padHint">Signez ici</div></div>
-      <div class="row" style="margin-top:6px"><button class="btn small" id="clear">Effacer</button></div>
+      <div class="es-tabs es-sigmode" role="tablist" style="margin-top:14px">
+        <button type="button" role="tab" class="es-tab on" data-mode="draw" aria-selected="true">✍︎ Dessiner</button>
+        <button type="button" role="tab" class="es-tab" data-mode="type" aria-selected="false">Aa Signature toute faite</button></div>
+      <div id="paneDraw">
+        <p class="note" style="margin:0 0 6px">Signez dans le cadre ci-dessous (doigt, stylet ou souris) :</p>
+        <div class="pad-wrap"><canvas id="pad"></canvas><div class="pad-hint" id="padHint">Signez ici</div></div>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="clear">Effacer</button></div></div>
+      <div id="paneType" hidden>
+        <p class="note" style="margin:0 0 6px">Votre nom ci-dessus, écrit dans le style choisi :</p>
+        <div class="es-fonts" role="radiogroup" aria-label="Style de signature">${SIGN_FONTS.map((f, i) => `<button type="button" role="radio" class="es-font${i ? '' : ' on'}" data-font="${f.id}" aria-label="${esc(f.label)}" aria-checked="${!i}"><span style="font-family:'${f.family}',cursive"></span></button>`).join('')}</div></div>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="consent"> J'ai lu l'intégralité du document et j'en accepte les termes. Je suis habilité(e) à signer au nom de ${esc(org)}.</label>
       <div id="err"></div>
       <div class="row" style="margin-top:12px">
@@ -150,9 +158,26 @@ async function main() {
   const btn = root.querySelector('#sign');
   const consent = root.querySelector('#consent');
   const pad = signaturePad(root.querySelector('#pad'), (empty) => { root.querySelector('#padHint').hidden = !empty; refresh(); });
-  function refresh() { btn.disabled = pad.isEmpty() || !consent.checked || root.querySelector('#sName').value.trim().length < 2; }
+  // Dessiner, ou signature toute faite (le nom tapé, écrit dans une police manuscrite)
+  let mode = 'draw', font = SIGN_FONTS[0].id;
+  const nameVal = () => root.querySelector('#sName').value.trim();
+  function refresh() {
+    root.querySelectorAll('.es-font span').forEach((sp) => { sp.textContent = nameVal() || 'Prénom Nom'; });
+    btn.disabled = (mode === 'draw' && pad.isEmpty()) || !consent.checked || nameVal().length < 2;
+  }
+  root.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => {
+    mode = b.dataset.mode;
+    root.querySelectorAll('[data-mode]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+    root.querySelector('#paneDraw').hidden = mode !== 'draw'; root.querySelector('#paneType').hidden = mode !== 'type';
+    refresh();
+  }; });
+  root.querySelectorAll('.es-font').forEach((b) => { b.onclick = () => {
+    font = b.dataset.font;
+    root.querySelectorAll('.es-font').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+  }; });
   consent.addEventListener('change', refresh);
   root.querySelector('#sName').addEventListener('input', refresh);
+  refresh();
   root.querySelector('#clear').onclick = () => pad.clear();
 
   btn.onclick = async () => {
@@ -160,7 +185,7 @@ async function main() {
     try {
       const res = await store.submitSignature(token, {
         name: root.querySelector('#sName').value.trim(), quality: root.querySelector('#sQual').value.trim(),
-        email: root.querySelector('#sEmail').value.trim(), signature: pad.toPNG(), docHash: req.doc_hash,
+        email: root.querySelector('#sEmail').value.trim(), signature: mode === 'draw' ? pad.toPNG() : await typedSignaturePNG(nameVal(), font), docHash: req.doc_hash,
       });
       window.scrollTo(0, 0);
       await main();

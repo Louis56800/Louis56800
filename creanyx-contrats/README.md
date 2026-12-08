@@ -73,7 +73,7 @@ Module à part, en plus des contrats (rien ne change pour eux) : contrat Moving 
 1. **Signatures → + Faire signer des documents**. Donnez un titre et ajoutez un ou plusieurs PDF (jusqu'à 10 par envoi, 15 Mo chacun). Pour un document Word : Fichier → Enregistrer sous → PDF.
 2. Ajoutez les signataires (nom, e-mail, qualité). Cochez « Je signe aussi (CREANYX) » si vous devez signer.
 3. Placez les zones : choisissez le signataire, puis le type de zone (signature, paraphe, date, nom, texte, case à cocher), et cliquez sur la page. Faites glisser une zone pour la déplacer, tirez son coin pour l'agrandir. **Parapher toutes les pages** ajoute un paraphe en bas à droite de chaque page de chaque document.
-4. **Envoyer pour signature** : chaque signataire reçoit un lien par e-mail. Il lit les documents, remplit ses zones (une seule signature et un seul paraphe, reportés partout), puis confirme avec un **code à 6 chiffres reçu par e-mail**.
+4. **Envoyer pour signature** : chaque signataire reçoit un lien par e-mail. Il lit les documents, remplit ses zones (une seule signature et un seul paraphe, reportés partout ; il peut les **dessiner** ou choisir une **signature toute faite** à partir de son nom, en 3 styles), puis confirme avec un **code à 6 chiffres reçu par e-mail**.
 5. Vous signez depuis le suivi (« ✍︎ Signer maintenant »), sans code puisque vous êtes connecté.
 6. Quand tout le monde a signé, chacun reçoit les PDF signés ; vous les téléchargez depuis le suivi. Chaque PDF signé porte une mention en bas de page et un **certificat** en dernière page (empreinte SHA-256 de l'original, e-mail, heure de validation du code, adresse IP, navigateur, signatures).
 
@@ -153,6 +153,7 @@ app/                        → devient public_html/contrat
   esign-file.php            téléchargement des PDF originaux (session ou lien du signataire)
   signer/                   page de signature des documents (lien secret)
   assets/js/esign-*.js      éditeur de zones, page du signataire, PDF signé et certificat
+  assets/fonts/             polices des signatures toutes faites (licence OFL)
   assets/vendor/            pdf.js (Apache-2.0) et pdf-lib (MIT), licences jointes
   lib/                      code PHP interne (inaccessible depuis le web)
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs

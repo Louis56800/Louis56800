@@ -202,10 +202,20 @@ await sp.waitForFunction(() => document.querySelectorAll('.es-field.mine').lengt
 if (await sp.isEnabled('#esSign')) throw new Error('signature possible sans remplir les zones');
 await sp.screenshot({ path: `${OUT}/s2-signataire-iphone.png` });
 await sp.click('#esNext');
+// signature toute faite : nom proposé, choix du style ; le paraphe reprend ce mode avec les initiales
 await sp.locator('.es-field.mine.signature').first().click();
-await draw(sp); await sp.click('.modal [data-a=ok]');
+await sp.click('.modal [data-mode=type]');
+if (await sp.inputValue('.modal .es-typed-in') !== 'Camille Durand') throw new Error('nom non proposé pour la signature toute faite');
+if (await sp.locator('.modal .es-font').count() !== 3) throw new Error('styles de signature absents');
+await sp.click('.modal .es-font[data-font=ds]');
+await sp.waitForFunction(() => document.fonts.check('36px "CRX Dancing Script"'));
+await sp.screenshot({ path: `${OUT}/s2b-signature-toute-faite.png` });
+await sp.click('.modal [data-a=ok]');
 await sp.locator('.es-field.mine.paraphe').first().click();
-await draw(sp); await sp.click('.modal [data-a=ok]');
+if (await sp.inputValue('.modal .es-typed-in') !== 'C.D.' || await sp.locator('.modal [data-pane=type]').isHidden()) throw new Error('initiales non proposées pour le paraphe');
+await sp.click('.modal [data-a=ok]');
+const sigW = await sp.locator('.es-field.mine.signature img').first().evaluate((i) => i.naturalWidth);
+if (sigW < 300) throw new Error(`image de signature toute faite trop petite (${sigW}px)`);
 await sp.fill('.es-field.mine.texte input', 'Ploërmel');
 if (await sp.locator('.es-field.mine.signature img').count() !== 2 || await sp.locator('.es-field.mine.paraphe img').count() !== 3) throw new Error('signature non appliquée à toutes les zones');
 if (!(await sp.isEnabled('#esSign'))) throw new Error('bouton Signer inactif alors que tout est rempli');
@@ -227,7 +237,7 @@ await sp.fill('#otp', code);
 await sp.screenshot({ path: `${OUT}/s4-code.png` });
 await sp.click('#otpGo');
 await sp.waitForSelector('text=Votre signature est enregistrée');
-step('salarié : zones remplies, mauvais code refusé, bon code accepté, signature enregistrée');
+step('salarié : signature et paraphe « tout faits » (nom proposé, style choisi), zones remplies, mauvais code refusé, bon code accepté, signature enregistrée');
 await waitMail((m) => m.subject.includes('Signature 1/2'), 'notification 1/2');
 
 // ------------------------------------------------------------------ CREANYX signe depuis la gestion
@@ -236,6 +246,7 @@ await page.waitForSelector('#ownerSign');
 await page.click('#ownerSign');
 await page.waitForSelector('.es-bar');
 await page.locator('.es-field.mine.signature').click();
+if (await page.locator('.modal [data-pane=draw]').isHidden()) throw new Error('le dessin devrait être proposé par défaut');
 await draw(page); await page.click('.modal [data-a=ok]');
 await page.click('#esSign'); await page.check('#esOk'); await page.click('#esGo');
 await page.waitForSelector('.badge.signe');

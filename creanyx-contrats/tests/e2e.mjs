@@ -133,8 +133,15 @@ async function fillContract(p, { nom, date, type = 'entreprise', horaires = '20h
   await p.fill('[data-path="repr.horaires"]', horaires);
   await p.waitForTimeout(1200);
 }
-async function drawSignature(signer) {
+async function drawSignature(signer, typed = false) {
   await signer.waitForSelector('#signCard');
+  if (typed) { // signature toute faite : le nom saisi, dans le style choisi
+    await signer.click('#signCard [data-mode=type]');
+    await signer.click('#signCard .es-font[data-font=al]');
+    await signer.check('#consent');
+    await signer.click('#sign');
+    return;
+  }
   await signer.locator('#pad').scrollIntoViewIfNeeded();
   const b = await signer.locator('#pad').boundingBox();
   await signer.mouse.move(b.x + 30, b.y + 100); await signer.mouse.down();
@@ -143,9 +150,9 @@ async function drawSignature(signer) {
   await signer.check('#consent');
   await signer.click('#sign');
 }
-async function signAt(signer, lnk) {
+async function signAt(signer, lnk, typed = false) {
   await signer.goto('about:blank'); await signer.goto(lnk);
-  await drawSignature(signer);
+  await drawSignature(signer, typed);
 }
 async function createLinks(p) {
   await p.click('#send');
@@ -393,11 +400,11 @@ const ms = await Promise.all(['maire@example.org', 'regie@example.org', 'comite@
 if (ms.map(linkIn).join() !== links3.join()) throw new Error('chaque signataire doit recevoir son propre lien');
 await signAt(client, links3[0]);
 await client.waitForSelector('text=Vous avez signé');
-await signAt(client, links3[2]);
+await signAt(client, links3[2], true);
 await client.waitForSelector('text=Vous avez signé');
 const partial = await waitMail((m) => m.subject.startsWith('Signature 2/3'), 'notification partielle');
 await page.reload(); await page.waitForSelector('#dlPartial');
-step(`signatures partielles : 2/3 (notification « ${partial.subject} »)`);
+step(`signatures partielles : 2/3, dont une signature toute faite (notification « ${partial.subject} »)`);
 
 // relances automatiques : on vieillit l'envoi de 4 jours
 sql("UPDATE signers SET emailed_at = '2020-01-01T00:00:00Z' WHERE email = 'regie@example.org'");
