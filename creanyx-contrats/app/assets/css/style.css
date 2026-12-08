@@ -359,3 +359,57 @@ table.chances td { vertical-align: middle; }
 .deadline.soon { background: var(--warn-soft); }
 .deadline.late { background: var(--err-soft); }
 .mact .lim { font-size: 11px; opacity: .8; white-space: nowrap; }
+
+/* ------------------------------------------------------------ signature de documents PDF (rubrique Signatures) */
+.nav { overflow-x: auto; scrollbar-width: none; }
+.es-card { padding: 16px; }
+.es-h { font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+.es-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 50%; background: var(--gold-soft); color: var(--gold); font-size: 13px; font-weight: 700; padding: 0 6px; }
+.es-filerow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.es-filerow input { flex: 1; min-width: 0; }
+.es-signer { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.es-signer .es-grid { flex: 1; }
+.es-ownernote { align-self: center; }
+.es-signer-follow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.es-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; margin-top: 4px; }
+.es-signer-follow .es-dot { margin-top: 0; }
+.es-tools-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.es-chip { border: 2px solid var(--c); color: var(--c); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.es-chip.on { background: var(--c); color: #fff; }
+.es-tool.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.es-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+.es-tab { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 12px; font-size: 13px; cursor: pointer; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-tab.on { border-color: var(--gold); background: var(--gold-soft); font-weight: 600; }
+.es-selbar { position: sticky; top: 58px; z-index: 15; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; font-size: 14px; }
+.es-selbar select { width: auto; min-height: 34px; padding: 4px 8px; font-size: 13px; }
+.es-summary { list-style: none; padding: 0; margin: 0 0 10px; }
+.es-summary li { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 14px; }
+.es-dl { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.es-doc-block { margin-bottom: 20px; }
+.es-doc-title { font-size: 17px; margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.es-doc { max-width: 900px; margin: 0 auto; }
+.es-page { position: relative; width: 100%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.15); margin: 0 auto 14px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.es-page canvas { display: block; width: 100%; height: 100%; }
+.es-page.placing { cursor: crosshair; }
+.es-pagenum { position: absolute; right: 6px; top: 6px; font-size: 11px; color: #888; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 6px; pointer-events: none; }
+.es-field { position: absolute; box-sizing: border-box; border: 2px solid var(--c, #2563eb); border-radius: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden; container-type: size; }
+.es-field .es-lbl { font-size: clamp(8px, 40cqh, 13px); font-weight: 600; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 3px; pointer-events: none; }
+.es-field.edit { background: color-mix(in srgb, var(--c) 14%, transparent); cursor: move; touch-action: none; }
+.es-field.edit.sel { outline: 2px dashed var(--ink); outline-offset: 2px; }
+.es-field .es-grip { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; background: var(--c); cursor: nwse-resize; border-top-left-radius: 4px; }
+.es-field.other { border-style: dashed; opacity: .55; background: rgba(255,255,255,.4); }
+.es-field.mine { background: color-mix(in srgb, #f6c445 30%, transparent); border-color: #c99410; cursor: pointer; }
+.es-field.mine .es-lbl { color: #7a5600; }
+.es-field.mine.done { background: transparent; border: 1px dashed rgba(0,0,0,.2); }
+.es-field.mine.todo { animation: es-pulse 2s infinite; }
+.es-field.flash { outline: 3px solid var(--gold); outline-offset: 3px; }
+.es-field img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+.es-field .es-val { font-size: clamp(7px, 70cqh, 15px); color: #111; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.es-field.case .es-val { font-weight: 700; }
+.es-field input { width: 100%; height: 100%; border: 0; border-radius: 0; padding: 0 3px; min-height: 0; background: rgba(255,255,255,.7); font-size: clamp(8px, 65cqh, 15px); }
+@keyframes es-pulse { 50% { box-shadow: 0 0 0 4px rgba(201,148,16,.25); } }
+@media (prefers-reduced-motion: reduce) { .es-field.mine.todo { animation: none; } }
+.es-bar { position: sticky; bottom: 0; z-index: 30; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px calc(10px + var(--safe-b)); box-shadow: 0 -4px 18px rgba(0,0,0,.08); margin-top: 10px; }
+.es-left { font-weight: 600; font-size: 14px; }
+.pad-wrap.small canvas { height: 150px; }
+@media (max-width: 520px) { .es-bar .btn { flex: 1 1 auto; } .es-selbar { top: 52px; } }

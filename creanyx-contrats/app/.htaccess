@@ -18,6 +18,10 @@ DirectoryIndex index.html
     Header always set X-LiteSpeed-Cache-Control "no-cache"
   </FilesMatch>
   # Documents du coffre-fort : jamais conservés en cache (navigateur, LiteSpeed, proxy)
+  <Files "esign-file.php">
+    Header always set Cache-Control "private, no-store"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
+  </Files>
   <Files "doc.php">
     Header unset Cache-Control
     Header unset X-Content-Type-Options

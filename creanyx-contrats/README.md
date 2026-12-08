@@ -66,6 +66,19 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 - **Documents** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
 - Champ **Type de client** sur chaque contrat (deviné d'après le nom de l'organisateur).
 
+## Signatures (documents autres que les contrats)
+
+Module à part, en plus des contrats (rien ne change pour eux) : contrat Moving Motion, documents pour les salariés, feuilles de présence…
+
+1. **Signatures → + Faire signer des documents**. Donnez un titre et ajoutez un ou plusieurs PDF (jusqu'à 10 par envoi, 15 Mo chacun). Pour un document Word : Fichier → Enregistrer sous → PDF.
+2. Ajoutez les signataires (nom, e-mail, qualité). Cochez « Je signe aussi (CREANYX) » si vous devez signer.
+3. Placez les zones : choisissez le signataire, puis le type de zone (signature, paraphe, date, nom, texte, case à cocher), et cliquez sur la page. Faites glisser une zone pour la déplacer, tirez son coin pour l'agrandir. **Parapher toutes les pages** ajoute un paraphe en bas à droite de chaque page de chaque document.
+4. **Envoyer pour signature** : chaque signataire reçoit un lien par e-mail. Il lit les documents, remplit ses zones (une seule signature et un seul paraphe, reportés partout), puis confirme avec un **code à 6 chiffres reçu par e-mail**.
+5. Vous signez depuis le suivi (« ✍︎ Signer maintenant »), sans code puisque vous êtes connecté.
+6. Quand tout le monde a signé, chacun reçoit les PDF signés ; vous les téléchargez depuis le suivi. Chaque PDF signé porte une mention en bas de page et un **certificat** en dernière page (empreinte SHA-256 de l'original, e-mail, heure de validation du code, adresse IP, navigateur, signatures).
+
+Relances automatiques comme pour les contrats ; liens valables 60 jours. Les documents envoyés ne peuvent plus être modifiés, et un envoi signé ne peut pas être supprimé (sauf envoi test).
+
 ## Sécurité
 
 | Protection | Détail |
@@ -136,10 +149,16 @@ app/                        → devient public_html/contrat
   lib/chances.php           CHANCES DE RÉUSSITE : données de marché, facteurs notés, calcul et recalage par vos résultats
   lib/catalog.php           import des prestations depuis le site WordPress
   lib/vault.php             coffre-fort : types de documents, échéances, partage
+  lib/esign.php             signatures de documents PDF : envois, signataires, codes par e-mail, relances
+  esign-file.php            téléchargement des PDF originaux (session ou lien du signataire)
+  signer/                   page de signature des documents (lien secret)
+  assets/js/esign-*.js      éditeur de zones, page du signataire, PDF signé et certificat
+  assets/vendor/            pdf.js (Apache-2.0) et pdf-lib (MIT), licences jointes
   lib/                      code PHP interne (inaccessible depuis le web)
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
+tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/pentest.mjs           test d'intrusion (69 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
@@ -169,4 +188,6 @@ Les résultats réels saisis dans l'onglet Chances (table `campaigns`) recalent 
 ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
 node tests/e2e.mjs /tmp/crx/out
+# module Signatures (base vierge ; PDFLIB = chemin de pdf-lib.esm.js pour fabriquer les PDF de test)
+PDFLIB=…/pdf-lib.esm.js node tests/e2e-esign.mjs /tmp/crx/out
 ```

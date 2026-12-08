@@ -15,6 +15,7 @@ require __DIR__ . '/lib/catalog.php';
 require __DIR__ . '/lib/vault.php';
 require __DIR__ . '/lib/conseils.php';
 require __DIR__ . '/lib/chances.php';
+require __DIR__ . '/lib/esign.php';
 
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -106,7 +107,7 @@ function registration_options(): array {
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out('Méthode non autorisée', 405);
 $action = (string)($_GET['a'] ?? '');
-$maxBody = $action === 'doc_upload' ? 22_000_000 : 4_000_000; // documents du coffre-fort : 15 Mo max (encodés en base64)
+$maxBody = in_array($action, ['doc_upload', 'esign_file_add'], true) ? 22_000_000 : 4_000_000; // documents du coffre-fort : 15 Mo max (encodés en base64)
 $raw = file_get_contents('php://input', false, null, 0, $maxBody + 1);
 if ($raw !== false && strlen($raw) > $maxBody) out('Fichier ou requête trop volumineux.', 413);
 $in = json_decode($raw ?: '{}', true);
@@ -196,6 +197,13 @@ try {
             out(true);
         }
         throw new ApiError('Action inconnue.', 404);
+    }
+
+    // ================================================ PUBLIC : signature de documents PDF (rubrique Signatures)
+    if (str_starts_with($action, 'esig_')) {
+        $token = (string)($in['token'] ?? '');
+        if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
+        out(esign_public($action, $token, $in));
     }
 
     // ================================================ PUBLIC : espace programmateur
@@ -552,7 +560,7 @@ try {
             $reminders = null;
             try { $reminders = run_reminders(); } catch (Throwable $e) { error_log('[crx] relances: ' . $e->getMessage()); }
             out($summary() + [
-                'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders,
+                'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders, 'esignPending' => esign_pending_count(),
                 'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
                 'docAlerts' => docs_alerts(),
                 'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
@@ -706,6 +714,32 @@ try {
             out(['id' => $id]);
         case 'campaign_delete':
             $db->prepare('DELETE FROM campaigns WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
+
+        // --- signature de documents PDF
+        case 'esign_list': out(esign_list());
+        case 'esign_get': out(esign_admin_get((string)($in['id'] ?? '')));
+        case 'esign_create': out(esign_create($in));
+        case 'esign_file_add': out(esign_file_add($in));
+        case 'esign_file_delete': esign_file_delete((string)($in['id'] ?? ''), (string)($in['fileId'] ?? '')); out(true);
+        case 'esign_save': esign_save($in); out(true);
+        case 'esign_send': out(esign_send((string)($in['id'] ?? '')));
+        case 'esign_revoke': esign_revoke((string)($in['id'] ?? '')); out(true);
+        case 'esign_delete': esign_delete((string)($in['id'] ?? '')); out(true);
+        case 'esign_duplicate': out(esign_duplicate((string)($in['id'] ?? '')));
+        case 'esign_remind':
+            $s = $db->prepare('SELECT * FROM esign_signers WHERE id = ? AND is_owner = 0'); $s->execute([(string)($in['signerId'] ?? '')]);
+            $sg = $s->fetch(); if (!$sg) throw new ApiError('Signataire introuvable.');
+            $e = esign_envelope($sg['envelope_id']);
+            if ($e['status'] !== 'envoye' || $sg['status'] !== 'en_attente') throw new ApiError('Ce signataire n\'a plus rien à signer.');
+            $res = esign_invite($e, esign_files($e['id']), $sg, $sg['emailed_at'] ? 'relance' : 'envoi');
+            if (!$res['ok']) throw new ApiError('Envoi impossible : ' . $res['error']);
+            out(true);
+        case 'esign_owner_sign':
+            // CREANYX signe depuis l'espace de gestion (déjà authentifié par clé d'accès) : pas de code par e-mail.
+            $e = esign_envelope((string)($in['id'] ?? ''));
+            $s = $db->prepare('SELECT * FROM esign_signers WHERE envelope_id = ? AND is_owner = 1'); $s->execute([$e['id']]);
+            $sg = $s->fetch(); if (!$sg) throw new ApiError('Vous ne faites pas partie des signataires de cet envoi.');
+            out(['complete' => esign_record($e, $sg, $in)]);
 
         // --- contrats de test
         case 'tests_purge':

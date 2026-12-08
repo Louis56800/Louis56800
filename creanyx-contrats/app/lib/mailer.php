@@ -297,6 +297,10 @@ function run_reminders(bool $force = false): array {
         $res = send_sign_email($r, $sg, $subject, $body . "\n\n{lien}", 'relance');
         $done[$res['ok'] ? 'sent' : 'failed']++;
     }
+    // Documents PDF envoyés depuis la rubrique Signatures : mêmes réglages de relance.
+    if (function_exists('esign_reminders')) {
+        try { foreach (esign_reminders($cfg) as $k => $n) $done[$k] += $n; } catch (Throwable $e) { error_log('[crx] relances signatures: ' . $e->getMessage()); }
+    }
     return $done;
 }
 

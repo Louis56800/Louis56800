@@ -186,6 +186,12 @@ CREATE TABLE IF NOT EXISTS campaigns (
 PRAGMA user_version = 5;
 SQL);
     }
+    if ($v < 6) {
+        // Signature électronique de documents PDF (module « Signatures »), voir lib/esign.php.
+        require_once __DIR__ . '/esign.php';
+        esign_schema($db);
+        $db->exec('PRAGMA user_version = 6');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

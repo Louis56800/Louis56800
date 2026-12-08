@@ -9,6 +9,7 @@ ini_set('display_errors', '0');
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/archive.php';
 require __DIR__ . '/lib/mailer.php';
+require __DIR__ . '/lib/esign.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 header('X-Robots-Tag: noindex, nofollow');

@@ -49,6 +49,14 @@ Date : 5 décembre 2026. Version auditée : contrats v5 (chances de réussite, e
 - **Sécurité de l'hébergement** : les mises à jour de PHP et du serveur, ainsi que le HTTPS, relèvent de Hostinger. Gardez PHP 8.2 ou 8.3 et le SSL actifs. Pensez aussi à WordPress : un WordPress compromis sur le même hébergement donnerait accès aux fichiers.
 - **Option « Aucune » pour la sécurité SMTP** : à n'utiliser que pour des tests ; chez Hostinger, gardez SSL (465).
 
+## Module Signatures (documents PDF)
+
+- **Identité du signataire** : lien personnel (192 bits) **et** code à 6 chiffres envoyé par e-mail, valable 10 minutes, 5 essais, 45 s entre deux envois, 10 envois au plus. Le code est stocké haché (HMAC). Une fois validé, il donne une preuve valable 2 heures pour signer. Vous signez depuis votre session de gestion, sans code.
+- **Intégrité** : l'empreinte SHA-256 de chaque PDF est calculée à l'envoi, vérifiée dans le navigateur du signataire et au moment de la signature, et reprise dans le certificat.
+- **Gel en base** (déclencheurs SQLite) : documents figés dès l'envoi, signature enregistrée non modifiable, envoi signé non supprimable (sauf envoi test).
+- **Fichiers** : stockés dans le dossier de données (accès web refusé), servis par `esign-file.php` seulement à la session de gestion ou au détenteur du lien, envoi en cours ou signé, `no-store`. Seuls les vrais PDF sont acceptés.
+- **Limite connue** : le PDF signé est reconstruit dans le navigateur à partir de l'original et des preuves conservées ; il n'est pas scellé par un certificat numérique (signature électronique « simple » au sens d'eIDAS, renforcée par le code e-mail). Les envois de signatures ne sont pas encore inclus dans l'archivage annuel ZIP.
+
 ## Rejouer les tests
 
 ```
