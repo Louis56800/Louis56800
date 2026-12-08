@@ -16,6 +16,7 @@ import {
   viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
 import { viewSignatures } from './esign-admin.js?v=dev';
+import { viewOutils } from './outils.js?v=dev';
 
 window.__crxStarted = true;
 const app = document.getElementById('app');
@@ -127,7 +128,7 @@ async function route() {
   const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0);
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { setNav('documents'); await viewDocuments(); } else if (view === 'signatures') { setNav('signatures'); await viewSignatures(id); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { setNav('documents'); await viewDocuments(); } else if (view === 'signatures') { setNav('signatures'); await viewSignatures(id); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -831,6 +832,9 @@ async function viewDashboard() {
     }
   });
   (D.leads || []).forEach((l) => alerts.push({ lvl: 'warning', ic: '📩', t: `Nouvelle demande : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || 'Espace programmateur')} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: 19 }));
+  if (D.veilleNew) alerts.push({ lvl: 'warning', ic: '📢', t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils → Marchés publics', href: '#/outils/marches', k: 24 });
+  (D.pyroAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '🎆', t: esc(a.t), d: esc(a.d), href: `#/outils/pyro/${a.id}`, k: a.lvl === 'critical' ? 2 : 18 }));
+  if (D.tarifsAlert) alerts.push({ lvl: D.tarifsAlert.lvl, ic: '€', t: esc(D.tarifsAlert.t), d: esc(D.tarifsAlert.d), href: '#/outils/tarifs', k: 50 });
   if (D.esignPending) alerts.push({ lvl: 'info', ic: '✍︎', t: `${plural(D.esignPending, 'envoi')} de documents en attente de signature`, d: 'Rubrique Signatures', href: '#/signatures', k: 45 });
   (D.docAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '📄', t: esc(a.t), d: 'Documents administratifs', href: '#/documents', k: a.lvl === 'info' ? 60 : 25 }));
   const rank = { critical: 0, warning: 1, info: 2, good: 3 };

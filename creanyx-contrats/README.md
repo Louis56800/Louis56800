@@ -66,6 +66,12 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 - **Documents** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
 - Champ **Type de client** sur chaque contrat (deviné d'après le nom de l'organisateur).
 
+## Outils
+
+- **Tarifs minimum** : salaires minimaux bruts de la convention collective du spectacle vivant privé (IDCC 3090, annexe 4 « spectacles en tournée », grille au 1er septembre 2026), avec liens vers le texte officiel. Techniciens : journée de 8 h ; artistes : cachet par représentation (un cachet = 12 h pour France Travail). Le net et le coût employeur sont estimés, puis **calés sur un vrai bulletin Movinmotion** (bouton « Caler… » : brut, net, coût total). Alerte 13 mois après la date d'effet : la grille est dans `app/lib/tarifs.php` (à mettre à jour à chaque avenant « salaires »).
+- **Marchés publics** : recherche quotidienne dans le BOAMP (données ouvertes de la DILA) sur vos mots-clés et départements, mots à exclure, e-mail quand il y a de nouveaux avis, statuts Nouveau / Intéressant / Ignoré. Réglages dans l'onglet ; code dans `app/lib/veille.php`.
+- **Pyrotechnie** : un dossier par tir (créé en un clic depuis un contrat de feu d'artifice), échéancier (volet 1 à l'organisateur, mairie et préfecture 1 mois avant, équipe et certificats 5 jours avant), alertes sur l'accueil et rappel par e-mail, **Cerfa 14098*02 officiel pré-rempli** (PDF), liste de l'équipe de tir, message prêt pour l'organisateur. Vos informations de prestataire (volet 2 : fournisseurs, dépôts, assurance, équipe) sont saisies une fois. Le coffre-fort accepte les certificats F4/T2, agréments préfectoraux et certificat de conseiller sécurité transport, avec alerte avant échéance.
+
 ## Signatures (documents autres que les contrats)
 
 Module à part, en plus des contrats (rien ne change pour eux) : contrat Moving Motion, documents pour les salariés, feuilles de présence…
@@ -149,6 +155,11 @@ app/                        → devient public_html/contrat
   lib/chances.php           CHANCES DE RÉUSSITE : données de marché, facteurs notés, calcul et recalage par vos résultats
   lib/catalog.php           import des prestations depuis le site WordPress
   lib/vault.php             coffre-fort : types de documents, échéances, partage
+  lib/tarifs.php            TARIFS MINIMUM (grille IDCC 3090 annexe 4, à mettre à jour chaque année)
+  lib/veille.php            veille des marchés publics (BOAMP)
+  lib/pyro.php              dossiers de tir pyrotechnique : échéancier, alertes
+  assets/js/outils.js       onglet Outils (tarifs, marchés, pyrotechnie, remplissage du Cerfa)
+  assets/cerfa/             Cerfa 14098*02 officiel (formulaire remplissable)
   lib/esign.php             signatures de documents PDF : envois, signataires, codes par e-mail, relances
   esign-file.php            téléchargement des PDF originaux (session ou lien du signataire)
   signer/                   page de signature des documents (lien secret)
@@ -160,6 +171,7 @@ app/                        → devient public_html/contrat
 build.sh                    fabrique l'archive à installer
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
+tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)
 tests/pentest.mjs           test d'intrusion (69 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```

@@ -192,6 +192,14 @@ SQL);
         esign_schema($db);
         $db->exec('PRAGMA user_version = 6');
     }
+    if ($v < 7) {
+        // Outils : veille des marchés publics (lib/veille.php) et démarches pyrotechnie (lib/pyro.php).
+        require_once __DIR__ . '/veille.php';
+        require_once __DIR__ . '/pyro.php';
+        veille_schema($db);
+        pyro_schema($db);
+        $db->exec('PRAGMA user_version = 7');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

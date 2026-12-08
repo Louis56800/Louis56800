@@ -57,6 +57,11 @@ Date : 5 décembre 2026. Version auditée : contrats v5 (chances de réussite, e
 - **Fichiers** : stockés dans le dossier de données (accès web refusé), servis par `esign-file.php` seulement à la session de gestion ou au détenteur du lien, envoi en cours ou signé, `no-store`. Seuls les vrais PDF sont acceptés.
 - **Limite connue** : le PDF signé est reconstruit dans le navigateur à partir de l'original et des preuves conservées ; il n'est pas scellé par un certificat numérique (signature électronique « simple » au sens d'eIDAS, renforcée par le code e-mail). Les envois de signatures ne sont pas encore inclus dans l'archivage annuel ZIP.
 
+## Onglet Outils
+
+- **Veille des marchés publics** : seule connexion sortante de l'outil, vers l'API publique du BOAMP (lecture seule, aucune donnée envoyée hormis les mots-clés). Réservée à la session de gestion et à la tâche planifiée.
+- **Pyrotechnie** : le Cerfa est rempli dans le navigateur à partir du formulaire officiel stocké avec l'outil ; les dossiers restent dans la base, accessibles seulement depuis la gestion.
+
 ## Rejouer les tests
 
 ```

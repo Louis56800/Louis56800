@@ -20,6 +20,12 @@ function doc_kinds(): array {
             'aide' => 'Accepté s\'il date de moins de 3 mois : à renouveler quand un client le demande.'],
         'fiche_technique' => ['label' => 'Fiche technique', 'mois' => 0, 'alerte' => 0, 'share' => 'offre',
             'aide' => 'Rattachée à une prestation : jointe aux contrats de cette prestation et à l\'espace programmateur.'],
+        'pyro_certificat' => ['label' => 'Certificat de qualification F4/T2 (artificier)', 'mois' => 0, 'alerte' => 90, 'share' => 'jamais',
+            'aide' => 'Un par artificier (responsable de la mise en œuvre et équipe) : à transmettre à la préfecture au plus tard 5 jours avant chaque tir.'],
+        'pyro_agrement' => ['label' => 'Agrément préfectoral (mise en œuvre F4/T2)', 'mois' => 0, 'alerte' => 90, 'share' => 'jamais',
+            'aide' => 'Indiquez la date de fin de validité : alerte 3 mois avant.'],
+        'pyro_cst' => ['label' => 'Conseiller à la sécurité transport (matières dangereuses)', 'mois' => 0, 'alerte' => 60, 'share' => 'jamais',
+            'aide' => 'Certificat ou déclaration annuelle, si vous y êtes soumis.'],
         'rib' => ['label' => 'RIB', 'mois' => 0, 'alerte' => 0, 'share' => 'jamais', 'aide' => ''],
         'autre' => ['label' => 'Autre document', 'mois' => 0, 'alerte' => 0, 'share' => 'jamais', 'aide' => ''],
     ];

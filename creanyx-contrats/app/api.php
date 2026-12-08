@@ -16,6 +16,9 @@ require __DIR__ . '/lib/vault.php';
 require __DIR__ . '/lib/conseils.php';
 require __DIR__ . '/lib/chances.php';
 require __DIR__ . '/lib/esign.php';
+require __DIR__ . '/lib/tarifs.php';
+require __DIR__ . '/lib/veille.php';
+require __DIR__ . '/lib/pyro.php';
 
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -561,6 +564,7 @@ try {
             try { $reminders = run_reminders(); } catch (Throwable $e) { error_log('[crx] relances: ' . $e->getMessage()); }
             out($summary() + [
                 'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders, 'esignPending' => esign_pending_count(),
+                'veilleNew' => veille_pending_count(), 'pyroAlerts' => pyro_alerts(), 'tarifsAlert' => tarifs_alert(),
                 'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
                 'docAlerts' => docs_alerts(),
                 'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
@@ -716,6 +720,20 @@ try {
             $db->prepare('DELETE FROM campaigns WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
 
         // --- signature de documents PDF
+        // --- outils : tarifs minimum, veille des marchés publics, pyrotechnie
+        case 'tarifs_get': out(['grille' => tarifs_grille(), 'coefs' => tarifs_coefs()]);
+        case 'tarifs_coefs_save': out(tarifs_coefs_save($in));
+        case 'veille_list': out(veille_list());
+        case 'veille_config_save': out(veille_config_save($in));
+        case 'veille_run': out(veille_run(true) + veille_list());
+        case 'veille_status': veille_set_status((string)($in['id'] ?? ''), (string)($in['status'] ?? '')); out(true);
+        case 'pyro_list': out(pyro_list());
+        case 'pyro_get': out(pyro_get((string)($in['id'] ?? '')));
+        case 'pyro_create': out(pyro_create($in));
+        case 'pyro_save': out(pyro_save($in));
+        case 'pyro_delete': pyro_delete((string)($in['id'] ?? '')); out(true);
+        case 'pyro_profile_save': out(pyro_profile_save($in));
+
         case 'esign_list': out(esign_list());
         case 'esign_get': out(esign_admin_get((string)($in['id'] ?? '')));
         case 'esign_create': out(esign_create($in));

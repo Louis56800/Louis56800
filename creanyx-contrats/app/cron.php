@@ -10,6 +10,8 @@ require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/archive.php';
 require __DIR__ . '/lib/mailer.php';
 require __DIR__ . '/lib/esign.php';
+require __DIR__ . '/lib/veille.php';
+require __DIR__ . '/lib/pyro.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 header('X-Robots-Tag: noindex, nofollow');
@@ -23,3 +25,5 @@ echo 'Relances envoyées : ' . $r['sent'] . ($r['failed'] ? " (échecs : {$r['fa
 if (meta_get('last_archive_run') !== gmdate('Y-m-d') && class_exists('ZipArchive')) {
     try { echo 'Contrats archivés : ' . archive_run() . "\n"; } catch (Throwable $e) { echo 'Archivage : ' . $e->getMessage() . "\n"; }
 }
+try { $v = veille_run(); if (empty($v['skipped'])) echo 'Marchés publics : ' . count($v['nouveaux']) . " nouvel(s) avis\n"; } catch (Throwable $e) { echo 'Veille : ' . $e->getMessage() . "\n"; }
+try { $n = pyro_reminders(); if ($n) echo "Pyrotechnie : $n rappel(s)\n"; } catch (Throwable $e) { echo 'Pyrotechnie : ' . $e->getMessage() . "\n"; }
