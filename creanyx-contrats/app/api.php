@@ -722,7 +722,7 @@ try {
         case 'esign_file_add': out(esign_file_add($in));
         case 'esign_file_delete': esign_file_delete((string)($in['id'] ?? ''), (string)($in['fileId'] ?? '')); out(true);
         case 'esign_save': esign_save($in); out(true);
-        case 'esign_send': out(esign_send((string)($in['id'] ?? '')));
+        case 'esign_send': out(esign_send((string)($in['id'] ?? ''), !empty($in['copy'])));
         case 'esign_revoke': esign_revoke((string)($in['id'] ?? '')); out(true);
         case 'esign_delete': esign_delete((string)($in['id'] ?? '')); out(true);
         case 'esign_duplicate': out(esign_duplicate((string)($in['id'] ?? '')));

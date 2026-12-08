@@ -104,6 +104,7 @@ async function editDraft(D) {
       <div id="pages"></div>
     </div>
     <div class="card es-card"><div class="es-h">4. Envoyer</div><div id="check"></div>
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="copy" checked> M'envoyer une copie de l'e-mail (copie cachée)</label>
       <div class="row" style="margin-top:10px"><button class="btn gold" id="send">✉ Envoyer pour signature</button><span class="spacer"></span>
       <button class="btn danger small" id="del">Supprimer le brouillon</button></div></div>`;
   const $ = (s) => app.querySelector(s);
@@ -380,7 +381,7 @@ async function editDraft(D) {
     if (!(await confirmBox(`Envoyer ${S.files.length > 1 ? `les ${S.files.length} documents` : 'le document'} à ${ext.map((s) => esc(s.name)).join(', ')} ? Les documents et les zones ne pourront plus être modifiés.`, 'Envoyer'))) return;
     await saveNow();
     try {
-      const r = await api('esign_send', { id: env.id });
+      const r = await api('esign_send', { id: env.id, copy: $('#copy').checked });
       const failed = r.emails.filter((m) => !m.ok);
       toast(failed.length ? `Envoyé, mais l'e-mail n'est pas parti pour : ${failed.map((m) => m.name).join(', ')} (copiez le lien)` : 'Envoyé pour signature');
       viewEnvelope(env.id);

@@ -186,9 +186,10 @@ await page.waitForSelector('text=À vous de signer');
 const invite = await waitMail((m) => m.rcpt.includes('camille@example.org') && m.subject.includes('Documents à signer'), 'invitation');
 const link = (invite.text.match(/http\S+signer\/#[A-Za-z0-9_-]+/) || [])[0];
 if (!link || !invite.text.includes('Contrat de travail') || !invite.text.includes('Feuille de presence')) throw new Error('invitation incomplète');
+if (invite.rcpt.length !== 2 || /^Bcc:/mi.test(invite.raw) || /^To:.*creanyx/mi.test(invite.raw)) throw new Error(`copie cachée à CREANYX absente ou visible : ${invite.rcpt.join(', ')}`);
 let r = JSON.parse(sql("UPDATE esign_files SET title='piraté'"));
 if (!r.error || !r.error.includes('ne peut pas être modifié')) throw new Error('document envoyé modifiable en base');
-step('envoi : invitation reçue avec les 2 documents, documents figés en base');
+step(`envoi : invitation reçue avec les 2 documents, copie cachée à ${invite.rcpt.find((x) => x !== 'camille@example.org')}, documents figés en base`);
 
 // ------------------------------------------------------------------ le salarié signe (iPhone)
 const sctx = await browser.newContext({ ...devices['iPhone 13'], acceptDownloads: true });

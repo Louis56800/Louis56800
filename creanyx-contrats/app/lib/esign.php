@@ -195,7 +195,7 @@ function esign_save(array $in): void {
     $db->commit();
 }
 
-function esign_send(string $id): array {
+function esign_send(string $id, bool $copy = false): array {
     $e = esign_envelope($id); esign_require_draft($e);
     $files = esign_files($id); $signers = esign_signers($id);
     if (!$files) throw new RuntimeException('Ajoutez au moins un document PDF.');
@@ -214,7 +214,9 @@ function esign_send(string $id): array {
         ->execute([now(), gmdate('Y-m-d\TH:i:s\Z', time() + ESIGN_DAYS * 86400), now(), $id]);
     $e = esign_envelope($id);
     $res = [];
-    foreach (esign_signers($id) as $s) if (!$s['is_owner']) $res[] = ['name' => $s['name']] + esign_invite($e, $files, $s, 'envoi');
+    // Copie cachée de l'invitation à CREANYX (comme pour les contrats)
+    $self = $copy ? (smtp_config()['from'] ?: (settings_data()['emailNotification'] ?? '')) : '';
+    foreach (esign_signers($id) as $s) if (!$s['is_owner']) $res[] = ['name' => $s['name']] + esign_invite($e, $files, $s, 'envoi', $self ? [$self] : []);
     return ['emails' => $res];
 }
 
@@ -433,7 +435,7 @@ function esign_doc_list(array $files): string {
 }
 function esign_test_prefix(array $e): string { return $e['is_test'] ? '[TEST] ' : ''; }
 
-function esign_invite(array $e, array $files, array $sg, string $kind = 'envoi'): array {
+function esign_invite(array $e, array $files, array $sg, string $kind = 'envoi', array $bcc = []): array {
     $s = settings_data();
     $n = count($files);
     $name = trim($sg['name']);
@@ -451,6 +453,7 @@ function esign_invite(array $e, array $files, array $sg, string $kind = 'envoi')
     $res = send_mail([$sg['email']], $subject, $text, email_html(trim(str_replace($url, '', $text)), $url, $n > 1 ? 'Lire et signer les documents' : 'Lire et signer le document', $s), [
         'replyTo' => smtp_config()['from'] ?: ($s['email'] ?? ''),
         'log' => ['request_id' => $e['id'], 'signer_id' => $sg['id'], 'kind' => $kind],
+        'bcc' => $bcc,
     ]);
     if ($res['ok']) {
         if ($kind === 'relance') db()->prepare('UPDATE esign_signers SET reminders = reminders + 1, last_reminder_at = ? WHERE id = ?')->execute([now(), $sg['id']]);
