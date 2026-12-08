@@ -475,7 +475,7 @@ function esign_after_signature(array $e, array $sg, bool $complete): void {
     $done = count(array_filter($signers, fn($x) => $x['status'] === 'signe'));
     $total = count($signers);
     if (!$sg['is_owner']) send_notification(esign_test_prefix($e) . ($complete ? 'Signé' : "Signature $done/$total") . " – {$e['title']}",
-        $complete ? "« {$e['title']} » est signé par tous les signataires ($total).\n\nLes PDF signés sont disponibles dans l'outil, rubrique Signatures."
+        $complete ? "« {$e['title']} » est signé par tous les signataires ($total).\n\nLes PDF signés sont disponibles dans l'outil, Outils → Signatures."
             : "{$sg['name']} vient de signer « {$e['title']} » ($done signature" . ($done > 1 ? 's' : '') . " sur $total).",
         ['request_id' => $e['id']]);
     elseif ($complete) send_notification(esign_test_prefix($e) . "Signé – {$e['title']}", "« {$e['title']} » est signé par tous les signataires ($total).", ['request_id' => $e['id']]);

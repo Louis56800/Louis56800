@@ -15,8 +15,7 @@ import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 import {
   viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
-import { viewSignatures } from './esign-admin.js?v=dev';
-import { viewOutils } from './outils.js?v=dev';
+import { viewOutils, sectionShell } from './outils.js?v=dev';
 
 window.__crxStarted = true;
 const app = document.getElementById('app');
@@ -128,7 +127,7 @@ async function route() {
   const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0);
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { setNav('documents'); await viewDocuments(); } else if (view === 'signatures') { setNav('signatures'); await viewSignatures(id); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'parametres') { setNav('parametres'); await viewSettings(); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -835,8 +834,8 @@ async function viewDashboard() {
   if (D.veilleNew) alerts.push({ lvl: 'warning', ic: '📢', t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils → Marchés publics', href: '#/outils/marches', k: 24 });
   (D.pyroAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '🎆', t: esc(a.t), d: esc(a.d), href: `#/outils/pyro/${a.id}`, k: a.lvl === 'critical' ? 2 : 18 }));
   if (D.tarifsAlert) alerts.push({ lvl: D.tarifsAlert.lvl, ic: '€', t: esc(D.tarifsAlert.t), d: esc(D.tarifsAlert.d), href: '#/outils/tarifs', k: 50 });
-  if (D.esignPending) alerts.push({ lvl: 'info', ic: '✍︎', t: `${plural(D.esignPending, 'envoi')} de documents en attente de signature`, d: 'Rubrique Signatures', href: '#/signatures', k: 45 });
-  (D.docAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '📄', t: esc(a.t), d: 'Documents administratifs', href: '#/documents', k: a.lvl === 'info' ? 60 : 25 }));
+  if (D.esignPending) alerts.push({ lvl: 'info', ic: '✍︎', t: `${plural(D.esignPending, 'envoi')} de documents en attente de signature`, d: 'Outils → Signatures', href: '#/outils/signatures', k: 45 });
+  (D.docAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '📄', t: esc(a.t), d: 'Réglages → Documents administratifs', href: '#/parametres/documents', k: a.lvl === 'info' ? 60 : 25 }));
   const rank = { critical: 0, warning: 1, info: 2, good: 3 };
   alerts.sort((a, b) => rank[a.lvl] - rank[b.lvl] || (a.k ?? 99) - (b.k ?? 99));
   if (D.reminders?.sent) alerts.push({ lvl: 'good', ic: '✉️', t: `${plural(D.reminders.sent, 'relance')} envoyée(s) automatiquement`, d: 'Signataires n\'ayant pas encore signé', href: '#/contrats' });
@@ -1071,6 +1070,7 @@ async function viewCatalogue(box = app) {
 // ------------------------------------------------------------ réglages
 
 async function viewSettings() {
+  const app = document.getElementById('sect') || document.getElementById('app');
   const F = [
     ['forme', 'Forme juridique'], ['raisonSociale', 'Raison sociale'], ['activite', 'Activité', true],
     ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['siret', 'SIRET'], ['rcs', 'RCS (ville)'], ['ape', 'Code APE'],
@@ -1085,7 +1085,6 @@ async function viewSettings() {
   const [sec, mail] = await Promise.all([api('security_get'), api('mail_get')]);
   const sm = mail.smtp, rm = mail.reminders;
   app.innerHTML = `
-    <h1>Réglages</h1>
     <details class="card" open><summary>Sécurité de l'accès</summary><div class="card-body">
       <p class="note">Connexion en deux étapes : mot de passe, puis Face ID / Touch ID (iPhone, iPad, Mac) ou Windows Hello (PC).
       Enregistrez chaque appareil que vous utilisez. Un iPhone et un iPad liés au même compte iCloud partagent la même clé.</p>

@@ -595,13 +595,14 @@ async function uploadDoc(file, meta) {
 const addMonths = (n) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 
 export async function viewDocuments() {
+  const app = () => document.getElementById('sect') || document.getElementById('app');
   const [D, O] = await Promise.all([api('docs_list'), api('offers_list')]);
   const offerTitle = Object.fromEntries(O.offers.map((o) => [o.id, o.title]));
   const cur = D.docs.filter((d) => d.current), old = D.docs.filter((d) => !d.current);
   const status = (d) => (d.valid_until === null ? '<span class="note">sans échéance</span>'
     : d.expired ? `<span class="badge revoque">expiré le ${fmtD(d.valid_until)}</span>`
       : d.daysLeft <= (D.kinds[d.kind]?.alerte || 0) ? `<span class="badge a_renvoyer">échéance le ${fmtD(d.valid_until)} (${d.daysLeft} j)</span>` : `<span class="badge signe">valide jusqu'au ${fmtD(d.valid_until)}</span>`);
-  app().innerHTML = `<h1>Documents administratifs</h1>
+  app().innerHTML = `<h2>Documents administratifs</h2>
     <p class="note">Le coffre-fort garde vos documents officiels et vous prévient avant leur échéance. Les documents partagés sont proposés au client sur sa page de signature (jamais un document expiré) : l'assurance avec tous les contrats, l'attestation de vigilance URSSAF et le Kbis avec les contrats d'au moins ${euros(D.seuil)} (obligation de vigilance du client), la fiche technique avec la prestation concernée.</p>
     ${D.alerts.length ? `<div class="alerts" style="margin-bottom:14px">${D.alerts.map((a) => `<div class="alert-row ${a.lvl}"><span class="ic">${a.lvl === 'critical' ? '⛔' : a.lvl === 'warning' ? '⏳' : '📄'}</span><span><span class="t">${esc(a.t)}</span><br><span class="d">${esc(D.kinds[a.kind]?.aide || '')}</span></span></div>`).join('')}</div>` : ''}
     <details class="card" open><summary>+ Ajouter un document</summary><div class="card-body"><div class="grid" id="up">

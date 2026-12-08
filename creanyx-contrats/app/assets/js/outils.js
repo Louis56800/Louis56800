@@ -1,12 +1,21 @@
 // Outils : tarifs minimum de la paie (Movinmotion), veille des marchés publics (BOAMP), démarches pyrotechnie (Cerfa 14098*02).
 
+import { viewSignatures } from './esign-admin.js?v=dev';
 import { api, store } from './store.js?v=dev';
 import { esc, euros, debounce } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 import { pdfLib, downloadBytes, fetchBytes } from './esign-core.js?v=dev';
 
 const app = () => document.getElementById('app');
-const TABS = { tarifs: 'Tarifs minimum', marches: 'Marchés publics', pyro: 'Pyrotechnie' };
+const TABS = { signatures: 'Signatures', tarifs: 'Tarifs minimum', marches: 'Marchés publics', pyro: 'Pyrotechnie' };
+
+/** En-tête de rubrique avec onglets ; le contenu va dans #sect. */
+export function sectionShell(title, base, tabs, active) {
+  app().innerHTML = `<div class="toolbar"><h1 style="margin:0;flex:1">${title}</h1></div>
+    <nav class="tabs">${Object.entries(tabs).map(([k, v]) => `<a href="#/${base}${k ? `/${k}` : ''}" class="${k === active ? 'active' : ''}">${v}</a>`).join('')}</nav>
+    <div id="sect"><p class="note">Chargement…</p></div>`;
+  return app().querySelector('#sect');
+}
 const DAY = 864e5;
 const fmtD = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const fmtDL = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—');
@@ -17,11 +26,9 @@ const pct = (x) => `${Math.round(x * 100)} %`;
 const plural = (n, w, p = `${w}s`) => `${n} ${n > 1 ? p : w}`;
 
 export async function viewOutils(sub, arg) {
-  const tab = TABS[sub] ? sub : 'tarifs';
-  app().innerHTML = `<div class="toolbar"><h1 style="margin:0;flex:1">Outils</h1></div>
-    <nav class="tabs">${Object.entries(TABS).map(([k, v]) => `<a href="#/outils/${k}" class="${k === tab ? 'active' : ''}">${v}</a>`).join('')}</nav>
-    <div id="tab"><p class="note">Chargement…</p></div>`;
-  const box = app().querySelector('#tab');
+  const tab = TABS[sub] ? sub : 'signatures';
+  const box = sectionShell('Outils', 'outils', TABS, tab);
+  if (tab === 'signatures') return viewSignatures(arg);
   if (tab === 'marches') return tabMarches(box);
   if (tab === 'pyro') return arg ? pyroDossier(box, arg) : tabPyro(box);
   return tabTarifs(box);
@@ -129,6 +136,9 @@ async function tabMarches(box) {
           <label class="check full"><input type="checkbox" id="vact" ${cfg.actif ? 'checked' : ''}> Veille active</label>
           <label class="check full"><input type="checkbox" id="vmail" ${cfg.email ? 'checked' : ''}> M'envoyer un e-mail quand il y a de nouveaux avis</label>
           <label class="f full">Départements (numéros séparés par des virgules ; vide = toute la France)<input id="vdep" value="${esc(cfg.departements.join(', '))}" placeholder="56, 35, 22, 29, 44"></label>
+          <div class="row full" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="note">Raccourcis :</span>
+            ${[['Morbihan', '56'], ['Bretagne', '22, 29, 35, 56'], ['Bretagne + Pays de la Loire', '22, 29, 35, 56, 44, 49, 53, 72, 85'], ['Grand Ouest', '22, 29, 35, 56, 44, 49, 53, 72, 85, 14, 50, 61, 27, 76'], ['France entière', '']]
+    .map(([t, v]) => `<button type="button" class="btn small" data-dep="${v}">${t}</button>`).join('')}</div>
           <label class="f">Mots-clés (un par ligne)<textarea id="vmots" rows="9">${esc(cfg.mots.join('\n'))}</textarea></label>
           <label class="f">Mots à exclure (un par ligne)<textarea id="vexcl" rows="9">${esc(cfg.exclus.join('\n'))}</textarea></label>
         </div><div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" id="vsave">Enregistrer les réglages</button></div></div></details>`;
@@ -142,6 +152,7 @@ async function tabMarches(box) {
       try { const r = await api('veille_run'); V = r; toast(r.nouveaux.length ? `${plural(r.nouveaux.length, 'nouvel avis', 'nouveaux avis')}` : `Rien de nouveau (${r.lus} avis lus)`); filter = 'nouveau'; } catch (err) { toast(err.message); }
       render();
     };
+    box.querySelectorAll('[data-dep]').forEach((b) => { b.onclick = () => { box.querySelector('#vdep').value = b.dataset.dep; }; });
     box.querySelector('#vsave').onclick = async () => {
       try {
         V.config = await api('veille_config_save', { actif: box.querySelector('#vact').checked, email: box.querySelector('#vmail').checked,
@@ -300,8 +311,8 @@ async function pyroDossier(box, id) {
     <section class="panel" style="margin-bottom:16px"><h2>Pièces à joindre</h2>
       <ul class="pieces">
         <li><b>Organisateur</b> : schéma de mise en œuvre (zone de tir, points d'eau, accueil des secours, distances de sécurité) et liste des dispositions pour limiter les risques pour le public et le voisinage</li>
-        <li>${okDoc('assurance') ? '✅' : '⚠️'} Attestation d'assurance de CREANYX couvrant les spectacles pyrotechniques ${okDoc('assurance') ? '(coffre-fort)' : '<a href="#/documents">à ajouter au coffre-fort</a>'}</li>
-        <li>${okDoc('pyro_certificat') ? '✅' : '⚠️'} Certificats de qualification F4/T2 ${okDoc('pyro_certificat') ? `(${vault('pyro_certificat').length} au coffre-fort)` : '<a href="#/documents">à ajouter au coffre-fort</a>'} · ${okDoc('pyro_agrement') ? '✅' : '⚠️'} agréments préfectoraux — à la préfecture au plus tard 5 jours avant</li>
+        <li>${okDoc('assurance') ? '✅' : '⚠️'} Attestation d'assurance de CREANYX couvrant les spectacles pyrotechniques ${okDoc('assurance') ? '(coffre-fort)' : '<a href="#/parametres/documents">à ajouter au coffre-fort</a>'}</li>
+        <li>${okDoc('pyro_certificat') ? '✅' : '⚠️'} Certificats de qualification F4/T2 ${okDoc('pyro_certificat') ? `(${vault('pyro_certificat').length} au coffre-fort)` : '<a href="#/parametres/documents">à ajouter au coffre-fort</a>'} · ${okDoc('pyro_agrement') ? '✅' : '⚠️'} agréments préfectoraux — à la préfecture au plus tard 5 jours avant</li>
         ${P.cst.soumis ? `<li>${okDoc('pyro_cst') ? '✅' : '⚠️'} Diplôme du conseiller à la sécurité transport ou déclaration annuelle</li>` : ''}
         ${st.orga ? '<li>Stockage momentané : conditions de stockage (masse stockée, description de l\'installation, distances d\'isolement) — 15 jours au plus avant le tir</li>' : ''}
         <li>Le jour du tir : liste des articles (catégorie et calibre) à disposition de l'administration</li>

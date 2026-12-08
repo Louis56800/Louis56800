@@ -63,7 +63,7 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - **Clients à recontacter** : représentation il y a environ un an, pas encore reprogrammée.
 - **Catalogue → Prestations du site** : import des spectacles, de la pyrotechnie et de la location de costumes depuis creanyx.fr (texte, photos, vidéos). Vous complétez le prix « à partir de », la durée, les besoins techniques et la fiche technique ; ces informations sont conservées à chaque mise à jour. Les créations sur mesure s'ajoutent à la main. Une prestation importée remplit le contrat en un clic.
 - **Espaces programmateurs** : page privée (lien secret) présentant une sélection de prestations, avec prix « à partir de » (mention VHR et nombre de jours), vidéos, photos et fiches techniques, et un bouton « Je suis intéressé(e) ». Vous voyez le nombre de consultations ; chaque demande vous est notifiée par e-mail et devient un contrat pré-rempli en un clic.
-- **Documents** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
+- **Réglages → Documents administratifs** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
 - Champ **Type de client** sur chaque contrat (deviné d'après le nom de l'organisateur).
 
 ## Outils
@@ -72,11 +72,11 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 - **Marchés publics** : recherche quotidienne dans le BOAMP (données ouvertes de la DILA) sur vos mots-clés et départements, mots à exclure, e-mail quand il y a de nouveaux avis, statuts Nouveau / Intéressant / Ignoré. Réglages dans l'onglet ; code dans `app/lib/veille.php`.
 - **Pyrotechnie** : un dossier par tir (créé en un clic depuis un contrat de feu d'artifice), échéancier (volet 1 à l'organisateur, mairie et préfecture 1 mois avant, équipe et certificats 5 jours avant), alertes sur l'accueil et rappel par e-mail, **Cerfa 14098*02 officiel pré-rempli** (PDF), liste de l'équipe de tir, message prêt pour l'organisateur. Vos informations de prestataire (volet 2 : fournisseurs, dépôts, assurance, équipe) sont saisies une fois. Le coffre-fort accepte les certificats F4/T2, agréments préfectoraux et certificat de conseiller sécurité transport, avec alerte avant échéance.
 
-## Signatures (documents autres que les contrats)
+## Signatures (Outils → Signatures : documents autres que les contrats)
 
 Module à part, en plus des contrats (rien ne change pour eux) : contrat Moving Motion, documents pour les salariés, feuilles de présence…
 
-1. **Signatures → + Faire signer des documents**. Donnez un titre et ajoutez un ou plusieurs PDF (jusqu'à 10 par envoi, 15 Mo chacun). Pour un document Word : Fichier → Enregistrer sous → PDF.
+1. **Outils → Signatures → + Faire signer des documents**. Donnez un titre et ajoutez un ou plusieurs PDF (jusqu'à 10 par envoi, 15 Mo chacun). Pour un document Word : Fichier → Enregistrer sous → PDF.
 2. Ajoutez les signataires (nom, e-mail, qualité). Cochez « Je signe aussi (CREANYX) » si vous devez signer.
 3. Placez les zones : choisissez le signataire, puis le type de zone (signature, paraphe, date, nom, texte, case à cocher), et cliquez sur la page. Faites glisser une zone pour la déplacer, tirez son coin pour l'agrandir. **Parapher toutes les pages** ajoute un paraphe en bas à droite de chaque page de chaque document.
 4. **Envoyer pour signature** : chaque signataire reçoit un lien par e-mail (vous en recevez une copie cachée, case cochée par défaut). Il lit les documents, remplit ses zones (une seule signature et un seul paraphe, reportés partout ; il peut les **dessiner** ou choisir une **signature toute faite** à partir de son nom, en 3 styles), puis confirme avec un **code à 6 chiffres reçu par e-mail**.

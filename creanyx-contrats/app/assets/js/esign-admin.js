@@ -11,7 +11,7 @@ import {
 } from './esign-core.js?v=dev';
 import { signingView } from './esign-sign.js?v=dev';
 
-const app = document.getElementById('app');
+const root = () => document.getElementById('sect') || document.getElementById('app');
 const FILE_URL = new URL('../../esign-file.php', import.meta.url);
 const fileUrl = (id) => `${FILE_URL}?f=${encodeURIComponent(id)}`;
 const STATUS = { brouillon: 'Brouillon', envoye: 'En attente', signe: 'Signé', revoque: 'Annulé', expire: 'Expiré' };
@@ -23,8 +23,8 @@ const MAX_MB = 15;
 export async function viewSignatures(id) {
   if (id) return viewEnvelope(id);
   const list = await api('esign_list');
-  app.innerHTML = `
-    <div class="toolbar"><h1 style="margin:0;flex:1">Signatures</h1>
+  root().innerHTML = `
+    <div class="toolbar"><h2 style="margin:0;flex:1">Faire signer des documents</h2>
       <button class="btn" id="newTest" title="Envoi d'essai : mention TEST, supprimable même signé">🧪 Envoi test</button>
       <button class="btn primary" id="new">+ Faire signer des documents</button></div>
     <p class="note" style="margin-top:0">Faites signer vos PDF (contrats de travail, feuilles de présence, conventions…) : un ou plusieurs documents par envoi, placez les zones de signature et de paraphe, chaque signataire confirme son identité par un code reçu par e-mail. Les contrats de cession restent dans la rubrique Contrats.</p>
@@ -32,12 +32,12 @@ export async function viewSignatures(id) {
       <select id="fs" style="max-width:200px"><option value="">Tous les statuts</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
     <div id="list"></div>`;
   const render = () => {
-    const q = app.querySelector('#q').value.trim().toLowerCase();
-    const fs = app.querySelector('#fs').value;
+    const q = root().querySelector('#q').value.trim().toLowerCase();
+    const fs = root().querySelector('#fs').value;
     const rows = list.filter((e) => (!fs || e.status === fs) && (!q || [e.title, ...e.files, ...e.signers.map((s) => s.name)].join(' ').toLowerCase().includes(q)));
-    app.querySelector('#list').innerHTML = rows.length ? `<div class="list">${rows.map((e) => {
+    root().querySelector('#list').innerHTML = rows.length ? `<div class="list">${rows.map((e) => {
       const done = e.signers.filter((s) => s.status === 'signe').length;
-      return `<a class="item" href="#/signatures/${e.id}">
+      return `<a class="item" href="#/outils/signatures/${e.id}">
         <div class="row"><span class="t">${esc(e.title)}</span><span class="spacer"></span>${e.is_test ? '<span class="badge test">🧪 Test</span>' : ''}
           <span class="badge ${BADGE[e.status]}">${STATUS[e.status]}</span></div>
         <div class="s">📄 ${e.files.length ? e.files.map(esc).join(' · ') : 'aucun document'}</div>
@@ -45,11 +45,11 @@ export async function viewSignatures(id) {
           <span class="note">${e.status === 'brouillon' ? `créé le ${fmt(e.created_at)}` : e.status === 'signe' ? `signé le ${fmt(e.completed_at)}` : `${done}/${e.signers.length} · envoyé le ${fmt(e.sent_at)}`}</span></div></a>`;
     }).join('')}</div>` : `<div class="empty">${list.length ? 'Aucun résultat.' : 'Aucun envoi pour l\'instant.<br>Cliquez sur « + Faire signer des documents » et déposez vos PDF.'}</div>`;
   };
-  app.querySelector('#q').addEventListener('input', render);
-  app.querySelector('#fs').addEventListener('change', render);
-  const create = async (test) => { const r = await api('esign_create', { test }); window.location.hash = `#/signatures/${r.id}`; };
-  app.querySelector('#new').onclick = () => create(false);
-  app.querySelector('#newTest').onclick = () => create(true);
+  root().querySelector('#q').addEventListener('input', render);
+  root().querySelector('#fs').addEventListener('change', render);
+  const create = async (test) => { const r = await api('esign_create', { test }); window.location.hash = `#/outils/signatures/${r.id}`; };
+  root().querySelector('#new').onclick = () => create(false);
+  root().querySelector('#newTest').onclick = () => create(true);
   render();
 }
 
@@ -77,15 +77,15 @@ async function editDraft(D) {
   const saveNow = async () => {
     try {
       await api('esign_save', { id: env.id, title: S.title, message: S.message, signers: S.signers, files: S.files.map((f) => ({ id: f.id, title: f.title, fields: f.fields })) });
-      const t = app.querySelector('#saved'); if (t) { t.textContent = '✔ Enregistré'; setTimeout(() => { if (t.isConnected) t.textContent = ''; }, 1500); }
+      const t = root().querySelector('#saved'); if (t) { t.textContent = '✔ Enregistré'; setTimeout(() => { if (t.isConnected) t.textContent = ''; }, 1500); }
     } catch (e) { toast(e.message); }
   };
   const save = debounce(saveNow, 600);
   const colorOf = (key) => COLORS[Math.max(0, S.signers.findIndex((s) => s.key === key)) % COLORS.length];
   const signerName = (key) => { const s = S.signers.find((x) => x.key === key); return s ? (s.owner ? `${s.name || 'Moi'} (vous)` : s.name || 'Signataire sans nom') : '?'; };
 
-  app.innerHTML = `
-    <div class="toolbar"><a class="btn small" href="#/signatures">← Signatures</a><span class="spacer"></span>
+  root().innerHTML = `
+    <div class="toolbar"><a class="btn small" href="#/outils/signatures">← Envois</a><span class="spacer"></span>
       ${env.is_test ? '<span class="badge test">🧪 Test</span>' : ''}<span class="badge brouillon">Brouillon</span><span id="saved" class="note"></span></div>
     <div class="card es-card"><div class="es-h">1. Titre et documents</div>
       <label class="f">Titre de l'envoi (visible par les signataires)<input id="title" maxlength="160" value="${esc(S.title)}" placeholder="Ex. : Contrat Moving Motion – décembre 2026"></label>
@@ -107,7 +107,7 @@ async function editDraft(D) {
       <label class="check" style="margin-top:8px"><input type="checkbox" id="copy" checked> M'envoyer une copie de l'e-mail (copie cachée)</label>
       <div class="row" style="margin-top:10px"><button class="btn gold" id="send">✉ Envoyer pour signature</button><span class="spacer"></span>
       <button class="btn danger small" id="del">Supprimer le brouillon</button></div></div>`;
-  const $ = (s) => app.querySelector(s);
+  const $ = (s) => root().querySelector(s);
   $('#title').addEventListener('input', (e) => { S.title = e.target.value; save(); });
   $('#msg').addEventListener('input', (e) => { S.message = e.target.value; save(); });
 
@@ -194,7 +194,7 @@ async function editDraft(D) {
   $('#addSigner').onclick = () => {
     const s = { key: rid(), name: '', email: '', quality: '', owner: false };
     S.signers.push(s); who = s.key; refreshAll();
-    app.querySelector(`.es-signer[data-k="${s.key}"] input`)?.focus();
+    root().querySelector(`.es-signer[data-k="${s.key}"] input`)?.focus();
   };
 
   // ---- outils de placement
@@ -209,7 +209,7 @@ async function editDraft(D) {
     $('#tools').querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => { tool = tool === b.dataset.tool ? null : b.dataset.tool; renderTools(); }; });
     const stop = $('#stopTool'); if (stop) stop.onclick = (e) => { e.preventDefault(); tool = null; renderTools(); };
     const auto = $('#autoParaphe'); if (auto) auto.onclick = autoParaphe;
-    app.querySelectorAll('.es-page').forEach((p) => p.classList.toggle('placing', !!tool));
+    root().querySelectorAll('.es-page').forEach((p) => p.classList.toggle('placing', !!tool));
   }
 
   function renderTabs() {
@@ -275,7 +275,7 @@ async function editDraft(D) {
   function startDrag(e, f, z, p, el) {
     e.preventDefault(); e.stopPropagation();
     selected = { file: f, z };
-    app.querySelectorAll('.es-field.sel').forEach((x) => x.classList.remove('sel')); el.classList.add('sel'); renderSel();
+    root().querySelectorAll('.es-field.sel').forEach((x) => x.classList.remove('sel')); el.classList.add('sel'); renderSel();
     const resize = e.target.classList.contains('es-grip');
     const r = p.el.getBoundingClientRect();
     const start = { x: e.clientX, y: e.clientY, z: { ...z } };
@@ -318,7 +318,7 @@ async function editDraft(D) {
     f.fields = f.fields.filter((x) => x !== z); selected = null; drawFields(f); save(); renderCheck();
   }
   const onKey = (e) => {
-    if (!app.querySelector('#pages')) { document.removeEventListener('keydown', onKey); return; }
+    if (!root().querySelector('#pages')) { document.removeEventListener('keydown', onKey); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); removeSelected(); }
     if (e.key === 'Escape') { tool = null; selected = null; renderTools(); const f = S.files.find((x) => x.id === current); if (f) drawFields(f); }
   };
@@ -389,7 +389,7 @@ async function editDraft(D) {
   };
   $('#del').onclick = async () => {
     if (!(await confirmBox('Supprimer ce brouillon et ses documents ?', 'Supprimer'))) return;
-    await api('esign_delete', { id: env.id }); window.location.hash = '#/signatures';
+    await api('esign_delete', { id: env.id }); window.location.hash = '#/outils/signatures';
   };
 
   renderFiles(); renderSigners(); renderTabs(); renderTools(); renderCheck();
@@ -404,8 +404,8 @@ async function followUp(D) {
   const ctx = { envelope: { id: env.id, title: env.title, completed_at: env.completed_at }, files: D.files, signers: D.signers, company: 'CREANYX' };
   try { const st = await store.getSettings(); ctx.company = `${st.forme || 'SASU'} ${st.raisonSociale || 'CREANYX'}`; } catch { /* valeur par défaut */ }
   const done = D.signers.filter((s) => s.status === 'signe').length;
-  app.innerHTML = `
-    <div class="toolbar"><a class="btn small" href="#/signatures">← Signatures</a><h1 style="margin:0;flex:1;font-size:20px">${esc(env.title)}</h1>
+  root().innerHTML = `
+    <div class="toolbar"><a class="btn small" href="#/outils/signatures">← Envois</a><h1 style="margin:0;flex:1;font-size:20px">${esc(env.title)}</h1>
       ${env.is_test ? '<span class="badge test">🧪 Test</span>' : ''}<span class="badge ${BADGE[env.status]}">${STATUS[env.status]}</span></div>
     ${env.status === 'envoye' && owner && owner.status !== 'signe' ? `<div class="alert info row"><span style="flex:1">À vous de signer (${done}/${D.signers.length} signature${done > 1 ? 's' : ''} recueillie${done > 1 ? 's' : ''}).</span><button class="btn gold" id="ownerSign">✍︎ Signer maintenant</button></div>` : ''}
     <div class="card es-card"><div class="es-h">Documents</div>
@@ -427,15 +427,15 @@ async function followUp(D) {
       <p class="note">Envoyé le ${fmtDateTimeFR(env.sent_at)}${env.status === 'envoye' ? ` · liens valables jusqu'au ${fmtDateTimeFR(env.expires_at)}` : ''}. ${env.status === 'signe' ? 'Un envoi signé ne peut plus être modifié ni supprimé : les PDF signés sont reconstruits à l\'identique à chaque téléchargement, avec le certificat.' : ''}</p>
       ${D.emails.length ? `<details><summary class="note">Historique des e-mails (${D.emails.length})</summary><ul class="note">${D.emails.map((m) => `<li>${fmtDateTimeFR(m.at)} – ${esc(m.kind)} – ${esc(m.to_addr || '')} ${m.ok ? '✔' : `✖ ${esc(m.error || '')}`}</li>`).join('')}</ul></details>` : ''}
     </div>`;
-  const $ = (s) => app.querySelector(s);
-  app.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => copyText(b.dataset.copy); });
-  app.querySelectorAll('[data-remind]').forEach((b) => { b.onclick = async () => { try { await api('esign_remind', { signerId: b.dataset.remind }); toast('Relance envoyée'); viewEnvelope(env.id); } catch (e) { toast(e.message); } }; });
+  const $ = (s) => root().querySelector(s);
+  root().querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => copyText(b.dataset.copy); });
+  root().querySelectorAll('[data-remind]').forEach((b) => { b.onclick = async () => { try { await api('esign_remind', { signerId: b.dataset.remind }); toast('Relance envoyée'); viewEnvelope(env.id); } catch (e) { toast(e.message); } }; });
   const dl = async (f) => { const out = await buildSignedPdf(await fetchBytes(fileUrl(f.id)), f, ctx); downloadBytes(out, `${safeFileName(f.title)}_SIGNE.pdf`); };
-  app.querySelectorAll('[data-dl]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await dl(D.files.find((f) => f.id === b.dataset.dl)); } catch (e) { toast(e.message); } b.disabled = false; }; });
+  root().querySelectorAll('[data-dl]').forEach((b) => { b.onclick = async () => { b.disabled = true; try { await dl(D.files.find((f) => f.id === b.dataset.dl)); } catch (e) { toast(e.message); } b.disabled = false; }; });
   if ($('#dlAll')) $('#dlAll').onclick = async () => { for (const f of D.files) { try { await dl(f); } catch (e) { toast(e.message); } await new Promise((r) => setTimeout(r, 400)); } };
-  $('#dup').onclick = async () => { const r = await api('esign_duplicate', { id: env.id }); toast('Copie créée (brouillon)'); window.location.hash = `#/signatures/${r.id}`; };
+  $('#dup').onclick = async () => { const r = await api('esign_duplicate', { id: env.id }); toast('Copie créée (brouillon)'); window.location.hash = `#/outils/signatures/${r.id}`; };
   if ($('#revoke')) $('#revoke').onclick = async () => { if (await confirmBox('Annuler cet envoi ? Les liens des signataires ne fonctionneront plus. Les signatures déjà recueillies restent dans l\'historique.', 'Annuler l\'envoi')) { await api('esign_revoke', { id: env.id }); viewEnvelope(env.id); } };
-  if ($('#del')) $('#del').onclick = async () => { if (await confirmBox('Supprimer définitivement cet envoi et ses documents ?', 'Supprimer')) { await api('esign_delete', { id: env.id }); window.location.hash = '#/signatures'; } };
+  if ($('#del')) $('#del').onclick = async () => { if (await confirmBox('Supprimer définitivement cet envoi et ses documents ?', 'Supprimer')) { await api('esign_delete', { id: env.id }); window.location.hash = '#/outils/signatures'; } };
 
   if ($('#ownerSign')) $('#ownerSign').onclick = async () => {
     const area = $('#ownerArea');

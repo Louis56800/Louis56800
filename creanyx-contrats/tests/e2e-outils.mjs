@@ -125,7 +125,7 @@ step('installation, connexion et e-mail configurés');
 // ------------------------------------------------------------------ V1 : tarifs minimum
 await page.goto(`${ADMIN}#/outils/tarifs`);
 await page.waitForSelector('text=Techniciens en tournée');
-let txt = await page.textContent('#tab');
+let txt = await page.textContent('#sect');
 for (const x of ['17,54', '121,04', 'IDCC 3090', '12,51', '107,58', '95,76']) if (!txt.includes(x)) throw new Error(`tarifs : « ${x} » absent`);
 await page.fill('#tq', 'artificier');
 await page.waitForFunction(() => document.querySelectorAll('#tTech tr').length === 3);
@@ -136,7 +136,7 @@ await page.fill('#cb', '132,08'); await page.fill('#cn', '150'); await page.fill
 await page.click('#cok'); await page.waitForSelector('#ce .alert');
 await page.fill('#cn', '101,70'); await page.click('#cok');
 await page.waitForSelector('text=calé sur votre bulletin');
-txt = await page.textContent('#tab');
+txt = await page.textContent('#sect');
 if (!txt.includes('101,70') || !txt.includes('211,30')) throw new Error('coefficients du bulletin non appliqués au cachet d\'artiste de cirque');
 await page.screenshot({ path: `${OUT}/o1-tarifs.png`, fullPage: true });
 step('tarifs minimum : grille IDCC 3090 annexe 4, journée technicien 8 h, cachet calé sur un bulletin (net et coût exacts)');
