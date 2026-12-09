@@ -9,8 +9,13 @@ function buttons(array $btns, string $extra = ''): string {
     foreach ($btns as $b) $h .= '<a class="btn ' . (($b['style'] ?? '') === 'secondaire' ? 'btn-line' : 'btn-gold') . '" href="' . e($b['href'] ?: '#') . '">' . e(site_vars($b['label'])) . '</a>';
     return $h . '</div>';
 }
-function block_title(string $t, string $tag = 'h2', string $kicker = ''): string {
-    return ($kicker !== '' ? '<p class="kicker">' . e(site_vars($kicker)) . '</p>' : '') . ($t !== '' ? "<$tag class=\"sec-title\">" . md($t, true) . "</$tag>" : '');
+/** Catégories en clair : « Déambulation, historique, jeunesse ». */
+function site_cats(array $c, int $n = 3): string {
+    $t = implode(', ', array_slice($c, 0, $n));
+    return mb_strtoupper(mb_substr($t, 0, 1)) . mb_strtolower(mb_substr($t, 1));
+}
+function block_title(string $t, string $tag = 'h2'): string {
+    return ($t !== '' ? "<$tag class=\"sec-title\">" . md($t, true) . "</$tag>" : '');
 }
 
 function render_block(array $b, int $i, array $page): string {
@@ -33,7 +38,6 @@ function block_hero(array $b, int $i): string {
     } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false) . '</div>';
     $h1 = $i === 0 ? 'h1' : 'h2';
     return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . burst_svg('burst') . '<div class="wrap hero-in"><div class="hero-text">'
-        . ($b['kicker'] ? '<p class="kicker">' . e(site_vars($b['kicker'])) . '</p>' : '')
         . "<$h1>" . md($b['title'], true) . "</$h1>"
         . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '')
         . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
@@ -46,7 +50,7 @@ function block_doors(array $b): string {
         $img = img_src($it['image'] ?? '');
         $h .= '<a class="door" href="' . e($it['href']) . '">' . ($img ? '<span class="door-img">' . img_tag($img, '') . '</span>' : '<span class="door-img door-burst">' . burst_svg('mini-burst') . '</span>')
             . '<span class="door-body"><span class="door-title">' . e(site_vars($it['title'])) . '</span><span class="door-text">' . md($it['text'], true) . '</span>'
-            . ($it['label'] ? '<span class="door-more">' . e(site_vars($it['label'])) . ' ' . icon('fleche', 18) . '</span>' : '') . '</span></a>';
+            . ($it['label'] ? '<span class="door-more">' . e(site_vars($it['label'])) . '</span>' : '') . '</span></a>';
     }
     return $h . '</div></div></section>';
 }
@@ -58,7 +62,7 @@ function block_text(array $b): string {
 function block_split(array $b): string {
     $img = img_src($b['image'] ?? '');
     $media = $img ? '<div class="split-media">' . img_tag($img, '') . '</div>' : '<div class="split-media split-deco">' . burst_svg('mini-burst') . '<img src="/assets/img/embleme-or.png" alt="" loading="lazy" width="240" height="121"></div>';
-    return '<section class="sec"><div class="wrap split' . (!empty($b['reverse']) ? ' reverse' : '') . '"><div class="split-text prose">' . block_title($b['title'], 'h2', $b['kicker'] ?? '') . md($b['body']) . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
+    return '<section class="sec"><div class="wrap split' . (!empty($b['reverse']) ? ' reverse' : '') . '"><div class="split-text prose">' . block_title($b['title']) . md($b['body']) . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
 }
 
 function block_cards(array $b): string {
@@ -109,7 +113,7 @@ function offer_card(array $o, bool $lazy = true): string {
     $url = '/spectacles/' . e($o['slug']) . '/';
     return '<article class="card offer-card" data-themes="' . e($themes) . '" data-format="' . e($fmt) . '" data-lieu="' . e($x['lieu'] ?? '') . '" data-search="' . e(mb_strtolower($o['title'] . ' ' . implode(' ', $o['categories']))) . '">'
         . '<a class="card-link" href="' . $url . '" tabindex="-1" aria-hidden="true">' . offer_visual($o, 'card-media', $lazy) . '</a>'
-        . '<div class="card-body"><p class="card-tags">' . e(implode(' · ', array_slice($o['categories'], 0, 3))) . '</p>'
+        . '<div class="card-body"><p class="card-tags">' . e(site_cats($o['categories'])) . '</p>'
         . '<h3><a href="' . $url . '">' . e($o['title']) . '</a></h3><p class="card-text">' . e(offer_accroche($o)) . '</p>'
         . ($facts ? '<ul class="facts">' . $facts . '</ul>' : '')
         . '<div class="card-actions"><a class="btn btn-gold btn-sm" href="/devis/?s=' . e($o['slug']) . '">Créer mon devis</a>'

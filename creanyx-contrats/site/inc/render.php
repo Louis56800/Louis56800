@@ -248,6 +248,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <link rel="preload" href="/assets/fonts/cormorant-garamond-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('css/site.css') ?>">
+<script src="<?= asset('js/js-flag.js') ?>"></script>
 <script src="<?= asset('js/site.js') ?>" defer></script>
 <?php foreach ($o['jsonld'] ?? [] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
@@ -283,12 +284,12 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
     <div><h2>Contact</h2><ul class="f-contact">
       <?php if ($c['telephone']): ?><li><a href="tel:<?= e(preg_replace('/[^\d+]/', '', $c['telephone'])) ?>"><?= icon('tel', 18) ?> <?= e($c['telephone']) ?></a></li><?php endif; ?>
       <li><a href="mailto:<?= e($c['email']) ?>"><?= icon('mail', 18) ?> <?= e($c['email']) ?></a></li>
-      <li><?= icon('lieu', 18) ?> <?= e($co['ville']) ?> (<?= e(substr($co['cp'], 0, 2)) ?>) · partout en France</li>
+      <li><?= icon('lieu', 18) ?> <?= e($co['ville']) ?> (<?= e(substr($co['cp'], 0, 2)) ?>), partout en France</li>
     </ul><?php if ($social): ?><div class="social"><?= $social ?></div><?php endif; ?></div>
   </div>
   <div class="wrap footer-bottom">
     <p>© <?= date('Y') ?> CREANYX</p>
-    <p><a href="/mentions-legales/">Mentions légales</a> · <a href="/confidentialite/">Confidentialité</a> · <a href="/cgv/">CGV</a> · <a href="/conditions-location/">Conditions de location</a> · <a href="/plan-du-site/">Plan du site</a></p>
+    <nav class="legal-links" aria-label="Informations légales"><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/conditions-location/">Conditions de location</a><a href="/plan-du-site/">Plan du site</a></nav>
     <p class="small">Ce site ne dépose aucun cookie.</p>
   </div>
 </footer>

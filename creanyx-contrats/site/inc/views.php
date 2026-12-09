@@ -13,7 +13,7 @@ function offer_facts(array $o): array {
     if (!empty($x['public'])) $f[] = ['public', 'Public', $x['public']];
     if (!empty($x['jauge'])) $f[] = ['groupe', 'Jauge', $x['jauge']];
     if (!empty($x['nbArtistes'])) $f[] = ['groupe', 'Artistes', is_numeric($x['nbArtistes']) ? $x['nbArtistes'] . ' artiste' . ($x['nbArtistes'] > 1 ? 's' : '') : $x['nbArtistes']];
-    if (!empty($x['compagnie'])) $f[] = ['etoile', 'Compagnie', $x['compagnie'] . (($x['production'] ?? '') === 'production' ? ' · production CREANYX' : '')];
+    if (!empty($x['compagnie'])) $f[] = ['etoile', 'Compagnie', $x['compagnie'] . (($x['production'] ?? '') === 'production' ? ', production CREANYX' : '')];
     return $f;
 }
 
@@ -48,7 +48,7 @@ function view_offer(array $o): void {
         : '<figure class="offer-visual is-poster">' . poster_svg($o) . '<figcaption class="credit">Visuel d\'illustration</figcaption></figure>';
     $body = '<nav class="crumbs wrap" aria-label="Fil d\'Ariane"><a href="/">Accueil</a> › <a href="/spectacles/">Spectacles</a> › <span>' . e($o['title']) . '</span></nav>'
         . '<section class="offer-hero"><div class="wrap offer-grid">' . $mainVisual
-        . '<div class="offer-head"><p class="kicker">' . e(implode(' · ', $o['categories'])) . '</p><h1>' . e($o['title']) . '</h1>'
+        . '<div class="offer-head"><h1>' . e($o['title']) . '</h1><p class="offer-cats">' . e(site_cats($o['categories'], 6)) . '</p>'
         . ($accroche ? '<p class="lead">' . e($accroche) . '</p>' : '')
         . ($facts ? '<ul class="offer-facts">' . $facts . '</ul>' : '')
         . ($o['features'] ? '<ul class="offer-points">' . implode('', array_map(fn($p) => '<li>' . icon('check', 18) . e($p) . '</li>', array_slice($o['features'], 0, 4))) . '</ul>' : '')
@@ -85,15 +85,15 @@ function view_offer_sheet(array $o): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title><?= e($o['title']) ?> – fiche CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/<?= e($o['slug']) ?>/">← Retour à la fiche</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/<?= e($o['slug']) ?>/">Retour à la fiche</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
 <article class="sheet">
-  <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p><?= e(implode(' · ', $o['categories'])) ?></p></header>
+  <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p><?= e(site_cats($o['categories'], 6)) ?></p></header>
   <div class="sheet-top"><div class="sheet-visual"><?= $visual ?><?php if (!$imgs || offer_is_illustration($o)): ?><span class="credit">Visuel d'illustration</span><?php endif; ?></div>
     <div><h1><?= e($o['title']) ?></h1><?php if (!empty($x['accroche'])): ?><p class="lead"><?= e($x['accroche']) ?></p><?php endif; ?><ul class="sheet-facts"><?= $facts ?></ul></div></div>
   <div class="sheet-text prose"><?= $text ?></div>
   <?php if (!empty($x['besoins'])): ?><div class="sheet-box"><h2>Besoins techniques</h2><div class="prose"><?= md((string)$x['besoins']) ?></div></div><?php endif; ?>
   <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', $url)) ?><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></div>
-    <div class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> · Licences L2 <?= e($co['licence2']) ?> · L3 <?= e($co['licence3']) ?></div></footer>
+    <div class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></div></footer>
 </article></body></html><?php
 }
 
@@ -107,14 +107,14 @@ function view_supplier_sheet(): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Fiche fournisseur – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/collectivites/">← Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><div class="sheet-bar"><a href="/collectivites/">Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
 <article class="sheet">
   <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p>Fiche fournisseur</p></header>
   <h1><?= e($c['raisonSociale']) ?></h1>
   <p class="lead">Production et diffusion de spectacles vivants – à remettre au service achats ou comptabilité pour créer CREANYX comme fournisseur.</p>
   <div class="sheet-box"><h2>Identité</h2><ul class="sheet-facts">
     <?= $row('Raison sociale', e($c['forme'] . ' ' . $c['raisonSociale'])) ?><?= $row('Siège', e($c['adresse'] . ', ' . $c['cp'] . ' ' . $c['ville'])) ?>
-    <?= $row('SIRET (identifiant Chorus Pro)', e($c['siret'])) ?><?= $row('RCS · code APE', e($c['rcs'] . ' · ' . $c['ape'] . ' (arts du spectacle vivant)')) ?>
+    <?= $row('SIRET (identifiant Chorus Pro)', e($c['siret'])) ?><?= $row('RCS et code APE', e($c['rcs'] . ', ' . $c['ape'] . ' (arts du spectacle vivant)')) ?>
     <?= $row('Représentant légal', e($c['president'] . ', président')) ?><?= $row('TVA', e($c['mentionTVA'])) ?>
     <?= $row('Licence L2 (producteur)', e($c['licence2'])) ?><?= $row('Licence L3 (diffuseur)', e($c['licence3'])) ?>
   </ul></div>
@@ -136,18 +136,18 @@ function view_catalogue_sheet(): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Catalogue des spectacles – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/">← Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/">Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
 <article class="sheet sheet-cover">
   <img src="/assets/img/embleme-or.png" alt="" width="120">
-  <p class="kicker">Catalogue <?= e(date('Y')) ?></p><h1>Spectacles vivants</h1>
+  <h1>Catalogue des spectacles <?= e(date('Y')) ?></h1>
   <p class="lead"><?= count($shows) ?> spectacles pour vos fêtes, saisons culturelles et événements : déambulations, scène, musique, magie, cirque. Un seul contrat, des artistes déclarés, une facture Chorus Pro pour les collectivités.</p>
   <p class="cover-cta">Votre estimation en deux minutes<br><strong><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></strong><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></p>
-  <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> · <?= e($co['ville']) ?> · Licences L2 <?= e($co['licence2']) ?> · L3 <?= e($co['licence3']) ?></p>
+  <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, <?= e($co['ville']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></p>
 </article>
 <?php foreach (array_chunk($shows, 4) as $chunk): ?><article class="sheet sheet-cat">
 <?php foreach ($chunk as $o): $imgs = site_offer_images($o); $facts = array_slice(offer_facts($o), 0, 4); ?>
   <section class="cat-item"><div class="sheet-visual"><?= $imgs ? '<img src="' . e($imgs[0]) . '" alt="">' : poster_svg($o) ?><?php if (!$imgs || offer_is_illustration($o)): ?><span class="credit">Visuel d'illustration</span><?php endif; ?></div>
-    <div><p class="kicker"><?= e(implode(' · ', $o['categories'])) ?></p><h2><?= e($o['title']) ?></h2><p><?= e(offer_accroche($o, 260)) ?></p>
+    <div><h2><?= e($o['title']) ?></h2><p class="offer-cats"><?= e(site_cats($o['categories'], 6)) ?></p><p><?= e(offer_accroche($o, 260)) ?></p>
     <?php if ($facts): ?><ul class="sheet-facts"><?php foreach ($facts as [$ic, $k, $v]): ?><li><small><?= e($k) ?></small><?= e($v) ?></li><?php endforeach; ?></ul><?php endif; ?>
     <p class="small">Fiche complète : <?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></p></div></section>
 <?php endforeach; ?></article>

@@ -45,7 +45,7 @@ function tabPages(box) {
     s.oninput = () => { s.dataset.touched = 1; };
     m.querySelector('#npOk').onclick = async () => {
       try {
-        const r = await api('site_page_save', { slug: s.value, title: t.value, description: '', status: 'brouillon', blocks: [{ type: 'hero', variant: 'page', kicker: '', title: t.value, text: '', image: '', buttons: [{ label: 'Créer mon devis', href: '/devis/', style: 'principal' }] }] });
+        const r = await api('site_page_save', { slug: s.value, title: t.value, description: '', status: 'brouillon', blocks: [{ type: 'hero', variant: 'page', title: t.value, text: '', image: '', buttons: [{ label: 'Créer mon devis', href: '/devis/', style: 'principal' }] }] });
         close(); location.hash = `#/site/page/${encodeURIComponent(r.page.slug)}`;
       } catch (e) { toast(e.message); }
     };
@@ -182,7 +182,7 @@ async function viewPageEditor(slug) {
 }
 
 const FIELD_LABELS = {
-  kicker: 'Surtitre', title: 'Titre', text: 'Texte', image: 'Image', buttons: 'Boutons', variant: 'Style', items: 'Éléments', href: 'Lien', label: 'Texte du lien',
+  title: 'Titre', text: 'Texte', image: 'Image', buttons: 'Boutons', variant: 'Style', items: 'Éléments', href: 'Lien', label: 'Texte du lien',
   body: 'Texte', align: 'Alignement', reverse: 'Image à gauche', intro: 'Introduction', icon: 'Pictogramme', theme: 'Thème (catégorie, « saison », « ete » ou « noel »)',
   limit: 'Nombre maximum', filters: 'Afficher les filtres', une: 'Spectacles « à la une » d\'abord', q: 'Question', a: 'Réponse', names: 'Noms à ajouter (un par ligne)',
   author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page',
