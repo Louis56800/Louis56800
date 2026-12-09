@@ -186,9 +186,12 @@ const FIELD_LABELS = {
   body: 'Texte', align: 'Alignement', reverse: 'Image à gauche', intro: 'Introduction', icon: 'Pictogramme', theme: 'Thème (catégorie, « saison », « ete » ou « noel »)',
   limit: 'Nombre maximum', filters: 'Afficher les filtres', une: 'Spectacles « à la une » d\'abord', q: 'Question', a: 'Réponse', names: 'Noms à ajouter (un par ligne)',
   author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page',
+  style: 'Présentation', value: 'Chiffre',
 };
 const BLOCK_HELP = {
-  hero: 'Style « accueil » : mosaïque des spectacles mis en avant. Style « sombre » : toute la page passe en noir et or.',
+  hero: 'Style « accueil » : mosaïque des spectacles mis en avant. Style « sombre » : toute la page passe en noir et or. Style « plein » : l\'image occupe tout le bandeau, derrière le texte.',
+  doors: 'Présentation « photos » : cartes avec image. Présentation « liens » : parcours en texte seul, par exemple « Vous êtes une mairie ».',
+  figures: 'N\'indiquez que des chiffres vrais et vérifiables. Le bloc est masqué tant que vous ne l\'affichez pas.',
   clients: 'Les organisateurs de vos contrats signés s\'affichent automatiquement ; ajoutez ici d\'autres noms si besoin.',
   offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite.',
   cards: 'Pictogrammes : licence, contrat, paie, mairie, calendrier, securite, outil, contact, costume, stock, feu, musique, etoile.',

@@ -29,11 +29,24 @@ function site_default_pages(): array {
                 ['type' => 'hero', 'variant' => 'accueil', 'kicker' => 'Producteur de spectacles vivants · partout en France', 'title' => 'Des spectacles qui font vivre vos événements',
                     'text' => 'Spectacles clés en main pour les communes, comités des fêtes, entreprises et CSE. Gestion de production pour les artistes et compagnies. Contrats, sécurité et démarches : c\'est pour nous.',
                     'image' => '', 'buttons' => [site_btn('J\'organise un événement', '/spectacles/'), site_btn('Je suis artiste ou compagnie', '/production-artistes/', true)]],
-                ['type' => 'doors', 'title' => 'Quatre métiers, un seul interlocuteur', 'items' => [
-                    ['title' => 'Spectacles et événements', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous, avec devis immédiat.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
-                    ['title' => 'Production d\'artistes', 'text' => 'Vous créez, nous gérons : contrats, factures et paie de vos artistes sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => ''],
-                    ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer pour le théâtre, le cinéma et l\'événementiel, et des créations sur mesure.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => 'offer:location-costumes'],
-                    ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => ''],
+                ['type' => 'doors', 'title' => 'Vous êtes…', 'style' => 'liens', 'items' => [
+                    ['title' => 'Une mairie ou un comité des fêtes', 'text' => 'Spectacles clés en main, facture sur Chorus Pro, paiement par mandat administratif, sans acompte.', 'href' => '/collectivites/', 'label' => 'Programmer un spectacle', 'image' => ''],
+                    ['title' => 'Une entreprise ou un CSE', 'text' => 'Fête du personnel, soirée, arbre de Noël : un événement monté pour vous, avec un seul contrat.', 'href' => '/creation-evenements/', 'label' => 'Créer mon événement', 'image' => ''],
+                    ['title' => 'Une association ou un festival', 'text' => 'Des spectacles prêts à jouer et un devis immédiat, voyages et repas compris.', 'href' => '/spectacles/', 'label' => 'Voir le catalogue', 'image' => ''],
+                    ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => ''],
+                ]],
+                ['type' => 'figures', 'hidden' => true, 'title' => 'CREANYX en quelques chiffres', 'items' => [
+                    ['value' => '[[à compléter : année]]', 'label' => 'année de création'],
+                    ['value' => '[[à compléter]]', 'label' => 'spectacles joués par an'],
+                    ['value' => '[[à compléter]]', 'label' => 'communes et organisateurs servis'],
+                    ['value' => 'Plus de {{nbCostumes}}', 'label' => 'costumes à l\'atelier'],
+                ]],
+                ['type' => 'doors', 'title' => 'Cinq univers, un seul interlocuteur', 'style' => 'photos', 'items' => [
+                    ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
+                    ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
+                    ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
+                    ['title' => 'Matériel technique', 'text' => 'Son, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-son/', 'label' => 'Voir le matériel', 'image' => ''],
+                    ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => 'offer:location-costumes'],
                 ]],
                 ['type' => 'steps', 'title' => 'Votre devis en trois étapes', 'intro' => 'Pas de formulaire interminable : la fourchette de prix s\'affiche avant même que vous laissiez vos coordonnées.', 'items' => [
                     ['title' => 'Choisissez', 'text' => 'Un ou plusieurs spectacles du catalogue, ajoutés à votre sélection.'],
@@ -71,17 +84,29 @@ function site_default_pages(): array {
         'fetes-ete-14-juillet' => ['title' => 'Spectacles pour les fêtes d\'été et le 14 juillet', 'group' => 'Spectacles et événements',
             'description' => 'Fête de village, 14 juillet, fête de la musique, marché nocturne : animations de jour, spectacles du soir et feux d\'artifice pour les communes et comités des fêtes, partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Fêtes d\'été · 14 juillet', 'title' => 'Votre fête d\'été, de l\'après-midi au feu d\'artifice', 'text' => 'Les communes bouclent leur programme d\'été dès le début de l\'année. Réservez vos spectacles avant le vote du budget : la fourchette de prix vous aide à l\'inscrire.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les feux d\'artifice', '/feux-artifice/', true)]],
-                ['type' => 'steps', 'title' => 'Un programme complet en un seul contrat', 'intro' => '', 'items' => [
-                    ['title' => 'L\'après-midi', 'text' => 'Déambulations et spectacles jeune public pour animer les rues et les places.'],
-                    ['title' => 'La soirée', 'text' => 'Magie, cirque, spectacles de feu : un temps fort pour réunir tout le village.'],
-                    ['title' => 'Le bouquet final', 'text' => 'Un feu d\'artifice conçu et tiré par un artificier F4-T2, démarches comprises.'],
+                ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre fête d\'été, clés en main', 'text' => 'Artistes, programme et démarches : un seul contrat, de l\'après-midi jusqu\'au bouquet final.', 'image' => 'offer:les-sisters-bubling', 'buttons' => [site_btn('Voir les formules', '#formules'), site_btn('Créer mon devis', '/devis/', true)]],
+                ['type' => 'pricing', 'title' => 'Trois formules, à composer à votre goût', 'items' => [
+                    ['title' => 'Fête de village', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : spectacle de feu\nCompris : artistes déclarés, contrat de cession, déplacements. Son et lumière : [[à compléter : inclus ou en option]]"],
+                    ['title' => 'Soirée du 13 juillet', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 21 h : [[à compléter : bal ou concert proposé]]\n- 22 h 30 : spectacle de feu\n- 23 h : feu d'artifice\nCompris : artistes, artificier F4-T2, déclarations du feu."],
+                    ['title' => 'Marché nocturne', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 18 h à 23 h : personnages costumés et déambulations entre les stands\n- 21 h 30 : un spectacle pour rassembler le public\nCompris : artistes déclarés, costumes de l'atelier, contrat de cession."],
+                ]],
+                ['type' => 'steps', 'title' => 'Quand réserver ?', 'intro' => 'Les programmes d\'été se bouclent tôt : voici le calendrier qui marche.', 'items' => [
+                    ['title' => 'Janvier à mars : le budget', 'text' => 'Notre fourchette de prix vous aide à inscrire la fête au budget. Le devis définitif suit sous {{delai}}.'],
+                    ['title' => 'Avril et mai : le contrat', 'text' => 'Choix des spectacles, contrat de cession signé en ligne et besoins techniques transmis.'],
+                    ['title' => 'Un mois avant : les démarches', 'text' => 'Pour le feu d\'artifice, nous déposons la déclaration en préfecture et en mairie.'],
+                    ['title' => 'Le jour J', 'text' => 'Les artistes s\'installent et jouent. Vous profitez de votre fête.'],
                 ]],
                 ['type' => 'offers', 'title' => 'Spectacles pour l\'été', 'intro' => '', 'theme' => 'ete', 'limit' => '9', 'filters' => false, 'une' => false],
                 ['type' => 'cards', 'title' => 'Pensé pour les communes', 'intro' => '', 'items' => [
                     ['icon' => 'calendrier', 'title' => 'Avant le vote du budget', 'text' => 'Une fourchette chiffrée tout de suite, un devis définitif sous {{delai}} pour l\'inscrire au budget.'],
                     ['icon' => 'mairie', 'title' => 'Chorus Pro', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif à 30 jours, sans acompte.'],
                     ['icon' => 'securite', 'title' => 'Sécurité', 'text' => 'Besoins techniques et espace de jeu précisés sur chaque fiche, pour préparer l\'arrêté et l\'accueil du public.'],
+                ]],
+                ['type' => 'faq', 'title' => 'Les questions des comités des fêtes', 'items' => [
+                    ['q' => 'Peut-on mélanger les formules ?', 'a' => 'Oui. Chaque formule est un point de départ : composez votre programme avec le créateur de devis, spectacle par spectacle.'],
+                    ['q' => 'Et s\'il pleut ?', 'a' => 'Prévoyez si possible un repli couvert. Des intempéries qui rendent la représentation impossible ou dangereuse sont un cas de force majeure : la décision se prend d\'un commun accord sur place.'],
+                    ['q' => 'Qui s\'occupe de la sécurité ?', 'a' => 'Chaque fiche précise l\'espace de jeu et les besoins techniques, pour préparer l\'arrêté et l\'accueil du public. Pour le feu d\'artifice, notre artificier définit la zone de sécurité.'],
+                    ['q' => 'Faut-il déclarer la fête à la SACEM ?', 'a' => 'Comme pour tout spectacle, l\'organisateur déclare l\'événement aux sociétés d\'auteurs. Nous vous indiquons ce qu\'il faut déclarer pour chaque spectacle.'],
                 ]],
                 $devisCta,
             ]],
@@ -190,13 +215,20 @@ function site_default_pages(): array {
         'feux-artifice' => ['title' => 'Feux d\'artifice pour communes et événements', 'group' => 'Feux d\'artifice',
             'description' => 'Feux d\'artifice traditionnels et pyro-symphoniques pour communes et événements privés : conception, tir par un artificier certifié F4-T2, déclaration en préfecture et dossier de sécurité compris.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'kicker' => 'Feux d\'artifice', 'title' => 'Illuminez vos événements', 'text' => 'De la conception artistique au tir, des feux d\'artifice sur mesure pour les collectivités et les événements privés.', 'image' => '', 'buttons' => [site_btn('Demander un devis', '#demande')]],
-                ['type' => 'cards', 'title' => 'Trois formules', 'intro' => '', 'items' => [
-                    ['icon' => 'feu', 'title' => 'Feu traditionnel', 'text' => 'Pour la fête nationale, les fêtes votives et les célébrations de communes.'],
-                    ['icon' => 'musique', 'title' => 'Pyro-symphonique', 'text' => 'Le tir synchronisé sur une bande sonore, pour un vrai spectacle.'],
-                    ['icon' => 'etoile', 'title' => 'Événements privés', 'text' => 'Mariages, lancements, anniversaires d\'entreprise : des formats compacts, adaptés aux domaines privés.'],
+                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Le bouquet final de votre fête', 'text' => 'Conception, tir par un artificier certifié F4-T2 et déclarations en préfecture : vous n\'avez plus qu\'à lever les yeux.', 'image' => '/assets/img/photos/feu-florence.jpg', 'buttons' => [site_btn('Préparer mon feu', '#demande'), site_btn('Voir les formules', '#formules', true)]],
+                ['type' => 'pricing', 'title' => 'Des feux prêts à tirer, ou sur mesure', 'items' => [
+                    ['title' => 'Feu de fête de village', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Pour les fêtes votives, les fêtes de quartier et les fins de saison.\n- durée : [[à compléter]]\n- tir par un artificier certifié F4-T2\n- déclarations et dossier de sécurité compris"],
+                    ['title' => 'Feu du 14 juillet', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Le grand rendez-vous de l'été, pensé pour un large public.\n- durée : [[à compléter]]\n- final en bouquet\n- déclarations et dossier de sécurité compris"],
+                    ['title' => 'Spectacle pyromusical', 'price' => 'Sur devis', 'text' => "Le tir synchronisé sur une bande sonore choisie avec vous.\n- conception artistique sur mesure\n- plan de tir adapté au site\n- pour les communes et les événements d'exception"],
                 ]],
-                ['type' => 'split', 'kicker' => 'Compris dans chaque feu', 'title' => 'Sécurité et démarches : on s\'en occupe', 'body' => "- conception du feu et du plan de tir\n- tir dirigé par un artificier certifié F4-T2\n- déclaration en préfecture et dossier de sécurité\n- formulaire Cerfa pré-rempli pour la mairie\n- attestations d'assurance transmises pour vos démarches", 'image' => '', 'reverse' => false, 'buttons' => []],
+                ['type' => 'split', 'title' => 'Nous gérons tout, du dossier au dernier bouquet', 'body' => "- conception du feu et du plan de tir\n- tir dirigé par un artificier certifié F4-T2\n- déclaration en préfecture et en mairie, au moins un mois avant le tir\n- dossier de sécurité et formulaire Cerfa pré-rempli pour la mairie\n- attestations d'assurance transmises pour vos démarches", 'image' => '/assets/img/photos/feu-lugano.jpg', 'reverse' => true, 'buttons' => [site_btn('Préparer mon feu', '#demande')]],
+                ['type' => 'steps', 'title' => 'De la première idée au tir', 'intro' => '', 'items' => [
+                    ['title' => 'Votre projet', 'text' => 'Date, lieu, public attendu, ambiance et budget : quelques minutes suffisent pour démarrer.'],
+                    ['title' => 'La conception', 'text' => 'Choix des effets, durée, musique éventuelle et plan de tir adapté aux distances de sécurité.'],
+                    ['title' => 'Les démarches', 'text' => 'Nous déposons les déclarations au moins un mois avant le tir et vous transmettons le dossier.'],
+                    ['title' => 'Le soir du tir', 'text' => 'Montage, mise en sécurité de la zone et tir par notre artificier. Vous profitez du spectacle.'],
+                ]],
+                ['type' => 'cta', 'title' => 'Votre commune lance une consultation ?', 'text' => 'Pour un marché de feu d\'artifice, nous pouvons vous transmettre la présentation de la société, de la prestation et du site de tir à joindre au dossier.', 'buttons' => [site_btn('Nous écrire', '#demande')]],
                 ['type' => 'quote', 'text' => 'Passionné par le spectacle vivant, j\'aurai à cœur de concevoir avec vous un événement mémorable. Si la sécurité est au cœur de mon métier, elle n\'empêchera jamais la magie d\'opérer.', 'author' => 'Renaud D., chef de tir – CREANYX'],
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
                     ['q' => 'Combien de temps à l\'avance faut-il réserver ?', 'a' => 'La déclaration en préfecture doit être faite au moins un mois avant le tir pour les feux qui l\'exigent. Pour le 14 juillet, réservez de préférence avant le printemps.'],

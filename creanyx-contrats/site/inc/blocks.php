@@ -35,9 +35,12 @@ function block_hero(array $b, int $i): string {
         $tiles = '';
         foreach (array_slice($shows, 0, 3) as $k => $o) $tiles .= '<a class="tile t' . $k . '" href="/spectacles/' . e($o['slug']) . '/" tabindex="-1" aria-hidden="true">' . offer_visual($o, 'tile-media', $k > 0) . '<span class="tile-name">' . e($o['title']) . '</span></a>';
         $media = $tiles ? '<div class="hero-mosaic">' . $tiles . '</div>' : '';
+    } elseif ($img && $v === 'plein') {
+        // Photo plein cadre derrière le texte ; une photo libre (pas la nôtre) est signalée comme illustration.
+        $bg = '<div class="hero-bg">' . img_tag($img, '', '', false, '100vw') . (str_starts_with($img, '/assets/img/photos/') ? '<span class="hero-note">Photo d\'illustration</span>' : '') . '</div>';
     } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false, '(max-width: 900px) 100vw, 50vw') . '</div>';
     $h1 = $i === 0 ? 'h1' : 'h2';
-    return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . burst_svg('burst') . '<div class="wrap hero-in"><div class="hero-text">'
+    return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . ($bg ?? burst_svg('burst')) . '<div class="wrap hero-in"><div class="hero-text">'
         . "<$h1>" . md($b['title'], true) . "</$h1>"
         . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '')
         . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
@@ -45,8 +48,14 @@ function block_hero(array $b, int $i): string {
 
 function block_doors(array $b): string {
     $n = count($b['items']);
-    $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . '<div class="doors n' . $n . '">';
+    $links = ($b['style'] ?? '') === 'liens';
+    $h = '<section class="sec' . ($links ? ' sec-paths' : '') . '"><div class="wrap">' . block_title($b['title']) . '<div class="doors n' . $n . ($links ? ' paths' : '') . '">';
     foreach ($b['items'] as $it) {
+        if ($links) { // Parcours par profil : un lien texte, sans visuel.
+            $h .= '<a class="path" href="' . e($it['href']) . '"><span class="door-title">' . e(site_vars($it['title'])) . '</span><span class="door-text">' . md($it['text'], true) . '</span>'
+                . ($it['label'] ? '<span class="door-more">' . e(site_vars($it['label'])) . '</span>' : '') . '</a>';
+            continue;
+        }
         $img = img_src($it['image'] ?? '');
         $h .= '<a class="door" href="' . e($it['href']) . '">' . ($img ? '<span class="door-img">' . img_tag($img, '') . '</span>' : '<span class="door-img door-burst">' . burst_svg('mini-burst') . '</span>')
             . '<span class="door-body"><span class="door-title">' . e(site_vars($it['title'])) . '</span><span class="door-text">' . md($it['text'], true) . '</span>'
@@ -69,6 +78,13 @@ function block_cards(array $b): string {
     $h = '<section class="sec sec-alt"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<div class="cards n' . count($b['items']) . '">';
     foreach ($b['items'] as $it) $h .= '<div class="feature">' . ($it['icon'] ? '<span class="f-ico">' . icon($it['icon'], 26) . '</span>' : '') . '<h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></div>';
     return $h . '</div></div></section>';
+}
+
+/** Chiffres clés : un grand nombre et sa légende. */
+function block_figures(array $b): string {
+    $h = '<section class="sec sec-figures"><div class="wrap">' . block_title($b['title']) . '<dl class="figures n' . count($b['items']) . '">';
+    foreach ($b['items'] as $it) $h .= '<div><dt>' . md($it['value'], true) . '</dt><dd>' . md($it['label'], true) . '</dd></div>';
+    return $h . '</dl></div></section>';
 }
 
 function block_steps(array $b): string {
@@ -217,7 +233,7 @@ function block_gallery(array $b): string {
 }
 
 function block_pricing(array $b): string {
-    $h = '<section class="sec sec-alt"><div class="wrap">' . block_title($b['title']) . '<div class="pricing n' . count($b['items']) . '">';
+    $h = '<section class="sec sec-alt" id="formules"><div class="wrap">' . block_title($b['title']) . '<div class="pricing n' . count($b['items']) . '">';
     foreach ($b['items'] as $it) $h .= '<div class="price-card"><h3>' . e(site_vars($it['title'])) . '</h3><p class="price">' . md($it['price'], true) . '</p><div class="prose">' . md($it['text']) . '</div></div>';
     return $h . '</div></div></section>';
 }

@@ -368,11 +368,12 @@ function site_pages_all(): array {
 
 /** Types de blocs et leurs champs (l'éditeur de l'outil s'en sert pour construire les formulaires). */
 const SITE_BLOCKS = [
-    'hero' => ['label' => 'Bandeau d\'ouverture', 'fields' => ['title' => 'line', 'text' => 'text', 'image' => 'image', 'buttons' => 'buttons', 'variant' => ['accueil', 'page', 'sombre']]],
-    'doors' => ['label' => 'Portes d\'entrée (cartes)', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'text' => 'text', 'href' => 'line', 'label' => 'line', 'image' => 'image']]],
+    'hero' => ['label' => 'Bandeau d\'ouverture', 'fields' => ['title' => 'line', 'text' => 'text', 'image' => 'image', 'buttons' => 'buttons', 'variant' => ['accueil', 'page', 'sombre', 'plein']]],
+    'doors' => ['label' => 'Portes d\'entrée (cartes)', 'fields' => ['title' => 'line', 'style' => ['photos', 'liens'], 'items' => ['title' => 'line', 'text' => 'text', 'href' => 'line', 'label' => 'line', 'image' => 'image']]],
     'text' => ['label' => 'Texte', 'fields' => ['title' => 'line', 'body' => 'rich', 'align' => ['gauche', 'centre']]],
     'split' => ['label' => 'Texte et image', 'fields' => ['title' => 'line', 'body' => 'rich', 'image' => 'image', 'reverse' => 'bool', 'buttons' => 'buttons']],
     'cards' => ['label' => 'Points forts', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['icon' => 'line', 'title' => 'line', 'text' => 'text']]],
+    'figures' => ['label' => 'Chiffres clés', 'fields' => ['title' => 'line', 'items' => ['value' => 'line', 'label' => 'line']]],
     'steps' => ['label' => 'Étapes', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text']]],
     'offers' => ['label' => 'Spectacles du catalogue', 'fields' => ['title' => 'line', 'intro' => 'text', 'theme' => 'line', 'limit' => 'line', 'filters' => 'bool', 'une' => 'bool']],
     'themes' => ['label' => 'Thèmes du catalogue', 'fields' => ['title' => 'line']],

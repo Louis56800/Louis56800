@@ -3,6 +3,13 @@
 
 declare(strict_types=1);
 
+const SITE_PHOTOS = __DIR__ . '/../assets/img/photos';
+/** Photos libres (Wikimedia Commons) : auteur, page de la photo, licence. Créditées en pied de page des pages qui les montrent. */
+const SITE_PHOTO_CREDITS = [
+    'feu-florence' => ['Martin Falbisoner', 'https://commons.wikimedia.org/wiki/File:Fireworks_over_Ponte_Vecchio.JPG', 'CC BY-SA 3.0'],
+    'feu-lugano' => ['Philippe Moret', 'https://commons.wikimedia.org/wiki/File:Fireworks_lugano_2011-2.jpg', 'CC BY-SA 4.0'],
+];
+
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
 function site_origin(): string {
@@ -85,6 +92,10 @@ function img_tag(?string $src, string $alt, string $class = '', bool $lazy = tru
     if (preg_match('~^/media/([a-f0-9]{16})\.jpg$~', $src, $m) && ($i = @getimagesize(site_media_dir() . "/$m[1].jpg"))) {
         $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"';
         if ($i[0] > 960) $dim .= ' srcset="/media/' . $m[1] . '-800.jpg 800w, ' . e($src) . ' ' . $i[0] . 'w" sizes="' . e($sizes ?: '(max-width: 700px) 100vw, 420px') . '"';
+    } elseif (preg_match('~^/assets/img/photos/([\w-]+)\.jpg$~', $src, $m) && ($i = @getimagesize(SITE_PHOTOS . "/$m[1].jpg"))) {
+        // Photos libres livrées avec le site : version réduite « -s » à côté de l'originale.
+        $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"';
+        if ($s = @getimagesize(SITE_PHOTOS . "/$m[1]-s.jpg")) $dim .= ' srcset="/assets/img/photos/' . $m[1] . '-s.jpg ' . $s[0] . 'w, ' . e($src) . ' ' . $i[0] . 'w" sizes="' . e($sizes ?: '(max-width: 700px) 100vw, 420px') . '"';
     }
     return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
 }
@@ -191,7 +202,7 @@ function nav_items(): array {
 }
 
 function render_page(array $page, array $opt = []): void {
-    $theme = (($page['blocks'][0]['variant'] ?? '') === 'sombre') ? 'theme-dark' : 'theme-light';
+    $theme = in_array($page['blocks'][0]['variant'] ?? '', ['sombre', 'plein'], true) ? 'theme-dark' : 'theme-light';
     $body = '';
     foreach ($page['blocks'] as $i => $b) if (empty($b['hidden'])) $body .= render_block($b, $i, $page);
     $title = site_vars($page['title']);
@@ -297,6 +308,8 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
     <p>© <?= date('Y') ?> CREANYX</p>
     <nav class="legal-links" aria-label="Informations légales"><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/conditions-location/">Conditions de location</a><a href="/plan-du-site/">Plan du site</a></nav>
     <p class="small">Ce site ne dépose aucun cookie.</p>
+<?php $credits = []; foreach (SITE_PHOTO_CREDITS as $k => [$who, $url, $lic]) if (str_contains($body, "/photos/$k")) $credits[] = '<a href="' . e($url) . '" rel="noopener">' . e($who) . '</a> (' . $lic . ', Wikimedia Commons)';
+    if ($credits): ?><p class="small credits">Photos d'illustration : <?= implode(', ', $credits) ?>.</p><?php endif; ?>
   </div>
 </footer>
 <div class="toast" role="status" aria-live="polite" hidden></div>
