@@ -444,6 +444,13 @@ function site_media_dir(): string {
 }
 
 /** Copie locale d'une image du site actuel, redimensionnée (1600 px max). Renvoie le nom du fichier ou null. */
+/** Décode une image JPEG, PNG ou WebP en refusant les « bombes » (dimensions démesurées). */
+function site_image_decode(string $data) {
+    $i = @getimagesizefromstring($data);
+    if (!$i || !in_array($i[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $i[0] * $i[1] > 50_000_000) return null;
+    return @imagecreatefromstring($data) ?: null;
+}
+
 function site_media_fetch(string $url): ?string {
     if (str_starts_with($url, '/wp-content/')) $url = 'https://creanyx.fr' . $url;
     if (!preg_match('~^https://(www\.)?creanyx\.fr/wp-content/uploads/[^?#]+\.(jpe?g|png|webp)$~i', $url)) return null;
@@ -452,10 +459,10 @@ function site_media_fetch(string $url): ?string {
     $path = site_media_dir() . '/' . $name;
     if (is_file($path)) return $name;
     foreach (array_unique([$full, $url]) as $u) {
-        $ctx = stream_context_create(['http' => ['timeout' => 20, 'user_agent' => 'CREANYX-site/1.0', 'ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['timeout' => 20, 'user_agent' => 'CREANYX-site/1.0', 'ignore_errors' => true, 'follow_location' => 0]]);
         $data = @file_get_contents($u, false, $ctx, 0, 25_000_000);
         if ($data === false || strlen($data) < 500) continue;
-        $img = @imagecreatefromstring($data);
+        $img = site_image_decode($data);
         if (!$img) continue;
         $w = imagesx($img); $h = imagesy($img);
         $max = 1600;
@@ -506,7 +513,7 @@ function site_offer_images(array $o): array {
 function site_media_upload(string $b64): string {
     $data = base64_decode(preg_replace('~^data:image/\w+;base64,~', '', $b64), true);
     if ($data === false || strlen($data) > 15_000_000) throw new RuntimeException('Image invalide ou trop lourde (15 Mo maximum).');
-    $img = @imagecreatefromstring($data);
+    $img = site_image_decode($data);
     if (!$img) throw new RuntimeException('Format d\'image non reconnu (JPEG, PNG ou WebP).');
     $w = imagesx($img); $h = imagesy($img); $max = 2000;
     if ($w > $max) { $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh); imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h); $img = $r; }

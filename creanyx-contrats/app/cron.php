@@ -27,3 +27,10 @@ if (meta_get('last_archive_run') !== gmdate('Y-m-d') && class_exists('ZipArchive
 }
 try { $v = veille_run(); if (empty($v['skipped'])) echo 'Marchés publics : ' . count($v['nouveaux']) . " nouvel(s) avis\n"; } catch (Throwable $e) { echo 'Veille : ' . $e->getMessage() . "\n"; }
 try { $n = pyro_reminders(); if ($n) echo "Pyrotechnie : $n rappel(s)\n"; } catch (Throwable $e) { echo 'Pyrotechnie : ' . $e->getMessage() . "\n"; }
+// Données personnelles (politique de confidentialité) : demandes supprimées après 3 ans, adresse IP effacée après 30 jours.
+try {
+    $db = db();
+    $n = $db->prepare("DELETE FROM leads WHERE created_at < ?"); $n->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-3 years'))]);
+    $db->prepare("UPDATE leads SET ip = '' WHERE ip != '' AND created_at < ?")->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-30 days'))]);
+    if ($n->rowCount()) echo 'Demandes de plus de 3 ans supprimées : ' . $n->rowCount() . "\n";
+} catch (Throwable $e) { echo 'Purge des demandes : ' . $e->getMessage() . "\n"; }
