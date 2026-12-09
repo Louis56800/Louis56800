@@ -2,7 +2,7 @@
 // Préparation (comme tests/e2e.mjs) :
 //   ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 //   rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
-//   node tests/e2e-outils.mjs /tmp/crx/out   (python3 + pypdf et poppler-utils pour lire le Cerfa)
+//   DIST=<dossier du build, défaut /tmp/crx/dist> node tests/e2e-outils.mjs /tmp/crx/out   (le test lance DIST/contrat/cron.php ; python3 + pypdf et poppler-utils pour lire le Cerfa)
 import { createRequire } from 'module';
 import fs from 'fs';
 const require = createRequire(import.meta.url);
