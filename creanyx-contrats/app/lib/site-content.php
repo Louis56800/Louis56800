@@ -45,8 +45,8 @@ function site_default_pages(): array {
                     ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
                     ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
                     ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
-                    ['title' => 'Matériel technique', 'text' => 'Son, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-son/', 'label' => 'Voir le matériel', 'image' => ''],
-                    ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => 'offer:location-costumes'],
+                    ['title' => 'Matériel technique', 'text' => 'Son, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
+                    ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
                 ]],
                 ['type' => 'steps', 'title' => 'Votre devis en trois étapes', 'intro' => 'Pas de formulaire interminable : la fourchette de prix s\'affiche avant même que vous laissiez vos coordonnées.', 'items' => [
                     ['title' => 'Choisissez', 'text' => 'Un ou plusieurs spectacles du catalogue, ajoutés à votre sélection.'],
@@ -68,7 +68,7 @@ function site_default_pages(): array {
                 ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'items' => [
                     ['title' => 'Fêtes d\'été et 14 juillet', 'text' => 'Animations de jour, spectacles du soir et feu d\'artifice : le programme complet de votre fête.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => ''],
                     ['title' => 'Création d\'événements', 'text' => 'Un événement imaginé pour vous, avec les artistes et techniciens qu\'il faut.', 'href' => '/creation-evenements/', 'label' => 'En savoir plus', 'image' => ''],
-                    ['title' => 'Location de son', 'text' => 'Sonorisation pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-son/', 'label' => 'Voir l\'offre', 'image' => ''],
+                    ['title' => 'Location de matériel technique', 'text' => 'Enceintes, consoles et micros pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => ''],
                 ]],
                 site_guarantees(),
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
@@ -112,24 +112,57 @@ function site_default_pages(): array {
             ]],
 
         'creation-evenements' => ['title' => 'Création d\'événements sur mesure', 'group' => 'Spectacles et événements',
-            'description' => 'CREANYX imagine et produit votre événement : spectacles, artistes, techniciens et régie le jour J, pour les communes, entreprises et associations.',
+            'description' => 'CREANYX imagine et produit votre événement : inauguration, fête du personnel, soirée de gala, festival, Noël. Artistes, costumes, technique et feux d\'artifice sous un même toit.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Création d\'événements', 'title' => 'Un événement pensé comme une œuvre vivante', 'text' => 'Vous avez une idée, une date, un lieu. Nous constituons le projet avec les artistes et les techniciens qu\'il faut, et nous sommes à vos côtés le jour J.', 'image' => '', 'buttons' => [site_btn('Parler de mon projet', '/contact/?sujet=evenement')]],
-                ['type' => 'steps', 'title' => 'Notre façon de travailler', 'intro' => '', 'items' => [
-                    ['title' => 'Le premier échange', 'text' => 'Votre projet, vos souhaits, vos contraintes : tout ce qui permet de construire un événement qui vous ressemble.'],
-                    ['title' => 'Le projet clé en main', 'text' => 'Nous réunissons artistes et techniciens et vous présentons un projet chiffré, prêt à signer.'],
-                    ['title' => 'Le grand jour', 'text' => 'Nos équipes de régie veillent à ce que tout se déroule comme prévu, pour que vous profitiez de votre événement.'],
+                ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre événement, imaginé de A à Z', 'text' => 'Artistes, costumes, son et lumière, feu d\'artifice : une seule maison pour tout créer, et un seul contrat.', 'image' => 'offer:eva-viktor', 'buttons' => [site_btn('Parler de mon projet', '#demande'), site_btn('Voir les formats', '#formules', true)]],
+                ['type' => 'cards', 'title' => 'Ce que nous savons faire sous un même toit', 'intro' => 'Là où il faut d\'ordinaire quatre prestataires, vous n\'en avez qu\'un.', 'items' => [
+                    ['icon' => 'etoile', 'title' => 'Les artistes', 'text' => 'Déambulations, magie, cirque, musique, spectacles de feu : notre catalogue et nos réseaux.'],
+                    ['icon' => 'costume', 'title' => 'Les costumes', 'text' => 'Notre atelier habille artistes, figurants et équipes selon le thème de votre événement.'],
+                    ['icon' => 'musique', 'title' => 'La technique', 'text' => 'Son, micros et consoles de notre parc, installés et réglés pour votre lieu.'],
+                    ['icon' => 'feu', 'title' => 'Les feux', 'text' => 'Un feu d\'artifice ou un final pyrotechnique tiré par notre artificier certifié F4-T2.'],
                 ]],
-                ['type' => 'offers', 'title' => 'Quelques spectacles à intégrer à votre événement', 'intro' => '', 'theme' => '', 'limit' => '6', 'filters' => false, 'une' => true],
-                ['type' => 'contact', 'title' => 'Parlez-nous de votre événement', 'intro' => 'Date, lieu, nombre d\'invités, ambiance recherchée : quelques lignes suffisent pour commencer.', 'sujet' => 'general'],
+                ['type' => 'steps', 'title' => 'Notre méthode en quatre temps', 'intro' => '', 'items' => [
+                    ['title' => 'L\'écoute', 'text' => 'Votre public, votre lieu, votre budget, ce que vous voulez que vos invités retiennent.'],
+                    ['title' => 'Le concept', 'text' => 'Un thème, une ambiance et un déroulé, présentés avec un projet chiffré.'],
+                    ['title' => 'La production', 'text' => 'Artistes, costumes, technique, contrats et démarches : nous coordonnons tout.'],
+                    ['title' => 'Le jour J', 'text' => 'Notre régie est sur place du montage au démontage. Vous profitez de votre événement.'],
+                ]],
+                ['type' => 'pricing', 'title' => 'Les formats que nous créons', 'items' => [
+                    ['title' => 'Inauguration et lancement', 'price' => 'Sur devis', 'text' => "Un temps fort pour ouvrir un lieu ou présenter un projet.\n- accueil animé et personnages costumés\n- spectacle court ou final pyrotechnique\n- sonorisation des discours"],
+                    ['title' => 'Fête du personnel et CSE', 'price' => 'Sur devis', 'text' => "Une journée ou une soirée pour réunir les équipes.\n- thème et décor costumé\n- spectacles et animations pour tous les âges\n- arbre de Noël pour les enfants"],
+                    ['title' => 'Festival et fête de commune', 'price' => 'Sur devis', 'text' => "Une programmation complète sur une ou plusieurs journées.\n- programmation artistique\n- technique et régie\n- feu d'artifice de clôture"],
+                ]],
+                ['type' => 'steps', 'hidden' => true, 'title' => 'Ils nous ont confié leur événement', 'intro' => 'Trois événements créés par CREANYX.', 'items' => [
+                    ['title' => '[[à compléter : nom de l\'événement 1]]', 'text' => '[[à compléter : client, lieu, ce qui a été créé, une photo]]', 'image' => ''],
+                    ['title' => '[[à compléter : nom de l\'événement 2]]', 'text' => '[[à compléter]]', 'image' => ''],
+                    ['title' => '[[à compléter : nom de l\'événement 3]]', 'text' => '[[à compléter]]', 'image' => ''],
+                ]],
+                ['type' => 'offers', 'title' => 'Des spectacles à intégrer à votre événement', 'intro' => '', 'theme' => '', 'limit' => '6', 'filters' => false, 'une' => true],
+                ['type' => 'contact', 'title' => 'Parlez-nous de votre événement', 'intro' => 'Date, lieu, nombre d\'invités, ambiance recherchée : quelques lignes suffisent pour commencer.', 'sujet' => 'evenement'],
             ]],
 
-        'location-son' => ['title' => 'Location de son', 'group' => 'Spectacles et événements',
-            'description' => 'Location de matériel de sonorisation pour cérémonies, fêtes et spectacles, avec ou sans technicien.',
+        'location-materiel' => ['title' => 'Location de matériel technique', 'group' => 'Spectacles et événements',
+            'description' => 'Location d\'enceintes, de consoles et de micros pour vos cérémonies, fêtes et spectacles : prix à la journée et à la semaine, retrait entre Chartres et Orléans ou livraison.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Location de son', 'title' => 'Une sonorisation adaptée à votre événement', 'text' => 'Discours, cérémonie, concert ou spectacle : nous vous proposons le matériel adapté, avec ou sans technicien.', 'image' => '', 'buttons' => [site_btn('Demander un devis', '/contact/?sujet=son')]],
-                ['type' => 'text', 'title' => 'Le matériel disponible', 'align' => 'gauche', 'body' => "- 3 enceintes colonnes Elokance de 1 000 W\n- 3 consoles de mixage analogiques, de tailles différentes\n- Micros main sans fil (HF) ou filaires\n- Micros casque\n\nPrécisez-nous le type d'événement, le lieu (intérieur ou extérieur) et le nombre de personnes attendues : nous vous conseillons la configuration adaptée."],
-                ['type' => 'contact', 'title' => 'Votre demande', 'intro' => '', 'sujet' => 'general'],
+                ['type' => 'hero', 'variant' => 'page', 'title' => 'Le matériel de vos événements, à louer', 'text' => 'Enceintes, consoles et micros : le matériel que nous utilisons sur nos spectacles, prêt pour vos cérémonies, fêtes et concerts.', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2', 'buttons' => [site_btn('Voir le matériel', '#materiel'), site_btn('Demander un devis', '/contact/?sujet=son#demande', true)]],
+                ['type' => 'gear', 'title' => 'Le matériel à louer', 'intro' => 'Prix à la journée et à la semaine. Disponibilité, livraison et options sont validées ensemble à la réservation.'],
+                ['type' => 'pricing', 'title' => 'Des packs selon votre événement', 'items' => [
+                    ['title' => 'Cérémonie et discours', 'price' => '53 € la journée', 'text' => "- 1 enceinte colonne Elokance Line Pro 2\n- 1 micro sans fil HF\nPour une inauguration, des vœux ou une cérémonie en plein air."],
+                    ['title' => 'Fête et soirée', 'price' => '110 € la journée', 'text' => "- 2 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro sans fil HF\nPour une fête de village, un repas dansant ou une soirée DJ."],
+                    ['title' => 'Spectacle et concert', 'price' => '190 € la journée', 'text' => "- 3 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro casque Shure\n- 1 micro filaire Sennheiser\nPour un petit concert, un spectacle ou une scène ouverte."],
+                ]],
+                ['type' => 'cards', 'title' => 'En option', 'intro' => 'Prix des packs : somme des prix à la journée des articles. [[à compléter : remise éventuelle sur les packs]]', 'items' => [
+                    ['icon' => 'lieu', 'title' => 'Livraison', 'text' => 'Nous livrons le matériel sur le lieu de votre événement. [[à compléter : zone et tarif de livraison]]'],
+                    ['icon' => 'outil', 'title' => 'Installation', 'text' => 'Montage et réglage avant votre événement, démontage après. [[à compléter : tarif]]'],
+                    ['icon' => 'contact', 'title' => 'Technicien', 'text' => 'Un régisseur reste sur place pendant toute la durée de l\'événement. [[à compléter : tarif]]'],
+                ]],
+                ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
+                    ['q' => 'Où récupérer le matériel ?', 'a' => 'Notre stock se situe entre Chartres (20 minutes) et Orléans (30 minutes). Le lieu exact vous est communiqué après la réservation, pour la sécurité de nos locaux.'],
+                    ['q' => 'Comment réserver ?', 'a' => 'Cliquez sur « Réserver » sous l\'article, ou appelez-nous au {{telephone}}. Nous confirmons la disponibilité, la livraison et les options avant toute réservation.'],
+                    ['q' => 'Faut-il verser une caution ?', 'a' => '[[à compléter : montant de la caution et mode de dépôt]]'],
+                    ['q' => 'Proposez-vous aussi de la lumière ?', 'a' => 'Oui, l\'inventaire lumière et effets arrive bientôt sur cette page. En attendant, précisez vos besoins dans votre demande. [[à compléter : liste du matériel lumière]]'],
+                ]],
+                ['type' => 'contact', 'title' => 'Votre demande de location', 'intro' => 'Indiquez les dates, le lieu et le matériel souhaité : nous vous répondons sous {{delai}}.', 'sujet' => 'son'],
             ]],
 
         // ============================================================ PRODUCTION
@@ -166,49 +199,60 @@ function site_default_pages(): array {
 
         // ============================================================ COSTUMES
         'costumes' => ['title' => 'Costumes de scène : location et création sur mesure', 'group' => 'Costumes',
-            'description' => 'L\'atelier CREANYX : plus de {{nbCostumes}} costumes à louer pour le théâtre, le cinéma et l\'événementiel, et des créations sur mesure.',
+            'description' => 'L\'atelier CREANYX : costumes cousus main, plus de {{nbCostumes}} pièces à louer pour le théâtre, le cinéma et l\'événementiel, et des créations sur mesure.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'kicker' => 'L\'atelier', 'title' => 'Costumes de scène et créations sur mesure', 'text' => 'De la cour du Roi-Soleil aux royaumes fantastiques, chaque costume porte en lui un univers.', 'image' => 'offer:location-costumes', 'buttons' => [site_btn('Louer un costume', '/costumes/location/'), site_btn('Créer sur mesure', '/costumes/creation/', true)]],
-                ['type' => 'doors', 'title' => '', 'items' => [
-                    ['title' => 'Location de costumes', 'text' => 'Plus de {{nbCostumes}} pièces disponibles, prêtes à porter : théâtre, cinéma, événementiel.', 'href' => '/costumes/location/', 'label' => 'Voir la location', 'image' => 'offer:location-costumes'],
-                    ['title' => 'Création sur mesure', 'text' => 'Des costumes pensés, dessinés et réalisés dans notre atelier pour vos personnages.', 'href' => '/costumes/creation/', 'label' => 'Voir la création', 'image' => 'offer:creation-costumes'],
+                ['type' => 'hero', 'variant' => 'plein', 'title' => 'L\'atelier où naissent les personnages', 'text' => 'Costumes cousus main, à louer ou créés sur mesure pour la scène, le cinéma et vos événements.', 'image' => '/assets/img/photos/atelier-kimono-eventail.jpg', 'buttons' => [site_btn('Louer un costume', '/costumes/location/'), site_btn('Créer sur mesure', '/costumes/creation/', true)]],
+                ['type' => 'split', 'title' => 'CREANYX est née dans un atelier', 'body' => "Avant les spectacles, il y avait l'aiguille. CREANYX a d'abord été un atelier de création de costumes. Les compagnies sont venues pour un pourpoint, une robe, un masque, puis pour le reste : les artistes, la production, l'événement.\n\nL'atelier est resté le cœur de la maison. On y dessine, on y coupe, on y coud et on y essaie, pièce par pièce.", 'image' => '/assets/img/photos/atelier-atelier-travail.jpg', 'reverse' => false, 'buttons' => [site_btn('Notre histoire', '/a-propos/', true)]],
+                ['type' => 'steps', 'title' => 'De l\'esquisse au costume', 'intro' => '', 'items' => [
+                    ['title' => 'L\'esquisse', 'text' => 'Le personnage prend forme sur le papier : silhouette, couleurs, références.', 'image' => '/assets/img/photos/atelier-esquisse-robe.jpg'],
+                    ['title' => 'Les matières', 'text' => 'Étoffes, cuirs et ornements choisis pour le rendu et pour la scène.', 'image' => '/assets/img/photos/atelier-outils-cuir.jpg'],
+                    ['title' => 'La couture', 'text' => 'Patronage, coupe et assemblage, à la main ou à la machine.', 'image' => '/assets/img/photos/atelier-couture-machine.jpg'],
+                    ['title' => 'Les essayages', 'text' => 'Sur mannequin puis sur l\'artiste, jusqu\'au dernier ajustement.', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
+                    ['title' => 'En scène', 'text' => 'Le costume prend vie : il bouge, il tient, il raconte.', 'image' => '/assets/img/photos/atelier-robe-rouge.jpg'],
                 ]],
-                ['type' => 'split', 'kicker' => 'Entre tradition et création', 'title' => 'Chaque pièce prend vie à la main', 'body' => 'De la recherche historique au dernier point, l\'atelier façonne costumes et accessoires pour le cinéma, le théâtre et les événements.', 'image' => 'offer:creation-costumes', 'reverse' => true, 'buttons' => []],
-                ['type' => 'gallery', 'title' => 'L\'atelier en images', 'images' => ['offer:creation-costumes', 'offer:location-costumes']],
+                ['type' => 'gallery', 'title' => 'Médiéval et Renaissance', 'images' => ['/assets/img/photos/atelier-chevalier.jpg', '/assets/img/photos/atelier-tabard-medieval.jpg', '/assets/img/photos/atelier-manteau-renaissance.jpg', '/assets/img/photos/atelier-pourpoint-violet.jpg', '/assets/img/photos/atelier-pourpoint-rouge.jpg', '/assets/img/photos/atelier-guerrier-fourrure.jpg']],
+                ['type' => 'gallery', 'title' => 'Robes, corsets et dentelles', 'images' => ['/assets/img/photos/atelier-corset-brode.jpg', '/assets/img/photos/atelier-corset-dos.jpg', '/assets/img/photos/atelier-robe-dentelle.jpg', '/assets/img/photos/atelier-robe-bleue.jpg', '/assets/img/photos/atelier-robe-rouge-foret.jpg', '/assets/img/photos/atelier-kimono.jpg']],
+                ['type' => 'gallery', 'title' => 'Fantastique et post-apocalyptique', 'images' => ['/assets/img/photos/atelier-masque-postapo.jpg', '/assets/img/photos/atelier-masque-crane.jpg', '/assets/img/photos/atelier-esquisse-tutu.jpg']],
+                ['type' => 'doors', 'title' => 'Louer ou créer ?', 'style' => 'photos', 'items' => [
+                    ['title' => 'Location de costumes', 'text' => 'Plus de {{nbCostumes}} pièces prêtes à porter, {{costumesPrix}} le week-end.', 'href' => '/costumes/location/', 'label' => 'Voir la location', 'image' => '/assets/img/photos/atelier-manteau-renaissance.jpg'],
+                    ['title' => 'Création sur mesure', 'text' => 'Un costume unique, dessiné et cousu pour votre personnage.', 'href' => '/costumes/creation/', 'label' => 'Voir la création', 'image' => '/assets/img/photos/atelier-esquisse-tutu.jpg'],
+                ]],
             ]],
         'costumes/location' => ['title' => 'Location de costumes', 'group' => 'Costumes',
-            'description' => 'Plus de {{nbCostumes}} costumes historiques et fantastiques à louer pour le théâtre, le cinéma et l\'événementiel. Conseil, essayage et envoi partout en France.',
+            'description' => 'Plus de {{nbCostumes}} costumes historiques et fantastiques à louer pour le théâtre, le cinéma et l\'événementiel, {{costumesPrix}} le week-end. Tarifs semaine, mois et associations.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'kicker' => 'Location de costumes', 'title' => 'Louez l\'histoire, vivez la scène', 'text' => 'Plus de {{nbCostumes}} pièces disponibles – théâtre, cinéma, événementiel.', 'image' => 'offer:location-costumes', 'buttons' => [site_btn('Demander une location', '#demande')]],
-                ['type' => 'cards', 'title' => 'Pourquoi choisir notre atelier ?', 'intro' => '', 'items' => [
-                    ['icon' => 'costume', 'title' => 'Costumes authentiques', 'text' => 'Chaque pièce reflète fidèlement l\'époque, les matières et les coupes.'],
+                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Louez l\'histoire, vivez la scène', 'text' => 'Plus de {{nbCostumes}} costumes cousus main, du Moyen Âge au fantastique, prêts pour votre spectacle ou votre fête.', 'image' => '/assets/img/photos/atelier-robe-dentelle.jpg', 'buttons' => [site_btn('Demander une location', '#demande'), site_btn('Voir les tarifs', '#formules', true)]],
+                ['type' => 'pricing', 'title' => 'Des formules pour chaque projet', 'items' => [
+                    ['title' => 'Le week-end', 'price' => '{{costumesPrix}}', 'text' => "Par costume complet.\n- idéal pour une fête, un festival, une soirée\n- livraison en sus"],
+                    ['title' => 'Semaine et mois', 'price' => 'Sur devis', 'text' => "Pour les longues productions : théâtre, tournage, saison.\n- tarif dégressif selon le volume\n- conseil et ajustements compris"],
+                    ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- sur présentation des statuts [[à compléter : conditions exactes]]"],
+                ]],
+                ['type' => 'cards', 'title' => 'Pourquoi louer à l\'atelier ?', 'intro' => '', 'items' => [
+                    ['icon' => 'costume', 'title' => 'Des costumes faits main', 'text' => 'Nos pièces sortent de l\'atelier : coupes, matières et finitions pensées pour la scène.'],
                     ['icon' => 'contact', 'title' => 'Un conseil sur mesure', 'text' => 'Nous vous guidons selon votre projet, votre budget et vos délais.'],
-                    ['icon' => 'stock', 'title' => 'Plus de {{nbCostumes}} références', 'text' => 'Nos stocks couvrent de nombreuses époques et de nombreux styles.'],
+                    ['icon' => 'stock', 'title' => 'Plus de {{nbCostumes}} références', 'text' => 'Médiéval, Renaissance, XVIIIe, Belle Époque, fantastique, post-apocalyptique.'],
                 ]],
-                ['type' => 'pricing', 'title' => 'Tarifs indicatifs', 'items' => [
-                    ['title' => 'Costume complet', 'price' => '{{costumesPrix}}', 'text' => 'Par costume complet et par week-end, livraison en sus. Tarifs à la semaine et au mois pour les longues productions, dégressifs selon le volume, réduits pour les associations.'],
-                    ['title' => 'Caution', 'price' => '[[à compléter]]', 'text' => 'Restituée au retour du costume en bon état.'],
-                    ['title' => 'Envoi et retour', 'price' => 'Sur devis', 'text' => 'Envoi depuis notre dépôt, ou retrait sur rendez-vous [[à compléter : conditions de retrait]].'],
-                ]],
+                ['type' => 'gallery', 'title' => 'Quelques pièces de l\'atelier', 'images' => ['/assets/img/photos/atelier-chevalier.jpg', '/assets/img/photos/atelier-tabard-medieval.jpg', '/assets/img/photos/atelier-pourpoint-violet.jpg', '/assets/img/photos/atelier-corset-brode.jpg', '/assets/img/photos/atelier-robe-bleue.jpg', '/assets/img/photos/atelier-masque-postapo.jpg']],
                 ['type' => 'steps', 'title' => 'Comment fonctionne la location ?', 'intro' => 'Nous vous accompagnons de la sélection à la restitution.', 'items' => [
-                    ['title' => 'Demande et sélection', 'text' => 'Décrivez votre projet : nous vous conseillons les pièces adaptées.'],
-                    ['title' => 'Essai et ajustements', 'text' => 'Un essayage peut être organisé dans vos locaux ou à votre domicile.'],
-                    ['title' => 'Livraison et retour', 'text' => 'Recevez votre costume prêt à porter, puis renvoyez-le à la fin de la location.'],
+                    ['title' => 'Demande et sélection', 'text' => 'Décrivez votre projet : époque, personnages, tailles, dates. Nous vous proposons les pièces adaptées.'],
+                    ['title' => 'Essai et ajustements', 'text' => 'Un essayage peut être organisé, et les ajustements faits à l\'atelier.'],
+                    ['title' => 'Livraison et retour', 'text' => 'Recevez vos costumes prêts à porter, puis rendez-les à la fin de la location. Caution : [[à compléter : montant]].'],
                 ]],
                 ['type' => 'contact', 'title' => 'Demander une location', 'intro' => 'Époque, personnages, tailles, dates : décrivez votre besoin. Les conditions de location sont détaillées [ici](/conditions-location/).', 'sujet' => 'costumes'],
             ]],
         'costumes/creation' => ['title' => 'Création de costumes sur mesure', 'group' => 'Costumes',
-            'description' => 'Costumes créés sur mesure dans l\'atelier CREANYX pour le cinéma, le théâtre et les événements : esquisse, matières, patronage, finitions.',
+            'description' => 'Costumes créés sur mesure dans l\'atelier CREANYX pour le cinéma, le théâtre et les événements : esquisse, matières, patronage, couture, essayages.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'kicker' => 'Création sur mesure', 'title' => 'Chaque costume commence par une vision', 'text' => 'Nous lui donnons vie. Créations uniques pour le cinéma, le théâtre et les événements.', 'image' => 'offer:creation-costumes', 'buttons' => [site_btn('Demander une création', '#demande')]],
+                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Chaque costume commence par une vision', 'text' => 'Vous imaginez le personnage. Nous le dessinons, le coupons et le cousons pour qu\'il vive sur scène.', 'image' => '/assets/img/photos/atelier-couture-machine.jpg', 'buttons' => [site_btn('Demander une création', '#demande')]],
                 ['type' => 'steps', 'title' => 'De l\'idée à la scène', 'intro' => '', 'items' => [
-                    ['title' => 'Inspiration et esquisse', 'text' => 'Échange avec vous, choix du style et des références, premiers croquis.'],
-                    ['title' => 'Sélection des matières', 'text' => 'Étoffes, textures, couleurs et ornements selon le rendu recherché.'],
-                    ['title' => 'Patronage et coupe', 'text' => 'Patrons réalisés à la main, coupe selon vos mesures.'],
-                    ['title' => 'Assemblage et finitions', 'text' => 'Couture à la main ou à la machine, essayage et derniers ajustements.'],
+                    ['title' => 'Inspiration et esquisse', 'text' => 'Échange avec vous, choix du style et des références, premiers croquis.', 'image' => '/assets/img/photos/atelier-esquisse-tutu.jpg'],
+                    ['title' => 'Sélection des matières', 'text' => 'Étoffes, textures, couleurs et ornements selon le rendu recherché.', 'image' => '/assets/img/photos/atelier-outils-cuir.jpg'],
+                    ['title' => 'Patronage et coupe', 'text' => 'Patrons réalisés à la main, coupe selon vos mesures.', 'image' => '/assets/img/photos/atelier-corset-dos.jpg'],
+                    ['title' => 'Assemblage et finitions', 'text' => 'Couture à la main ou à la machine, essayage et derniers ajustements.', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
                 ]],
-                ['type' => 'split', 'kicker' => 'Savoir-faire', 'title' => 'Un savoir-faire au service de l\'imaginaire', 'body' => 'Chaque pièce conçue dans notre atelier allie l\'expertise de la couture à une vision artistique forte. De la coupe au dernier bouton, tout est pensé pour donner vie aux personnages et sublimer les scènes.', 'image' => 'offer:creation-costumes', 'reverse' => false, 'buttons' => []],
-                ['type' => 'contact', 'title' => 'Prêt à créer votre pièce unique ?', 'intro' => 'Parlez-nous de vos personnages, de vos univers et de vos délais.', 'sujet' => 'costumes'],
+                ['type' => 'split', 'title' => 'Pensé pour la scène, pas pour la vitrine', 'body' => "Un costume de scène se porte longtemps, sous la lumière, en mouvement. Nous choisissons des coupes qui laissent jouer l'artiste, des matières qui tiennent les tournées et des finitions qui se voient du premier rang comme du dernier.\n\n- théâtre, cabaret et danse\n- cinéma et tournages\n- fêtes historiques et événements", 'image' => '/assets/img/photos/atelier-corset-brode.jpg', 'reverse' => true, 'buttons' => []],
+                ['type' => 'gallery', 'title' => 'Créations de l\'atelier', 'images' => ['/assets/img/photos/atelier-robe-rouge-foret.jpg', '/assets/img/photos/atelier-pourpoint-rouge.jpg', '/assets/img/photos/atelier-guerrier-fourrure.jpg', '/assets/img/photos/atelier-manteau-renaissance.jpg', '/assets/img/photos/atelier-masque-crane.jpg', '/assets/img/photos/atelier-kimono.jpg']],
+                ['type' => 'contact', 'title' => 'Prêt à créer votre pièce unique ?', 'intro' => 'Parlez-nous de vos personnages, de vos univers et de vos délais. Un devis suit après le premier échange.', 'sujet' => 'costumes'],
             ]],
 
         // ============================================================ FEUX
@@ -333,6 +377,8 @@ Voir la [politique de confidentialité](/confidentialite/).
 
 ## 9. Litiges
 Les présentes conditions sont soumises au droit français. À défaut d'accord amiable, le litige est porté devant les juridictions compétentes du ressort du siège de CREANYX, sous réserve des règles impératives applicables aux consommateurs.
+
+Le client consommateur peut recourir gratuitement au médiateur de la consommation : {{mediateur}}.
 MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',
             'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
@@ -352,7 +398,7 @@ Les costumes sont envoyés depuis notre dépôt ou retirés sur rendez-vous. Les
 Les costumes sont rendus dans l'état où ils ont été remis. Le nettoyage courant est assuré par l'atelier. Toute dégradation, perte ou retouche non autorisée est facturée selon le coût de remise en état ou de remplacement. [[à compléter : barème]]
 
 ## 6. Particuliers
-Si vous louez en tant que particulier, vous disposez des droits prévus par le Code de la consommation. [[à compléter : médiateur de la consommation]]
+Si vous louez en tant que particulier, vous disposez des droits prévus par le Code de la consommation. En cas de litige non résolu avec nous, vous pouvez recourir gratuitement au médiateur de la consommation : {{mediateur}}.
 MD]]],
     ];
 }

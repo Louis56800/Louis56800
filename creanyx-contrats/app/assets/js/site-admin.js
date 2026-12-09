@@ -239,13 +239,13 @@ async function shrink(file, max = 2000) {
 
 // ------------------------------------------------------------ prestations
 
-const KINDS = { spectacle: 'Spectacle', pyrotechnie: 'Feux d\'artifice', costumes: 'Costumes', autre: 'Autre' };
+const KINDS = { spectacle: 'Spectacle', pyrotechnie: 'Feux d\'artifice', costumes: 'Costumes', materiel: 'Matériel technique', autre: 'Autre' };
 function tabOffers(box) {
   const list = OV.offers;
   const ready = list.filter((o) => o.visible && o.kind === 'spectacle' && !o.todo.includes('prix'));
   box.innerHTML = `<div class="alert info">Ce que vous saisissez ici sert à la fois à la fiche du site, au créateur de devis et aux contrats. Les prix ne sont jamais affichés : ils servent seulement à calculer la fourchette.
       <br><b>${ready.length}</b> spectacle(s) sur ${list.filter((o) => o.kind === 'spectacle').length} ont un prix : les autres affichent « estimation personnalisée » dans le devis.</div>
-    <div class="toolbar"><input type="search" id="q" placeholder="Rechercher une prestation"><select id="fk"><option value="">Toutes</option><option value="todo">À compléter</option><option value="masque">Masquées</option></select></div>
+    <div class="toolbar"><input type="search" id="q" placeholder="Rechercher une prestation"><button class="btn small" type="button" id="newGear">+ Matériel à louer</button><select id="fk"><option value="">Toutes</option><option value="todo">À compléter</option><option value="masque">Masquées</option></select></div>
     <div class="list" id="ol"></div>`;
   const render = () => {
     const q = box.querySelector('#q').value.toLowerCase(), fk = box.querySelector('#fk').value;
@@ -256,6 +256,11 @@ function tabOffers(box) {
         <div class="meta">${o.todo.length ? `<span class="note">À compléter : ${esc(o.todo.join(', '))}</span>` : '<span class="note ok-t">✓ Fiche complète</span>'}</div></div></a>`).join('') || '<div class="empty">Aucune prestation.</div>';
   };
   box.querySelector('#q').oninput = render; box.querySelector('#fk').onchange = render; render();
+  box.querySelector('#newGear').onclick = async () => {
+    const title = prompt('Nom de l\'article (ex. « Projecteur LED PAR 18 × 10 W »)');
+    if (!title?.trim()) return;
+    try { const o = await api('offer_save', { title: title.trim(), kind: 'materiel', categories: ['Matériel'] }); OV = null; location.hash = `#/site/prestation/${o.id}`; } catch (e) { toast(e.message); }
+  };
 }
 
 async function viewOfferEditor(id) {
@@ -267,11 +272,23 @@ async function viewOfferEditor(id) {
   const inp = (k, label, hint = '', type = 'text', attrs = '') => `<label class="f">${label}${hint ? `<span class="hint">${hint}</span>` : ''}<input data-k="${k}" type="${type}" value="${esc(x[k] ?? '')}" ${attrs}></label>`;
   const sel = (k, label, opts) => `<label class="f">${label}<select data-k="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${v}" ${(x[k] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const ta = (k, label, hint = '', rows = 4, ph = '') => `<label class="f full">${label}${hint ? `<span class="hint">${hint}</span>` : ''}<textarea data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(x[k] ?? '')}</textarea></label>`;
+  const gear = o.kind === 'materiel';
   const photos = () => (x.photos || []).map((n) => `<span class="ph-item"><img src="${esc(OV.siteUrl)}/media/${esc(n)}" alt=""><button class="btn small danger" type="button" data-rmph="${esc(n)}">✕</button></span>`).join('');
   app.innerHTML = `<div class="toolbar"><a class="btn" href="#/site/prestations">← Prestations</a><h1 style="margin:0;flex:1">${esc(o.title)}</h1>
-      ${o.kind === 'spectacle' ? `<a class="btn" href="${esc(OV.siteUrl)}/spectacles/${esc(o.slug)}/" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}<button class="btn primary" id="save">Enregistrer</button></div>
+      ${o.kind === 'spectacle' ? `<a class="btn" href="${esc(OV.siteUrl)}/spectacles/${esc(o.slug)}/" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}${gear ? `<a class="btn" href="${esc(OV.siteUrl)}/location-materiel/#${esc(o.slug)}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}<button class="btn primary" id="save">Enregistrer</button></div>
     ${o.todo.length ? `<div class="alert warn">À compléter : ${esc(o.todo.join(', '))}.</div>` : ''}
-    <details class="card" open><summary><span class="num">1</span>Présentation</summary><div class="card-body"><div class="grid">
+    ${gear ? `<details class="card" open><summary><span class="num">1</span>Fiche du matériel</summary><div class="card-body"><div class="grid">
+      ${sel('siteStatus', 'Sur le site', { publie: 'Publiée', masque: 'Masquée (archivée)' })}
+      ${sel('famille', 'Famille', { son: 'Son', lumiere: 'Lumière', scene: 'Scène', effets: 'Effets' })}
+      ${inp('accroche', 'Accroche', 'Une phrase : « Colonne compacte au son clair, idéale pour les discours ».', 'text', 'maxlength="220"')}
+      ${inp('slug', 'Adresse de la fiche', `${esc(OV.siteUrl)}/location-materiel/#${esc(o.slug)}`, 'text', `placeholder="${esc(o.slug)}"`)}
+      ${ta('caracteristiques', 'Caractéristiques', 'Une par ligne : puissance, connectique, poids…', 6)}
+    </div></div></details>
+    <details class="card" open><summary><span class="num">2</span>Prix de location (affichés sur le site)</summary><div class="card-body"><div class="grid">
+      ${inp('prixJour', 'Prix à la journée (€)', '', 'number', 'min="0" step="1"')}
+      ${inp('prixSemaine', 'Prix à la semaine (€)', 'Vide : non affiché.', 'number', 'min="0" step="1"')}
+      ${inp('caution', 'Caution (€)', 'Vide : non affichée.', 'number', 'min="0" step="1"')}
+    </div></div></details>` : `    <details class="card" open><summary><span class="num">1</span>Présentation</summary><div class="card-body"><div class="grid">
       ${sel('siteStatus', 'Sur le site', { publie: 'Publiée', masque: 'Masquée (archivée)' })}
       <label class="check" style="align-self:end"><input type="checkbox" data-k="aLaUne" ${x.aLaUne ? 'checked' : ''}> Mettre à la une (accueil, pages saisonnières)</label>
       ${inp('accroche', 'Accroche', 'Une phrase qui donne envie : « Trois pirates maladroits embarquent le public dans une chasse au trésor burlesque ».', 'text', 'maxlength="220"')}
@@ -295,7 +312,7 @@ async function viewOfferEditor(id) {
       ${inp('vehicules', 'Véhicules', 'Vide : 1 véhicule.', 'number', 'min="0" step="1"')}
       <div class="f ac-wrap"><span>Ville de départ</span><input id="vd" value="${esc(x.villeDepart || '')}" placeholder="Commune (vide : ${esc(OV.settings.baseNom)})" autocomplete="off"><ul class="ac-pop" hidden></ul></div>
       <p class="note full">${esc(OV.company.mentionTVA)}</p>
-    </div><div class="row"><button class="btn small" type="button" id="sim">Simuler un devis</button><span class="note" id="simR"></span></div></div></details>
+    </div><div class="row"><button class="btn small" type="button" id="sim">Simuler un devis</button><span class="note" id="simR"></span></div></div></details>`}
     <details class="card" open><summary><span class="num">3</span>Photos, vidéo et visuels</summary><div class="card-body"><div class="grid">
       ${sel('visuel', 'Type de visuels', { '': 'À préciser', photo: 'Photos réelles', illustration: 'Visuels d\'illustration (IA, graphisme) : mention discrète affichée' })}
       ${inp('video', 'Vidéo YouTube ou Vimeo', 'Chargée seulement au clic du visiteur.', 'url', 'placeholder="https://www.youtube.com/watch?v=…"')}
@@ -304,6 +321,7 @@ async function viewOfferEditor(id) {
     </div></div></details>`;
   const set = (k, v) => { f[k] = v; x[k] = v; app.querySelector('#save').classList.add('gold'); };
   app.querySelectorAll('[data-k]').forEach((el) => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => set(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value)));
+  if (!gear) {
   // Ville de départ
   const vd = app.querySelector('#vd'), pop = app.querySelector('.ac-pop');
   const search = debounce(async () => {
@@ -314,6 +332,7 @@ async function viewOfferEditor(id) {
   vd.addEventListener('input', () => { if (!vd.value.trim()) set('villeDepartCode', ''); search(); });
   pop.addEventListener('mousedown', (e) => { const li = e.target.closest('li'); if (!li) return; e.preventDefault(); vd.value = li.dataset.n; set('villeDepartCode', li.dataset.c); pop.hidden = true; });
   vd.addEventListener('blur', () => setTimeout(() => { pop.hidden = true; }, 150));
+  }
   // Photos
   app.querySelector('#addPh').onclick = () => uploadImage((src) => { set('photos', [...(x.photos || []), src.replace('/media/', '')]); app.querySelector('.ph-list').innerHTML = photos(); bindPh(); });
   const bindPh = () => app.querySelectorAll('[data-rmph]').forEach((b) => b.onclick = () => { set('photos', (x.photos || []).filter((n) => n !== b.dataset.rmph)); app.querySelector('.ph-list').innerHTML = photos(); bindPh(); });
@@ -324,7 +343,7 @@ async function viewOfferEditor(id) {
       Object.assign(o, r); Object.keys(f).forEach((k) => delete f[k]); OV = null; toast('Fiche enregistrée'); viewOfferEditor(id);
     } catch (e) { toast(e.message); }
   };
-  app.querySelector('#sim').onclick = () => simulate(o);
+  if (!gear) app.querySelector('#sim').onclick = () => simulate(o);
 }
 
 function simulate(o) {

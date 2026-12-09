@@ -98,13 +98,14 @@ function site_api(string $action): void {
         $nom = txt($in['nom'] ?? '', 120); $email = txt($in['email'] ?? '', 160); $msg = txt($in['message'] ?? '', 4000);
         if ($nom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $msg === '') api_out(['ok' => false, 'error' => 'Indiquez votre nom, une adresse e-mail valide et votre message.'], 400);
         $sujet = in_array($in['sujet'] ?? '', ['general', 'compagnie', 'costumes', 'feux', 'evenement', 'son'], true) ? $in['sujet'] : 'general';
-        $extra = array_filter(['discipline' => txt($in['discipline'] ?? '', 120), 'dates' => txt($in['dates'] ?? '', 40), 'video' => filter_var($in['video'] ?? '', FILTER_VALIDATE_URL) ? txt($in['video'], 300) : '', 'budget' => txt($in['budget'] ?? '', 60)]);
+        $extra = array_filter(['discipline' => txt($in['discipline'] ?? '', 120), 'dates' => txt($in['dates'] ?? '', 40), 'video' => filter_var($in['video'] ?? '', FILTER_VALIDATE_URL) ? txt($in['video'], 300) : '', 'budget' => txt($in['budget'] ?? '', 60),
+            'fin' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['fin'] ?? '')) ? date_fr((string)$in['fin']) : '']);
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($in['date'] ?? '')) ? (string)$in['date'] : '';
         $org = txt($in['org'] ?? '', 160); $tel = txt($in['telephone'] ?? '', 40); $lieu = txt($in['lieu'] ?? '', 120);
         $camp = preg_match('/^[a-z0-9-]{2,40}$/i', (string)($in['campagne'] ?? '')) ? strtolower((string)$in['campagne']) : null;
         db()->prepare("INSERT INTO leads(id, org, name, email, phone, event_date, place, message, created_at, ip, source, payload, campaign) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)")
             ->execute([uuid4(), $org, $nom, $email, $tel, $date, $lieu, $msg, now(), 'contact:' . $sujet, json_encode(['type' => 'contact', 'sujet' => $sujet] + $extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $camp]);
-        $label = ['general' => 'Message', 'compagnie' => 'Production d\'artistes', 'costumes' => 'Costumes', 'feux' => 'Feux d\'artifice', 'evenement' => 'Création d\'événement', 'son' => 'Location de son'][$sujet];
+        $label = ['general' => 'Message', 'compagnie' => 'Production d\'artistes', 'costumes' => 'Costumes', 'feux' => 'Feux d\'artifice', 'evenement' => 'Création d\'événement', 'son' => 'Location de matériel'][$sujet];
         $lines = array_map(fn($k, $v) => ucfirst($k) . " : $v", array_keys($extra), $extra);
         api_notify("$label – " . ($org ?: $nom), "Nouveau message depuis le site ($label).\n\n$nom" . ($org ? " – $org" : '') . "\n$email" . ($tel ? " · $tel" : '') . ($date ? "\nDate : " . date_fr($date) : '') . ($lieu ? "\nLieu : $lieu" : '') . ($lines ? "\n" . implode("\n", $lines) : '') . ($camp ? "\nCampagne : $camp" : '') . "\n\n$msg", $email);
         api_ack($email, $nom, 'Nous avons bien reçu votre message – CREANYX', "Merci pour votre message. Nous vous répondons sous " . site_settings()['delaiReponse'] . '.');

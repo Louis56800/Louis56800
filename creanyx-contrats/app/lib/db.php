@@ -210,6 +210,12 @@ SQL);
         site_schema($db);
         $db->exec('PRAGMA user_version = 8');
     }
+    if ($v < 9) {
+        // Location de matériel technique : fiches de départ reprises de l'ancien site.
+        require_once __DIR__ . '/site.php';
+        site_seed_gear($db);
+        $db->exec('PRAGMA user_version = 9');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

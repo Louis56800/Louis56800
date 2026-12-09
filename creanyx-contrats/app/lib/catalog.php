@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-const OFFER_KINDS = ['spectacle' => 'Spectacle', 'pyrotechnie' => 'Pyrotechnie', 'costumes' => 'Costumes', 'autre' => 'Autre'];
+const OFFER_KINDS = ['spectacle' => 'Spectacle', 'pyrotechnie' => 'Pyrotechnie', 'costumes' => 'Costumes', 'materiel' => 'Matériel technique', 'autre' => 'Autre'];
 /** Pages du site importées en plus des fiches spectacles (articles). */
 const SITE_PAGES = ['pyrotechnie' => 'pyrotechnie', 'location-costumes' => 'costumes', 'creation-costumes' => 'costumes'];
 /** Titre affiché quand celui de la page WordPress n'est pas parlant. */

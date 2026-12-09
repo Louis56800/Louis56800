@@ -35,7 +35,7 @@ function site_vars(string $s): string {
         $prix = is_numeric($S['costumesPrixDes']) ? 'dès ' . number_format((float)$S['costumesPrixDes'], 0, ',', ' ') . ' €' : '[[à compléter : prix]]';
         $v = ['{{telephone}}' => $c['telephone'] ?: '[[à compléter : téléphone]]', '{{email}}' => $c['email'], '{{commission}}' => (string)$S['commissionProduction'],
             '{{nbCostumes}}' => (string)$S['costumesNbReferences'], '{{costumesPrix}}' => $prix, '{{delai}}' => $S['delaiReponse'], '{{depot}}' => $S['depotNom'],
-            '{{tva}}' => site_company()['mentionTVA']];
+            '{{tva}}' => site_company()['mentionTVA'], '{{mediateur}}' => $S['mediateur'] ?: '[[à compléter : médiateur de la consommation, voir Site > Réglages]]'];
     }
     return strtr($s, $v);
 }
@@ -193,7 +193,7 @@ function offer_visual(array $o, string $class = 'card-media', bool $lazy = true)
 
 function nav_items(): array {
     return [
-        ['/spectacles/', 'Spectacles', [['/spectacles/', 'Tout le catalogue'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/creation-evenements/', 'Création d\'événements'], ['/location-son/', 'Location de son'], ['/collectivites/', 'Pour les collectivités']]],
+        ['/spectacles/', 'Spectacles', [['/spectacles/', 'Tout le catalogue'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/creation-evenements/', 'Création d\'événements'], ['/location-materiel/', 'Location de matériel'], ['/collectivites/', 'Pour les collectivités']]],
         ['/production-artistes/', 'Production d\'artistes', []],
         ['/costumes/', 'Costumes', [['/costumes/location/', 'Location'], ['/costumes/creation/', 'Création sur mesure']]],
         ['/feux-artifice/', 'Feux d\'artifice', []],
@@ -296,7 +296,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
       <p><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> — production et diffusion de spectacles vivants, partout en France.</p>
       <p class="small">Licences d'entrepreneur de spectacles<br>L2 : <?= e($co['licence2']) ?><br>L3 : <?= e($co['licence3']) ?></p>
     </div>
-    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
+    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/location-materiel/">Location de matériel</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
     <div><h2>Artistes et atelier</h2><ul><li><a href="/production-artistes/">Production d'artistes</a></li><li><a href="/costumes/location/">Location de costumes</a></li><li><a href="/costumes/creation/">Création sur mesure</a></li><li><a href="/references/">Références</a></li><li><a href="/a-propos/">À propos</a></li></ul></div>
     <div><h2>Contact</h2><ul class="f-contact">
       <?php if ($c['telephone']): ?><li><a href="tel:<?= e(preg_replace('/[^\d+]/', '', $c['telephone'])) ?>"><?= icon('tel', 18) ?> <?= e($c['telephone']) ?></a></li><?php endif; ?>

@@ -37,7 +37,7 @@ function block_hero(array $b, int $i): string {
         $media = $tiles ? '<div class="hero-mosaic">' . $tiles . '</div>' : '';
     } elseif ($img && $v === 'plein') {
         // Photo plein cadre derrière le texte ; une photo libre (pas la nôtre) est signalée comme illustration.
-        $bg = '<div class="hero-bg">' . img_tag($img, '', '', false, '100vw') . (str_starts_with($img, '/assets/img/photos/') ? '<span class="hero-note">Photo d\'illustration</span>' : '') . '</div>';
+        $bg = '<div class="hero-bg">' . img_tag($img, '', '', false, '100vw') . (isset(SITE_PHOTO_CREDITS[basename($img, '.jpg')]) ? '<span class="hero-note">Photo d\'illustration</span>' : '') . '</div>';
     } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false, '(max-width: 900px) 100vw, 50vw') . '</div>';
     $h1 = $i === 0 ? 'h1' : 'h2';
     return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . ($bg ?? burst_svg('burst')) . '<div class="wrap hero-in"><div class="hero-text">'
@@ -89,7 +89,7 @@ function block_figures(array $b): string {
 
 function block_steps(array $b): string {
     $h = '<section class="sec" id="etapes"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<ol class="steps n' . count($b['items']) . '">';
-    foreach ($b['items'] as $k => $it) $h .= '<li><span class="step-n">' . ($k + 1) . '</span><h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></li>';
+    foreach ($b['items'] as $k => $it) $h .= '<li' . (($im = img_src($it['image'] ?? '')) ? ' class="has-img"><span class="step-img">' . img_tag($im, '', '', true, '(max-width: 700px) 100vw, 260px') . '</span>' : '>') . '<span class="step-n">' . ($k + 1) . '</span><h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></li>';
     return $h . '</ol></div></section>';
 }
 
@@ -157,6 +157,35 @@ function block_offers(array $b): string {
     foreach ($shows as $k => $o) $h .= offer_card($o, $k > 2);
     $h .= '</div><p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>';
     return $h . '</div></section>';
+}
+
+/** Matériel à louer : une fiche produit par article, filtrable par famille. */
+function block_gear(array $b): string {
+    $items = site_gear();
+    if (!$items) return '';
+    $fams = array_intersect_key(SITE_GEAR_FAMILIES, array_flip(array_map(fn($o) => $o['extra']['famille'] ?? 'son', $items)));
+    $eur = fn($v) => number_format((float)$v, 0, ',', ' ') . ' €';
+    $h = '<section class="sec" id="materiel"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<div data-gear>';
+    if (count($fams) > 1) {
+        $h .= '<div class="chips" role="group" aria-label="Filtrer par famille"><button type="button" class="chip" data-fam="" aria-pressed="true">Tout</button>';
+        foreach ($fams as $k => $l) $h .= '<button type="button" class="chip" data-fam="' . $k . '" aria-pressed="false">' . $l . '</button>';
+        $h .= '</div>';
+    }
+    $h .= '<div class="gear-grid">';
+    foreach ($items as $k => $o) {
+        $x = $o['extra']; $img = site_offer_images($o)[0] ?? null;
+        $specs = array_filter(array_map('trim', explode("\n", (string)($x['caracteristiques'] ?? ''))));
+        $h .= '<article class="gear-card" id="' . e($o['slug']) . '" data-fam="' . e($x['famille'] ?? 'son') . '">'
+            . '<div class="gear-img">' . ($img ? img_tag($img, $o['title'], '', $k > 2) : burst_svg('mini-burst')) . '</div><div class="gear-body">'
+            . '<p class="gear-fam">' . e(SITE_GEAR_FAMILIES[$x['famille'] ?? 'son'] ?? 'Son') . '</p><h3>' . e($o['title']) . '</h3>'
+            . (!empty($x['accroche']) ? '<p>' . e($x['accroche']) . '</p>' : '')
+            . ($specs ? '<details class="gear-specs"><summary>Caractéristiques</summary><ul>' . implode('', array_map(fn($s) => '<li>' . e($s) . '</li>', $specs)) . '</ul></details>' : '')
+            . '<dl class="gear-price">' . (site_num($x['prixJour'] ?? null) ? '<div><dt>La journée</dt><dd>' . $eur($x['prixJour']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
+            . (site_num($x['prixSemaine'] ?? null) ? '<div><dt>La semaine</dt><dd>' . $eur($x['prixSemaine']) . '</dd></div>' : '')
+            . (site_num($x['caution'] ?? null) ? '<div><dt>Caution</dt><dd>' . $eur($x['caution']) . '</dd></div>' : '') . '</dl>'
+            . '<a class="btn btn-gold btn-sm" href="/contact/?sujet=son&amp;materiel=' . e($o['slug']) . '#demande">Réserver</a></div></article>';
+    }
+    return $h . '</div></div></div></section>';
 }
 
 function block_themes(array $b): string {
@@ -264,17 +293,21 @@ function block_contact(array $b): string {
     $sujet = $b['sujet'] ?? 'general';
     if (isset($_GET['sujet']) && in_array($_GET['sujet'], ['general', 'compagnie', 'costumes', 'feux', 'evenement', 'son'], true)) $sujet = $_GET['sujet'];
     $c = site_contact();
+    // « Réserver » depuis une fiche de matériel : l'article est déjà indiqué dans le message.
+    $gear = $sujet === 'son' ? site_offer_by_slug(site_slugify((string)($_GET['materiel'] ?? ''))) : null;
+    $msg = $gear && $gear['kind'] === 'materiel' ? "Je souhaite louer : {$gear['title']}\nQuantité : \n" : '';
     $f = fn($name, $label, $type = 'text', $req = false, $extra = '') => '<label class="field"><span>' . $label . ($req ? ' <em>*</em>' : '') . '</span><input name="' . $name . '" type="' . $type . '"' . ($req ? ' required' : '') . $extra . '></label>';
     $fields = $f('nom', 'Nom et prénom', 'text', true, ' autocomplete="name" maxlength="120"') . $f('email', 'E-mail', 'email', true, ' autocomplete="email" maxlength="160"') . $f('telephone', 'Téléphone', 'tel', false, ' autocomplete="tel" maxlength="40"');
     if ($sujet === 'compagnie') $fields .= $f('org', 'Nom de la compagnie', 'text', true, ' maxlength="160"') . $f('discipline', 'Discipline', 'text', false, ' maxlength="120" placeholder="cirque, arts de la rue, jeune public…"') . $f('dates', 'Nombre de dates par an', 'text', false, ' maxlength="40"') . $f('video', 'Lien vers une vidéo', 'url', false, ' maxlength="300" placeholder="https://"');
     elseif ($sujet === 'feux') $fields .= $f('org', 'Commune ou organisme', 'text', false, ' maxlength="160"') . $f('date', 'Date envisagée', 'date') . $f('lieu', 'Commune du tir', 'text', false, ' maxlength="120"') . $f('budget', 'Budget envisagé', 'text', false, ' maxlength="60"');
+    elseif ($sujet === 'son') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Premier jour de location', 'date') . $f('fin', 'Dernier jour', 'date') . $f('lieu', 'Lieu de l\'événement', 'text', false, ' maxlength="120"');
     elseif ($sujet === 'costumes') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Date d\'utilisation', 'date') . $f('lieu', 'Ville', 'text', false, ' maxlength="120"');
     else $fields .= $f('org', 'Structure (commune, association, entreprise…)', 'text', false, ' maxlength="160"') . $f('date', 'Date de l\'événement', 'date') . $f('lieu', 'Commune', 'text', false, ' maxlength="120"');
     $aside = '<aside class="contact-aside"><h2 class="h3">Nous joindre</h2>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 18) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 18) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
     return '<section class="sec" id="' . ($sujet === 'compagnie' ? 'confier' : 'demande') . '"><div class="wrap contact-grid"><div>' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
         . '<form class="form" method="post" action="/api/contact" data-form="contact" novalidate><input type="hidden" name="sujet" value="' . e($sujet) . '"><input type="hidden" name="token" value="' . e(site_form_token()) . '">'
         . '<div class="hp" aria-hidden="true"><label>Ne pas remplir<input name="site_web" tabindex="-1" autocomplete="off"></label></div>'
-        . '<div class="fields">' . $fields . '</div><label class="field full"><span>Votre message <em>*</em></span><textarea name="message" rows="5" required maxlength="4000"></textarea></label>'
+        . '<div class="fields">' . $fields . '</div><label class="field full"><span>Votre message <em>*</em></span><textarea name="message" rows="5" required maxlength="4000">' . e($msg) . '</textarea></label>'
         . '<p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande et ne sont jamais cédées. <a href="/confidentialite/">En savoir plus</a>.</p>'
         . '<button class="btn btn-gold" type="submit">Envoyer</button><p class="form-msg" role="status" aria-live="polite"></p></form></div>' . $aside . '</div></section>';
 }

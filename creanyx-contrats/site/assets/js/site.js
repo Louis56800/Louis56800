@@ -92,6 +92,13 @@
     apply();
   }
 
+  // ---------- filtres du matériel à louer
+  const gear = $('[data-gear]');
+  if (gear) $$('.chip', gear).forEach((c) => c.addEventListener('click', () => {
+    $$('.chip', gear).forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+    $$('.gear-card', gear).forEach((g) => { g.hidden = !!c.dataset.fam && g.dataset.fam !== c.dataset.fam; });
+  }));
+
   // ---------- vidéos chargées au clic
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.video-btn'); if (!btn) return;

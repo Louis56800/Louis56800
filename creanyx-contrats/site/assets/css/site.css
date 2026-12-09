@@ -150,6 +150,24 @@ html:not(.js) .sub { position: static; transform: none; }
 .door-title { font: 700 1.55rem/1.15 var(--serif); color: var(--c-fff7e6); margin-bottom: .45em; }
 .door-text { color: var(--on-dark-muted); font-size: .96rem; flex: 1; }
 .door-more { color: var(--gold-2); font-weight: 600; font-size: .92rem; margin-top: 1.1em; display: inline-flex; align-items: center; gap: 6px; }
+/* matériel à louer : fiches produits */
+[data-gear] .chips { margin-bottom: 24px; }
+.gear-grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.gear-card { display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); scroll-margin-top: 100px; }
+.gear-card:target { outline: 2px solid var(--gold); outline-offset: 2px; }
+.gear-img { aspect-ratio: 1; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, var(--c-4a3517), var(--night) 70%); }
+.gear-img img { width: 100%; height: 100%; object-fit: cover; }
+.gear-img .mini-burst { position: absolute; left: 50%; bottom: -12%; width: 130%; transform: translateX(-50%); color: var(--gold); opacity: .5; }
+.gear-body { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.gear-body h3 { margin: 0; font-size: 1.35rem; }
+.gear-body p { margin: 0; color: var(--muted); font-size: .95rem; }
+.gear-body .gear-fam { color: var(--gold-ink); font-size: .85rem; }
+.gear-specs summary { cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--gold-ink); }
+.gear-specs ul { margin: 8px 0 0; padding-left: 1.1em; font-size: .88rem; color: var(--muted); }
+.gear-price { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: auto 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gear-price dt { font-size: .8rem; color: var(--muted); }
+.gear-price dd { margin: 0; font: 700 1.5rem/1.1 var(--serif); color: var(--ink); }
+.gear-body .btn { align-self: flex-start; }
 /* cinq univers : deux grandes tuiles, puis trois */
 .doors.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .doors.n5 > :nth-child(-n+2) { grid-column: span 3; }
@@ -181,6 +199,9 @@ html:not(.js) .sub { position: static; transform: none; }
 .steps li { position: relative; padding: 26px 24px 22px; border-top: 2px solid var(--gold); background: linear-gradient(180deg, var(--c-a-207-169-94-1), transparent 70%); border-radius: 0 0 var(--r) var(--r); }
 .step-n { font: 700 3rem/1 var(--serif); color: var(--gold-3); display: block; margin-bottom: .2em; }
 .steps h3 { font-size: 1.35rem; }
+.steps li.has-img { padding-top: 0; overflow: hidden; }
+.step-img { display: block; margin: 0 -24px 18px; }
+.step-img img { width: 100%; aspect-ratio: 4/5; object-fit: cover; }
 .steps p { color: var(--muted); margin: 0; font-size: .96rem; }
 
 /* cartes spectacles */
@@ -264,7 +285,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .split-deco img { position: relative; width: 46%; opacity: .95; }
 
 /* galerie */
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; }
 .g-item { display: block; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-sm); }
 .g-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
 .g-item:hover img { transform: scale(1.05); }

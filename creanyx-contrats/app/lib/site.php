@@ -88,7 +88,33 @@ const SITE_OFFER_FIELDS = [
     'slug' => 80, 'accroche' => 220, 'compagnie' => 120, 'production' => 20, 'format' => 20, 'lieu' => 20, 'jauge' => 60,
     'prix1' => 'n', 'prixRepSupp' => 'n', 'prixJourSupp' => 'n', 'tva' => 'n', 'personnes' => 'n', 'vehicules' => 'n',
     'villeDepart' => 120, 'villeDepartCode' => 5, 'villeDepartLat' => 'n', 'villeDepartLon' => 'n', 'siteStatus' => 20, 'visuel' => 20, 'aLaUne' => 'b', 'video' => 300,
+    // Matériel à louer : famille, prix publics (affichés), caractéristiques (une par ligne).
+    'famille' => 20, 'prixJour' => 'n', 'prixSemaine' => 'n', 'caution' => 'n', 'caracteristiques' => 2000,
 ];
+
+const SITE_GEAR_FAMILIES = ['son' => 'Son', 'lumiere' => 'Lumière', 'scene' => 'Scène', 'effets' => 'Effets'];
+
+/** Matériel à louer visible sur le site. */
+function site_gear(): array { return array_values(array_filter(site_offers(), fn($o) => $o['kind'] === 'materiel')); }
+
+/** Fiches de départ du matériel à louer, reprises telles quelles de l'ancien site (pages « LOCATION », septembre 2025). */
+function site_seed_gear(PDO $db): void {
+    $img = ['console' => ['/wp-content/uploads/2025/09/image-20250926-202930-823cbf75.jpeg'], 'colonne' => ['/wp-content/uploads/2025/09/WWW.CREANYX.FRLOCATION-2.png']];
+    $items = [
+        ['Console T.mix 8 entrées / 2 sorties', 'console-t-mix-8-entree-2-sorties', 'Mini régie compacte pour petites scènes, DJ et événements.', 12, 36, "8 entrées micro XLR / entrées ligne\nAlimentation fantôme 48 V\nÉgaliseur 3 bandes et panoramique\n2 entrées stéréo\nSortie master via 2 XLR et 2 jacks 6,3 mm\nEntrée et sortie enregistrement via RCA\nSortie casque réglable séparément\nBluetooth et connexion USB\n1 sortie auxiliaire\nPrise pour pédale d'effets\nPoids : 4,7 kg", $img['console']],
+        ['Enceinte colonne Elokance Line Pro 2', 'enceinte-colonne-elokance-line-pro-2', 'Colonne compacte au son clair, idéale pour les discours et les soirées DJ.', 45, 135, "Système actif\nPuissance : 1 000 W\nEntrées : mini-jack stéréo, jack mono, XLR, RCA\nBluetooth\nPoids : 22 kg\nAlimentation secteur 220 V", $img['colonne']],
+        ['Enceinte colonne HK Audio', 'enceinte-colonne-hk-audio', '', 45, '', '', []],
+        ['Enceinte satellite MIPRO', 'enceinte-satellite-mipro', '', 15, '', '', []],
+        ['Console Behringer 6 entrées / 2 sorties', 'console-behringer-6-entrees-2-sorties', '', 12, '', '', []],
+        ['Console Behringer 2 entrées / 1 sortie', 'console-behringer-2-entrees-1-sortie', '', 8, '', '', []],
+        ['Micro filaire Sennheiser', 'micro-filaire-sennheiser', '', 8, '', '', []],
+        ['Micro sans fil HF Roseland', 'micro-sans-fil-hf-roseland', '', 8, '', '', []],
+        ['Micro casque Shure', 'micro-casque-shure', '', 35, '', '', []],
+    ];
+    $q = $db->prepare("INSERT INTO offers(id, source, kind, title, categories, summary, images, extra, sort, updated_at) VALUES(?, 'manuel', 'materiel', ?, '[\"Son\"]', ?, ?, ?, ?, ?)");
+    foreach ($items as $k => [$t, $slug, $acc, $jour, $sem, $car, $im])
+        $q->execute([uuid4(), $t, $acc, json_encode($im, JSON_UNESCAPED_SLASHES), json_encode(['slug' => $slug, 'famille' => 'son', 'accroche' => $acc, 'prixJour' => $jour, 'prixSemaine' => $sem, 'caracteristiques' => $car, 'visuel' => $im ? 'photo' : ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 100 + $k, now()]);
+}
 
 function site_slugify(string $s): string {
     $s = mb_strtolower(trim($s));
@@ -108,7 +134,7 @@ function site_offer_slug(array $o): string {
 
 /** Pôle du site auquel appartient la prestation. */
 function site_offer_pole(array $o): string {
-    return match ($o['kind']) { 'pyrotechnie' => 'feux-artifice', 'costumes' => 'costumes', default => 'spectacles' };
+    return match ($o['kind']) { 'pyrotechnie' => 'feux-artifice', 'costumes' => 'costumes', 'materiel' => 'location-materiel', default => 'spectacles' };
 }
 
 /** Prestations visibles sur le site (non masquées), avec leur adresse. */
@@ -374,9 +400,10 @@ const SITE_BLOCKS = [
     'split' => ['label' => 'Texte et image', 'fields' => ['title' => 'line', 'body' => 'rich', 'image' => 'image', 'reverse' => 'bool', 'buttons' => 'buttons']],
     'cards' => ['label' => 'Points forts', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['icon' => 'line', 'title' => 'line', 'text' => 'text']]],
     'figures' => ['label' => 'Chiffres clés', 'fields' => ['title' => 'line', 'items' => ['value' => 'line', 'label' => 'line']]],
-    'steps' => ['label' => 'Étapes', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text']]],
+    'steps' => ['label' => 'Étapes', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text', 'image' => 'image']]],
     'offers' => ['label' => 'Spectacles du catalogue', 'fields' => ['title' => 'line', 'intro' => 'text', 'theme' => 'line', 'limit' => 'line', 'filters' => 'bool', 'une' => 'bool']],
     'themes' => ['label' => 'Thèmes du catalogue', 'fields' => ['title' => 'line']],
+    'gear' => ['label' => 'Matériel à louer (fiches)', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'faq' => ['label' => 'Questions fréquentes', 'fields' => ['title' => 'line', 'items' => ['q' => 'line', 'a' => 'text']]],
     'cta' => ['label' => 'Appel à l\'action', 'fields' => ['title' => 'line', 'text' => 'text', 'buttons' => 'buttons']],
     'clients' => ['label' => 'Ils nous ont fait confiance', 'fields' => ['title' => 'line', 'names' => 'text']],
@@ -386,7 +413,7 @@ const SITE_BLOCKS = [
     'pricing' => ['label' => 'Tarifs indicatifs', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'price' => 'line', 'text' => 'text']]],
     'devis' => ['label' => 'Configurateur de devis', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'selection' => ['label' => 'Ma sélection', 'fields' => ['title' => 'line']],
-    'contact' => ['label' => 'Formulaire de contact', 'fields' => ['title' => 'line', 'intro' => 'text', 'sujet' => ['general', 'compagnie', 'costumes', 'feux']]],
+    'contact' => ['label' => 'Formulaire de contact', 'fields' => ['title' => 'line', 'intro' => 'text', 'sujet' => ['general', 'compagnie', 'costumes', 'feux', 'son', 'evenement']]],
     'legal' => ['label' => 'Mentions légales (automatique)', 'fields' => ['which' => ['mentions', 'confidentialite']]],
 ];
 
@@ -550,7 +577,7 @@ function site_offer_save(string $id, array $in): array {
     if (!$o) throw new RuntimeException('Prestation introuvable.');
     $x = json_decode($o['extra'], true) ?: [];
     $enum = ['production' => ['', 'production', 'diffusion'], 'format' => ['', 'fixe', 'deambulation', 'les-deux'], 'lieu' => ['', 'interieur', 'exterieur', 'les-deux'],
-        'siteStatus' => ['publie', 'masque'], 'visuel' => ['', 'photo', 'illustration']];
+        'siteStatus' => ['publie', 'masque'], 'visuel' => ['', 'photo', 'illustration'], 'famille' => array_keys(SITE_GEAR_FAMILIES)];
     foreach (SITE_OFFER_FIELDS + ['texte' => 6000, 'duree' => 120, 'public' => 200, 'besoins' => 2000, 'nbArtistes' => 60] as $k => $spec) {
         if (!array_key_exists($k, $in) || in_array($k, ['villeDepartLat', 'villeDepartLon', 'villeDepart'], true)) continue;
         $v = $in[$k];
@@ -578,6 +605,7 @@ function site_offer_save(string $id, array $in): array {
 /** Ce qui manque à une prestation pour être bien présentée et chiffrée par le créateur de devis. */
 function site_offer_todo(array $o): array {
     $x = $o['extra']; $t = [];
+    if ($o['kind'] === 'materiel') return array_values(array_filter([site_num($x['prixJour'] ?? null) ? null : 'prix à la journée', site_offer_images($o) ? null : 'photo', empty($x['caracteristiques']) ? 'caractéristiques' : null]));
     if (!site_num($x['prix1'] ?? null) && !site_num($x['prixDes'] ?? null)) $t[] = 'prix';
     if (!site_num($x['personnes'] ?? null)) $t[] = 'équipe en tournée';
     if (empty($x['villeDepartCode'])) $t[] = 'ville de départ';

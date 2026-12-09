@@ -525,7 +525,7 @@ await dp.waitForSelector('#imp');
 await dp.click('#imp');
 await dp.waitForSelector('[data-offer]');
 await dp.waitForSelector('text=4 ajoutée(s)');
-const offersA = (await capi(dp, 'offers_list')).data.offers;
+const offersA = (await capi(dp, 'offers_list')).data.offers.filter((o) => o.kind !== 'materiel'); // les 9 fiches matériel viennent de la migration v9
 const byT = (t) => offersA.find((o) => o.title.includes(t));
 const noel = byT('enchanté');
 if (offersA.length !== 4 || byT('Sonorisation')) throw new Error(`import : ${offersA.map((o) => o.title).join(', ')}`);

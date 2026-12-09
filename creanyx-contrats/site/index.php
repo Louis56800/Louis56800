@@ -33,7 +33,8 @@ const SITE_REDIRECTS = [
     'accueil/costumes/location-costumes' => '/costumes/location/', 'accueil/costumes/creation-costumes' => '/costumes/creation/',
     'creanyx-production' => '/spectacles/', 'creanyx-production/spectacles' => '/spectacles/', 'creanyx-production/evenements' => '/creation-evenements/',
     'cgu' => '/cgv/', 'privacy-policy' => '/confidentialite/', 'modifications-en-cours' => '/',
-    'console-t-mix-8-entree-2-sorties' => '/location-son/', 'enceinte-colonne-elokance-line-pro-2' => '/location-son/',
+    'console-t-mix-8-entree-2-sorties' => '/location-materiel/#console-t-mix-8-entree-2-sorties', 'enceinte-colonne-elokance-line-pro-2' => '/location-materiel/#enceinte-colonne-elokance-line-pro-2',
+    'location-son' => '/location-materiel/',
 ];
 
 function site_send_headers(): void {
