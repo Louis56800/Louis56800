@@ -104,5 +104,7 @@ if (await btn.count()) { await btn.click(); await page.waitForSelector('#form', 
   const vals = await page.evaluate(() => [...document.querySelectorAll('#form input, #form textarea')].filter((i) => i.value && i.type !== 'radio' && i.type !== 'checkbox').map((i) => `${(i.closest("label,.field")?.querySelector("span,label")?.textContent || i.name || i.id).trim().slice(0,25)}=${i.value.slice(0, 60)}`));
   console.log('prérempli:', vals.join(' | '));
 } else errs.push('pas de bouton Créer le contrat');
+// anciennes adresses WordPress et médias absents : page 404, jamais d'erreur 500
+for (const u of ['wp-login.php', 'wp-admin/', 'media/0000000000000000-800.jpg', 'page-qui-n-existe-pas/']) { const r = await fetch(B + u); if (r.status !== 404) errs.push(`/${u} : ${r.status} au lieu de 404`); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);

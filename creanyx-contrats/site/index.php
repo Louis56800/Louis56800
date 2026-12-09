@@ -50,9 +50,10 @@ function site_noindex(): bool {
 }
 
 function site_404(): never {
+    global $lib; require_once "$lib/site-content.php"; // site_btn(), même sur les routes servies avant le chargement des pages
     http_response_code(404);
     render_page(['slug' => '404', 'title' => 'Page introuvable', 'description' => '', 'blocks' => [
-        ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Erreur 404', 'title' => 'Cette page n\'existe pas (ou plus)', 'text' => 'Le site a fait peau neuve : la page que vous cherchez a peut-être changé d\'adresse.', 'image' => '', 'buttons' => [site_btn('Voir les spectacles', '/spectacles/'), site_btn('Retour à l\'accueil', '/', true)]],
+        ['type' => 'hero', 'variant' => 'page', 'title' => 'Cette page n\'existe pas (ou plus)', 'text' => 'Le site a fait peau neuve : la page que vous cherchez a peut-être changé d\'adresse.', 'image' => '', 'buttons' => [site_btn('Voir les spectacles', '/spectacles/'), site_btn('Retour à l\'accueil', '/', true)]],
     ]], ['noindex' => true]);
     exit;
 }

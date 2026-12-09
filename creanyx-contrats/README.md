@@ -140,6 +140,27 @@ La base de données et les archives sont conservées, car elles se trouvent hors
 - **Réglages → Sauvegarde → Exporter** télécharge toutes les données (JSON).
 - Les sauvegardes Hostinger incluent aussi le fichier `creanyx-contrats-data/contrats.sqlite`, situé à côté de `public_html`.
 
+## Mise en ligne du site public
+
+Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est pas décidée.
+
+**1. Préproduction (sans risque)** : hPanel → Domaines → **Sous-domaines** → créer `preprod.creanyx.fr`. Dans son dossier, importer et extraire `creanyx-site.zip`, puis copier `config.example.php` en `config.php` en remplaçant `VOTRE_COMPTE` (chemin affiché dans le Gestionnaire de fichiers). La préproduction utilise la même base que l'outil et n'est jamais indexée par Google (`noindex`, `robots.txt` fermé).
+
+**2. Vérifications sur la préproduction** :
+- créer un devis de test et un message de contact : l'e-mail arrive et la demande apparaît dans **Commercial → Demandes** ;
+- relire les pages légales et remplir chaque mention surlignée « à compléter » (**Site → Réglages**) ;
+- ouvrir quelques anciennes adresses (`/category/…`, ancienne fiche de spectacle) : elles doivent mener à la nouvelle page.
+
+**3. Bascule (le jour choisi)** :
+1. hPanel → Fichiers → **Sauvegardes** : créer une sauvegarde complète.
+2. Dans `public_html`, créer un dossier `ancien-wordpress` et y **déplacer** (sans supprimer) les fichiers WordPress, `.htaccess` et `index.php` compris. Ne pas toucher au dossier `contrat`.
+3. Importer `creanyx-site.zip` dans `public_html` et l'extraire. Ne pas créer de `config.php` en production.
+4. Ouvrir https://creanyx.fr, faire un devis de test, puis déclarer `https://creanyx.fr/sitemap.xml` dans Google Search Console.
+
+**Retour arrière (moins de 5 minutes)** : supprimer les fichiers du nouveau site dans `public_html` (sauf `contrat`), puis remettre ceux de `ancien-wordpress` à leur place. L'outil et ses données ne bougent pas. En dernier recours : restaurer la sauvegarde de l'étape 3.1.
+
+**Après la bascule** : pendant la première semaine, regarder chaque jour **Site → Statistiques** (pages vues, demandes) et les e-mails de demande. Une page en erreur affiche un message sobre ; le détail est noté dans le journal d'erreurs PHP de l'hébergement.
+
 ## Structure
 
 ```
