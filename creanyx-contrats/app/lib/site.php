@@ -35,14 +35,14 @@ SQL);
 
 /** Réglages par défaut. Aucun montant n'est inventé : les prix et frais restent vides tant que Louis ne les a pas saisis. */
 const SITE_DEFAULTS = [
-    'telephone' => '', 'email' => '', 'emailDemandes' => '',
+    'telephone' => '06 15 41 38 63', 'email' => '', 'emailDemandes' => '',
     'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => '',
     'baseNom' => 'Ploërmel', 'baseLat' => 47.9317, 'baseLon' => -2.3976,   // siège (départ par défaut des trajets)
     'depotNom' => 'Angerville',                                            // dépôt des costumes
     'kmTarif' => '', 'coefRoute' => 1.25, 'repasPrix' => '', 'repasParJour' => 2, 'nuitPrix' => '',
     'seuilNuitKm' => 250, 'margePct' => 15, 'delaiReponse' => '48 heures', 'relanceDemandesH' => 48,
-    'commissionProduction' => 10, 'costumesPrixDes' => '', 'costumesNbReferences' => '300',
-    'capitalSocial' => '',
+    'commissionProduction' => 10, 'costumesPrixDes' => '100', 'costumesNbReferences' => '300',
+    'capitalSocial' => '100 €',
     'hebergeur' => 'Hostinger International Ltd – 61 Lordou Vironos Street, 6023 Larnaca, Chypre – www.hostinger.fr',
     'mediateur' => '', 'noindex' => false,
 ];

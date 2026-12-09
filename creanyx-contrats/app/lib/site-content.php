@@ -42,7 +42,7 @@ function site_default_pages(): array {
                 ]],
                 ['type' => 'offers', 'title' => 'À programmer pour la saison qui vient', 'intro' => 'Une sélection de spectacles du catalogue. Chaque fiche donne la durée, le format, les besoins techniques et un devis immédiat.', 'theme' => 'saison', 'limit' => '6', 'filters' => false, 'une' => true],
                 site_guarantees(),
-                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => ''],
+                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
 
@@ -103,7 +103,7 @@ function site_default_pages(): array {
             'description' => 'Location de matériel de sonorisation pour cérémonies, fêtes et spectacles, avec ou sans technicien.',
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Location de son', 'title' => 'Une sonorisation adaptée à votre événement', 'text' => 'Discours, cérémonie, concert ou spectacle : nous vous proposons le matériel adapté, avec ou sans technicien.', 'image' => '', 'buttons' => [site_btn('Demander un devis', '/contact/?sujet=son')]],
-                ['type' => 'text', 'title' => 'Le matériel disponible', 'align' => 'gauche', 'body' => "[[à compléter : liste du matériel à louer (enceintes, consoles, micros…) et tarifs ou conditions]]\n\nPrécisez-nous le type d'événement, le lieu (intérieur ou extérieur) et le nombre de personnes attendues : nous vous conseillons la configuration adaptée."],
+                ['type' => 'text', 'title' => 'Le matériel disponible', 'align' => 'gauche', 'body' => "- 3 enceintes colonnes Elokance de 1 000 W\n- 3 consoles de mixage analogiques, de tailles différentes\n- Micros main sans fil (HF) ou filaires\n- Micros casque\n\nPrécisez-nous le type d'événement, le lieu (intérieur ou extérieur) et le nombre de personnes attendues : nous vous conseillons la configuration adaptée."],
                 ['type' => 'contact', 'title' => 'Votre demande', 'intro' => '', 'sujet' => 'general'],
             ]],
 
@@ -161,7 +161,7 @@ function site_default_pages(): array {
                     ['icon' => 'stock', 'title' => 'Plus de {{nbCostumes}} références', 'text' => 'Nos stocks couvrent de nombreuses époques et de nombreux styles.'],
                 ]],
                 ['type' => 'pricing', 'title' => 'Tarifs indicatifs', 'items' => [
-                    ['title' => 'Costume complet', 'price' => '{{costumesPrix}}', 'text' => '[[à compléter : grille de tarifs par pièce ou par costume, durée de location]]'],
+                    ['title' => 'Costume complet', 'price' => '{{costumesPrix}}', 'text' => 'Par costume complet et par week-end, livraison en sus. Tarifs à la semaine et au mois pour les longues productions, dégressifs selon le volume, réduits pour les associations.'],
                     ['title' => 'Caution', 'price' => '[[à compléter]]', 'text' => 'Restituée au retour du costume en bon état.'],
                     ['title' => 'Envoi et retour', 'price' => 'Sur devis', 'text' => 'Envoi depuis notre dépôt, ou retrait sur rendez-vous [[à compléter : conditions de retrait]].'],
                 ]],
@@ -227,15 +227,15 @@ function site_default_pages(): array {
             'description' => 'Communes, associations et entreprises qui ont accueilli des spectacles produits par CREANYX.',
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Références', 'title' => 'Ils nous ont fait confiance', 'text' => 'Communes, associations et entreprises qui ont accueilli nos spectacles.', 'image' => '', 'buttons' => []],
-                ['type' => 'clients', 'title' => '', 'names' => ''],
+                ['type' => 'clients', 'title' => '', 'names' => "Huawei\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
         'a-propos' => ['title' => 'À propos de CREANYX', 'group' => 'CREANYX',
             'description' => 'CREANYX, société de production et de diffusion de spectacles vivants basée à Ploërmel (Morbihan), intervient partout en France.',
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'À propos', 'title' => 'Créer des moments qui restent', 'text' => 'CREANYX produit et diffuse des spectacles vivants, accompagne des compagnies et habille les scènes.', 'image' => '', 'buttons' => []],
-                ['type' => 'split', 'kicker' => 'Notre histoire', 'title' => 'Une maison de production à taille humaine', 'body' => "CREANYX est une société de production et de diffusion de spectacles vivants, installée à Ploërmel, dans le Morbihan, avec un dépôt de costumes à {{depot}}. Nous intervenons partout en France.\n\nNous valorisons la créativité et la diversité artistique, et nous aimons faire découvrir des artistes au public des communes, des fêtes et des entreprises.\n\n[[à compléter : votre parcours, la date de création, ce qui vous a mené au spectacle]]", 'image' => '', 'reverse' => false, 'buttons' => []],
-                ['type' => 'quote', 'text' => '[[à compléter : un mot de Louis Calmeau, président]]', 'author' => 'Louis Calmeau, président'],
+                ['type' => 'split', 'kicker' => 'Notre histoire', 'title' => 'Une maison de production à taille humaine', 'body' => "CREANYX est une société de production et de diffusion de spectacles vivants, installée à Ploërmel, dans le Morbihan, avec un dépôt de costumes à {{depot}}. Nous intervenons partout en France.\n\nNous valorisons la créativité et la diversité artistique, et nous aimons faire découvrir des artistes au public des communes, des fêtes et des entreprises.\n\nCREANYX est née dans l'atelier : la société a d'abord été créée pour concevoir et fabriquer des costumes. En habillant des comédiens, des compagnies et des événements, nous avons appris ce qu'il faut pour qu'un spectacle tienne debout : la technique, la logistique, les contrats, la sécurité. De projet en projet, l'atelier est devenu une maison de production, sans rien perdre du goût du détail qui fait un beau costume.", 'image' => '', 'reverse' => false, 'buttons' => []],
+                ['type' => 'quote', 'text' => 'Un spectacle réussi, c\'est mille détails que le public ne voit pas. Notre métier, c\'est de s\'en occuper pour que l\'organisateur n\'ait plus qu\'à profiter de la fête.', 'author' => 'Louis Calmeau, président'],
                 site_guarantees(),
             ]],
         'contact' => ['title' => 'Contact', 'group' => 'CREANYX',
@@ -304,22 +304,22 @@ Les présentes conditions sont soumises au droit français. À défaut d'accord 
 MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',
             'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
-### 1. Réservation
+## 1. Réservation
 La location est confirmée à la signature du bon de location et au versement de la caution. [[à compléter : modalités de réservation]]
 
-### 2. Durée
-[[à compléter : durée de location de base, prolongation]]
+## 2. Durée
+La location de base couvre un week-end. Pour les longues productions, la location se fait à la semaine ou au mois, sur devis. Les tarifs sont dégressifs selon le nombre de costumes et réduits pour les associations.
 
-### 3. Caution
+## 3. Caution
 Une caution de [[à compléter : montant]] est demandée. Elle est restituée au retour des costumes, après vérification de leur état.
 
-### 4. Envoi, retrait et retour
+## 4. Envoi, retrait et retour
 Les costumes sont envoyés depuis notre dépôt ou retirés sur rendez-vous. Les frais d'envoi et de retour sont à la charge du locataire, sauf accord contraire. [[à compléter : délai de retour, emballage]]
 
-### 5. Entretien et dégradations
+## 5. Entretien et dégradations
 Les costumes sont rendus dans l'état où ils ont été remis. Le nettoyage courant est assuré par l'atelier. Toute dégradation, perte ou retouche non autorisée est facturée selon le coût de remise en état ou de remplacement. [[à compléter : barème]]
 
-### 6. Particuliers
+## 6. Particuliers
 Si vous louez en tant que particulier, vous disposez des droits prévus par le Code de la consommation. [[à compléter : médiateur de la consommation]]
 MD]]],
     ];
