@@ -72,8 +72,9 @@ const pub = await ctx.newPage(); watch(pub, 'public');
 await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]');
 const d = new Date(); d.setDate(d.getDate() + 60); const ds = d.toISOString().slice(0, 10);
 await pub.fill('[name=date]', ds); await pub.selectOption('[name=jours]', '2');
-await pub.fill('[name=communeTxt]', 'Quimper'); await pub.waitForSelector('#ac-list li[data-i]');
-await pub.locator('#ac-list li[data-i]').first().dispatchEvent('mousedown');
+// ville tapée puis Tab, sans attendre ni cliquer la liste : la 1re commune doit être retenue (sinon prix sans déplacement)
+await pub.fill('[name=communeTxt]', 'Quimper'); await pub.keyboard.press('Tab');
+await pub.waitForFunction(() => document.querySelector('[name=communeTxt]').value.includes('(29)'), null, { timeout: 15000 }).catch(() => errs.push('commune tapée non retenue'));
 await pub.waitForSelector('.est-range'); await pub.waitForTimeout(600);
 const est = await pub.textContent('[data-est]'); console.log('estimation:', est.replace(/\s+/g, ' ').slice(0, 300));
 await pub.screenshot({ path: `${OUT}/devis-estimation.png`, fullPage: true });
@@ -104,6 +105,9 @@ if (await btn.count()) { await btn.click(); await page.waitForSelector('#form', 
   const vals = await page.evaluate(() => [...document.querySelectorAll('#form input, #form textarea')].filter((i) => i.value && i.type !== 'radio' && i.type !== 'checkbox').map((i) => `${(i.closest("label,.field")?.querySelector("span,label")?.textContent || i.name || i.id).trim().slice(0,25)}=${i.value.slice(0, 60)}`));
   console.log('prérempli:', vals.join(' | '));
 } else errs.push('pas de bouton Créer le contrat');
+// catalogue : un filtre de catégorie masque vraiment les autres cartes
+await pub.goto(B + 'spectacles/'); const chip = pub.locator('.chip[data-theme]:not([data-theme=""])').first();
+if (await chip.count()) { await chip.click(); const n = parseInt(await pub.textContent('[data-count]'), 10), vis = await pub.locator('.grid-offers .offer-card:visible').count(); if (n !== vis) errs.push(`filtre catalogue : ${n} annoncé(s), ${vis} affiché(s)`); }
 // anciennes adresses WordPress et médias absents : page 404, jamais d'erreur 500
 for (const u of ['wp-login.php', 'wp-admin/', 'media/0000000000000000-800.jpg', 'page-qui-n-existe-pas/']) { const r = await fetch(B + u); if (r.status !== 404) errs.push(`/${u} : ${r.status} au lieu de 404`); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');

@@ -184,12 +184,13 @@
 
     // Commune : liste qui se complète (API Géo de l'État, interrogée par le site).
     const cIn = $('[name=communeTxt]', root), cList = $('#ac-list', root);
-    let acT, acItems = [], acIdx = -1;
+    let acT, acP = Promise.resolve(), acItems = [], acIdx = -1;
     const closeAc = () => { cList.hidden = true; cIn.setAttribute('aria-expanded', 'false'); acIdx = -1; };
     const choose = (c) => { state.commune = c; cIn.value = `${c.nom} (${c.dep})`; closeAc(); update(); };
     cIn.addEventListener('input', () => {
       state.commune = null; clearTimeout(acT);
-      const q = cIn.value.trim(); if (q.length < 2) { closeAc(); return; }
+      const q = cIn.value.trim(); acItems = []; if (q.length < 2) { closeAc(); return; }
+      let done; acP = new Promise((r) => { done = r; });
       acT = setTimeout(async () => {
         try {
           const r = await fetch('/api/communes?q=' + encodeURIComponent(q)); const j = await r.json();
@@ -197,17 +198,21 @@
           cList.innerHTML = acItems.map((c, i) => `<li role="option" id="ac-${i}" data-i="${i}">${esc(c.nom)} <small>${esc(c.dep)}</small></li>`).join('') || '<li aria-disabled="true">Aucune commune trouvée</li>';
           cList.hidden = false; cIn.setAttribute('aria-expanded', 'true');
         } catch { closeAc(); }
+        done();
       }, 220);
     });
+    // ville tapée sans cliquer de suggestion : la première est retenue (après la réponse de l'API), sinon le prix ignorerait la distance
+    const pickFirst = async () => { await acP; if (!state.commune && acItems.length && cIn.value.trim().length >= 2) choose(acItems[0]); };
     cIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (cList.hidden || acIdx < 0)) { e.preventDefault(); pickFirst(); return; }
       if (cList.hidden || !acItems.length) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); acIdx = (acIdx + (e.key === 'ArrowDown' ? 1 : -1) + acItems.length) % acItems.length;
         $$('li', cList).forEach((li, i) => li.setAttribute('aria-selected', String(i === acIdx))); cIn.setAttribute('aria-activedescendant', 'ac-' + acIdx);
-      } else if (e.key === 'Enter' && acIdx >= 0) { e.preventDefault(); choose(acItems[acIdx]); } else if (e.key === 'Escape') closeAc();
+      } else if (e.key === 'Enter') { e.preventDefault(); choose(acItems[acIdx]); } else if (e.key === 'Escape') closeAc();
     });
     cList.addEventListener('mousedown', (e) => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); choose(acItems[+li.dataset.i]); } });
-    cIn.addEventListener('blur', () => setTimeout(closeAc, 150));
+    cIn.addEventListener('blur', () => setTimeout(() => { closeAc(); pickFirst(); }, 150));
 
     $$('[name=date],[name=jours],[name=repasFournis],[name=hebergementFourni],[name=structure]', root).forEach((el) => el.addEventListener('change', update));
 
@@ -238,6 +243,7 @@
       const lines = [];
       if (has('prix')) lines.push(['Spectacle' + (est.lignes.length > 1 ? 's' : ''), euros(sum('prix'))]);
       if (has('voyage')) lines.push([`Voyages (${est.lignes[0].distance} km env.)`, euros(sum('voyage'))]);
+      else if (est.lignes[0]?.distance != null) lines.push([`Déplacement (${est.lignes[0].distance} km env.)`, 'précisé au devis']); // tarif au km pas encore réglé dans l'outil
       if (has('repas')) lines.push(['Repas', euros(sum('repas'))]);
       else if (p.repasFournis) lines.push(['Repas', 'fournis par vous']);
       if (has('hebergement')) lines.push(['Hébergement', euros(sum('hebergement'))]);

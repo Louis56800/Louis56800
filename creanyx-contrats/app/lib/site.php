@@ -154,14 +154,19 @@ function site_haversine(float $lat1, float $lon1, float $lat2, float $lon2): flo
 function site_communes_data(): array {
     static $d = null;
     if ($d !== null) return $d;
-    $d = [];
     $f = __DIR__ . '/communes.tsv';
-    if (!is_file($f)) return $d;
+    if (!is_file($f)) return $d = [];
+    // Noms normalisés calculés une fois et gardés en cache PHP (lu par OPcache) : la recherche passait de 7 s à quelques ms.
+    $cache = data_dir() . '/communes-' . filemtime($f) . '.php';
+    if (is_file($cache) && is_array($d = @include $cache)) return $d;
+    $d = [];
     foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $l) {
         if ($l[0] === '#') continue;
         $p = explode("\t", $l);
-        if (count($p) >= 6) $d[$p[0]] = $p;
+        if (count($p) >= 6) { $p = array_slice($p, 0, 6); $p[6] = ' ' . site_norm($p[1]); $d[$p[0]] = $p; }
     }
+    $tmp = "$cache." . getmypid();
+    if (@file_put_contents($tmp, '<?php return ' . var_export($d, true) . ';')) @rename($tmp, $cache);
     return $d;
 }
 function site_dep(string $code): string { return str_starts_with($code, '97') ? substr($code, 0, 3) : substr($code, 0, 2); }
@@ -178,13 +183,13 @@ function site_communes_search(string $q, int $limit = 8): array {
         if ($n === '') return [];
         $words = explode(' ', $n);
         foreach (site_communes_data() as $c) {
-            $cn = ' ' . site_norm($c[1]);
+            $cn = $c[6];
             $ok = true;
             foreach ($words as $w) if (!str_contains($cn, ' ' . $w) && !str_contains($cn, $w)) { $ok = false; break; }
-            if ($ok) { $c[6] = str_starts_with(ltrim($cn), $n) ? 1 : 0; $out[] = $c; }
+            if ($ok) { $c[7] = str_starts_with(ltrim($cn), $n) ? 1 : 0; $out[] = $c; }
         }
     }
-    usort($out, fn($a, $b) => ($b[6] ?? 0) <=> ($a[6] ?? 0) ?: (int)$b[5] <=> (int)$a[5]);
+    usort($out, fn($a, $b) => ($b[7] ?? 0) <=> ($a[7] ?? 0) ?: (int)$b[5] <=> (int)$a[5]);
     return array_map(fn($c) => ['code' => $c[0], 'nom' => $c[1], 'cp' => $c[2], 'dep' => site_dep($c[0])], array_slice($out, 0, $limit));
 }
 
