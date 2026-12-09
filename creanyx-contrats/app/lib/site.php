@@ -1,0 +1,563 @@
+<?php
+// Site public creanyx.fr : pages en blocs, prestations publiées, estimation de devis (prix + voyage, hébergement, repas),
+// demandes reçues dans l'outil, compteur de visites sans cookie. Partagé par le site (site/index.php) et l'outil (api.php).
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/catalog.php';
+
+function site_schema(PDO $db): void {
+    $db->exec(<<<'SQL'
+CREATE TABLE IF NOT EXISTS site_pages (
+  slug TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', blocks TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'publie', updated_at TEXT NOT NULL
+);
+-- Compteur de visites : une ligne par jour, page et site d'origine. Aucune adresse IP, aucun cookie.
+CREATE TABLE IF NOT EXISTS site_hits (
+  day TEXT NOT NULL, path TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, path, ref)
+);
+-- Limite d'envoi des formulaires : empreinte non réversible (adresse + jour + clé secrète), effacée après 24 h.
+CREATE TABLE IF NOT EXISTS site_rate (h TEXT NOT NULL, at INTEGER NOT NULL);
+-- Historique des pages : chaque enregistrement garde la version précédente (retour arrière possible).
+CREATE TABLE IF NOT EXISTS site_page_versions (
+  id INTEGER PRIMARY KEY, slug TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, blocks TEXT NOT NULL, status TEXT NOT NULL, saved_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS spv_slug ON site_page_versions(slug, id);
+CREATE INDEX IF NOT EXISTS site_rate_h ON site_rate(h);
+SQL);
+    $cols = array_column($db->query('PRAGMA table_info(leads)')->fetchAll(), 'name');
+    if (!in_array('source', $cols, true)) $db->exec("ALTER TABLE leads ADD COLUMN source TEXT NOT NULL DEFAULT 'espace'");
+    if (!in_array('payload', $cols, true)) $db->exec("ALTER TABLE leads ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'");
+    if (!in_array('campaign', $cols, true)) $db->exec('ALTER TABLE leads ADD COLUMN campaign TEXT');
+}
+
+// ------------------------------------------------------------------ réglages du site
+
+/** Réglages par défaut. Aucun montant n'est inventé : les prix et frais restent vides tant que Louis ne les a pas saisis. */
+const SITE_DEFAULTS = [
+    'telephone' => '', 'email' => '', 'emailDemandes' => '',
+    'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => '',
+    'baseNom' => 'Ploërmel', 'baseLat' => 47.9317, 'baseLon' => -2.3976,   // siège (départ par défaut des trajets)
+    'depotNom' => 'Angerville',                                            // dépôt des costumes
+    'kmTarif' => '', 'coefRoute' => 1.25, 'repasPrix' => '', 'repasParJour' => 2, 'nuitPrix' => '',
+    'seuilNuitKm' => 250, 'margePct' => 15, 'delaiReponse' => '48 heures', 'relanceDemandesH' => 48,
+    'commissionProduction' => 10, 'costumesPrixDes' => '', 'costumesNbReferences' => '300',
+    'hebergeur' => 'Hostinger International Ltd – 61 Lordou Vironos Street, 6023 Larnaca, Chypre – www.hostinger.fr',
+    'mediateur' => '', 'noindex' => false,
+];
+
+function site_settings(): array {
+    $s = json_decode(meta_get('site_settings') ?? '{}', true) ?: [];
+    return array_merge(SITE_DEFAULTS, array_intersect_key($s, SITE_DEFAULTS));
+}
+function site_settings_save(array $in): array {
+    $out = site_settings();
+    foreach (SITE_DEFAULTS as $k => $def) {
+        if (!array_key_exists($k, $in)) continue;
+        $v = $in[$k];
+        if (is_bool($def)) $out[$k] = (bool)$v;
+        elseif (is_int($def) || is_float($def) || in_array($k, ['kmTarif', 'repasPrix', 'nuitPrix', 'costumesPrixDes'], true))
+            $out[$k] = ($v === '' || $v === null) ? '' : (is_numeric($v) && $v >= 0 && $v < 1e6 ? $v + 0 : $out[$k]);
+        else $out[$k] = mb_substr(trim((string)$v), 0, 300);
+    }
+    foreach (['email', 'emailDemandes'] as $k) if ($out[$k] !== '' && !filter_var($out[$k], FILTER_VALIDATE_EMAIL)) throw new RuntimeException("Adresse e-mail invalide ($k).");
+    foreach (['instagram', 'facebook', 'youtube', 'linkedin'] as $k) if ($out[$k] !== '' && !preg_match('~^https://~', $out[$k])) throw new RuntimeException('Les liens des réseaux sociaux doivent commencer par https://');
+    meta_set('site_settings', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    return $out;
+}
+
+/** Informations légales de l'entreprise (réglages des contrats, avec les valeurs par défaut de l'outil). */
+function site_company(): array {
+    $d = ['forme' => 'SASU', 'raisonSociale' => 'CREANYX', 'adresse' => 'Le Clos Havard', 'cp' => '56800', 'ville' => 'Ploërmel',
+        'siret' => '901 897 371 00018', 'rcs' => 'Vannes', 'ape' => '9001Z', 'licence2' => 'PLATESV-D-2024-001109', 'licence3' => 'PLATESV-D-2024-001110',
+        'president' => 'Louis CALMEAU', 'mentionTVA' => 'TVA non applicable, article 293 B du Code général des impôts.', 'email' => '', 'telephone' => ''];
+    $s = settings_data();
+    foreach ($d as $k => $v) if (isset($s[$k]) && is_string($s[$k]) && trim($s[$k]) !== '') $d[$k] = trim($s[$k]);
+    return $d;
+}
+function site_contact(): array {
+    $S = site_settings(); $c = site_company();
+    return ['telephone' => $S['telephone'] ?: $c['telephone'], 'email' => $S['email'] ?: ($c['email'] ?: 'contact@creanyx.fr')];
+}
+
+// ------------------------------------------------------------------ prestations publiées
+
+/** Champs propres au site, rangés dans offers.extra. */
+const SITE_OFFER_FIELDS = [
+    'slug' => 80, 'accroche' => 220, 'compagnie' => 120, 'production' => 20, 'format' => 20, 'lieu' => 20, 'jauge' => 60,
+    'prix1' => 'n', 'prixRepSupp' => 'n', 'prixJourSupp' => 'n', 'tva' => 'n', 'personnes' => 'n', 'vehicules' => 'n',
+    'villeDepart' => 120, 'villeDepartCode' => 5, 'villeDepartLat' => 'n', 'villeDepartLon' => 'n', 'siteStatus' => 20, 'visuel' => 20, 'aLaUne' => 'b', 'video' => 300,
+];
+
+function site_slugify(string $s): string {
+    $s = mb_strtolower(trim($s));
+    $s = strtr($s, ['œ' => 'oe', 'æ' => 'ae', '’' => '-', "'" => '-']);
+    if (function_exists('transliterator_transliterate')) $s = transliterator_transliterate('Any-Latin; Latin-ASCII', $s);
+    else $s = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s;
+    $s = preg_replace('/[^a-z0-9]+/', '-', strtolower($s));
+    return trim(substr($s, 0, 80), '-') ?: 'prestation';
+}
+
+function site_offer_slug(array $o): string {
+    $x = $o['extra'];
+    if (!empty($x['slug'])) return site_slugify((string)$x['slug']);
+    if (!empty($o['url']) && preg_match('~^https?://[^/]+/(?:[a-z0-9-]+/)*([a-z0-9-]+)/?$~', $o['url'], $m)) return $m[1];
+    return site_slugify($o['title']);
+}
+
+/** Pôle du site auquel appartient la prestation. */
+function site_offer_pole(array $o): string {
+    return match ($o['kind']) { 'pyrotechnie' => 'feux-artifice', 'costumes' => 'costumes', default => 'spectacles' };
+}
+
+/** Prestations visibles sur le site (non masquées), avec leur adresse. */
+function site_offers(bool $withHidden = false): array {
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        foreach (offers_all() as $o) {
+            $o['slug'] = site_offer_slug($o);
+            $o['pole'] = site_offer_pole($o);
+            $o['visible'] = !$o['hidden'] && ($o['extra']['siteStatus'] ?? 'publie') !== 'masque' && empty($o['extra']['siteMissing']);
+            $cache[] = $o;
+        }
+    }
+    return $withHidden ? $cache : array_values(array_filter($cache, fn($o) => $o['visible']));
+}
+function site_shows(): array { return array_values(array_filter(site_offers(), fn($o) => $o['kind'] === 'spectacle' || $o['kind'] === 'autre')); }
+function site_offer_by_slug(string $slug): ?array {
+    foreach (site_offers(true) as $o) if ($o['slug'] === $slug) return $o;
+    return null;
+}
+
+/** Thèmes (catégories) présents dans le catalogue, avec leur adresse de filtre. */
+function site_themes(): array {
+    $t = [];
+    foreach (site_shows() as $o) foreach ($o['categories'] as $c) $t[site_slugify($c)] = $c;
+    asort($t, SORT_LOCALE_STRING);
+    return $t;
+}
+
+function site_num($v): ?float { return is_numeric($v) && $v >= 0 ? (float)$v : null; }
+
+// ------------------------------------------------------------------ estimation de devis
+
+/** Distance à vol d'oiseau (km). */
+function site_haversine(float $lat1, float $lon1, float $lat2, float $lon2): float {
+    $r = 6371.0; $p = M_PI / 180;
+    $a = sin(($lat2 - $lat1) * $p / 2) ** 2 + cos($lat1 * $p) * cos($lat2 * $p) * sin(($lon2 - $lon1) * $p / 2) ** 2;
+    return 2 * $r * asin(min(1, sqrt($a)));
+}
+
+/** Liste locale des communes (lib/communes.tsv : code INSEE, nom, code postal, latitude, longitude, population). */
+function site_communes_data(): array {
+    static $d = null;
+    if ($d !== null) return $d;
+    $d = [];
+    $f = __DIR__ . '/communes.tsv';
+    if (!is_file($f)) return $d;
+    foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $l) {
+        if ($l[0] === '#') continue;
+        $p = explode("\t", $l);
+        if (count($p) >= 6) $d[$p[0]] = $p;
+    }
+    return $d;
+}
+function site_dep(string $code): string { return str_starts_with($code, '97') ? substr($code, 0, 3) : substr($code, 0, 2); }
+function site_norm(string $s): string { return trim($s) === '' ? '' : str_replace('-', ' ', site_slugify($s)); }
+
+/** Recherche de communes par nom ou code postal (les plus peuplées d'abord). */
+function site_communes_search(string $q, int $limit = 8): array {
+    $q = trim($q);
+    $out = [];
+    if (preg_match('/^\d{2,5}$/', $q)) {
+        foreach (site_communes_data() as $c) if (str_starts_with($c[2], $q) || (strlen($q) === 5 && $c[0] === $q)) $out[] = $c;
+    } else {
+        $n = site_norm($q);
+        if ($n === '') return [];
+        $words = explode(' ', $n);
+        foreach (site_communes_data() as $c) {
+            $cn = ' ' . site_norm($c[1]);
+            $ok = true;
+            foreach ($words as $w) if (!str_contains($cn, ' ' . $w) && !str_contains($cn, $w)) { $ok = false; break; }
+            if ($ok) { $c[6] = str_starts_with(ltrim($cn), $n) ? 1 : 0; $out[] = $c; }
+        }
+    }
+    usort($out, fn($a, $b) => ($b[6] ?? 0) <=> ($a[6] ?? 0) ?: (int)$b[5] <=> (int)$a[5]);
+    return array_map(fn($c) => ['code' => $c[0], 'nom' => $c[1], 'cp' => $c[2], 'dep' => site_dep($c[0])], array_slice($out, 0, $limit));
+}
+
+/** Commune par code INSEE : liste locale, sinon API Géo de l'État (gratuite, sans clé), mémorisée 30 jours. */
+function site_commune(string $code): ?array {
+    if (!preg_match('/^(\d{5}|2[AB]\d{3})$/', $code)) return null;
+    $c = site_communes_data()[$code] ?? null;
+    if ($c) return ['code' => $c[0], 'nom' => $c[1], 'cp' => $c[2], 'dep' => site_dep($c[0]), 'lat' => (float)$c[3], 'lon' => (float)$c[4]];
+    $key = "commune:$code";
+    $m = json_decode(meta_get($key) ?? 'null', true);
+    if (is_array($m) && ($m['at'] ?? 0) > time() - 30 * 86400) return $m;
+    try {
+        $j = http_get_json('https://geo.api.gouv.fr/communes/' . $code . '?fields=nom,centre,codesPostaux,codeDepartement');
+    } catch (Throwable) { return is_array($m) ? $m : null; }
+    if (empty($j['centre']['coordinates'])) return null;
+    $m = ['code' => $code, 'nom' => (string)$j['nom'], 'cp' => (string)($j['codesPostaux'][0] ?? ''), 'dep' => (string)($j['codeDepartement'] ?? ''),
+        'lon' => (float)$j['centre']['coordinates'][0], 'lat' => (float)$j['centre']['coordinates'][1], 'at' => time()];
+    meta_set($key, json_encode($m, JSON_UNESCAPED_UNICODE));
+    return $m;
+}
+
+/** Représentations déjà prévues dans les contrats à cette date pour ce spectacle. */
+function site_date_taken(string $title, string $date): bool {
+    $norm = fn($s) => site_slugify((string)$s);
+    $t = $norm($title);
+    $rows = db()->query("SELECT data FROM contracts WHERE is_test = 0 AND status NOT IN ('brouillon', 'annule')")->fetchAll();
+    foreach ($rows as $r) {
+        $d = json_decode($r['data'], true) ?: [];
+        if (!in_array($date, $d['repr']['dates'] ?? [], true)) continue;
+        $p = $norm($d['presta']['titre'] ?? '');
+        if ($p !== '' && (str_contains($p, $t) || str_contains($t, $p))) return true;
+    }
+    return false;
+}
+
+/**
+ * Fourchette de prix pour une sélection de prestations.
+ * $req = ['items' => [['id' => offerId, 'reps' => n par jour]], 'jours' => n, 'commune' => code INSEE, 'date' => Y-m-d,
+ *         'repasFournis' => bool, 'hebergementFourni' => bool]
+ * Chaque poste manquant (prix non saisi, frais non paramétrés) est signalé : l'estimation est alors « à confirmer ».
+ */
+function site_estimate(array $req): array {
+    $S = site_settings();
+    $byId = [];
+    foreach (site_offers() as $o) $byId[$o['id']] = $o;
+    $jours = max(1, min(14, (int)($req['jours'] ?? 1)));
+    $commune = site_commune((string)($req['commune'] ?? ''));
+    $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($req['date'] ?? '')) ? (string)$req['date'] : '';
+    $lines = []; $missing = []; $low = 0.0; $complete = true;
+    foreach (array_slice($req['items'] ?? [], 0, 12) as $it) {
+        $o = $byId[(string)($it['id'] ?? '')] ?? null;
+        if (!$o || $o['kind'] === 'costumes') continue;
+        $x = $o['extra'];
+        $reps = max(1, min(6, (int)($it['reps'] ?? 1)));
+        $p1 = site_num($x['prix1'] ?? null) ?? site_num($x['prixDes'] ?? null);
+        $pRep = site_num($x['prixRepSupp'] ?? null);
+        $pJour = site_num($x['prixJourSupp'] ?? null) ?? $p1;
+        $l = ['id' => $o['id'], 'titre' => $o['title'], 'reps' => $reps, 'jours' => $jours, 'prix' => null, 'voyage' => null, 'repas' => null, 'hebergement' => null, 'distance' => null, 'aConfirmer' => false, 'dateAConfirmer' => false];
+        if ($p1 === null || ($reps > 1 && $pRep === null)) { $complete = false; $missing[] = 'tarif de « ' . $o['title'] . ' »'; }
+        else $l['prix'] = $p1 + ($reps - 1) * $pRep + ($jours - 1) * ($pJour + ($reps - 1) * $pRep);
+        // Trajet depuis la ville de départ de la compagnie (sinon le siège), aller-retour.
+        $fromLat = site_num($x['villeDepartLat'] ?? null) ?? (float)$S['baseLat'];
+        $fromLon = is_numeric($x['villeDepartLon'] ?? null) ? (float)$x['villeDepartLon'] : (float)$S['baseLon'];
+        $pers = site_num($x['personnes'] ?? null) ?? site_num(is_numeric($x['nbArtistes'] ?? null) ? $x['nbArtistes'] : null);
+        $veh = site_num($x['vehicules'] ?? null) ?? 1.0;
+        if ($commune) {
+            $d = site_haversine($fromLat, $fromLon, $commune['lat'], $commune['lon']) * (float)($S['coefRoute'] ?: 1.25);
+            $l['distance'] = (int)round($d);
+            $km = site_num($S['kmTarif']);
+            if ($km === null) { $complete = false; $missing['km'] = 'frais kilométriques'; } else $l['voyage'] = round(2 * $d * $km * $veh, 2);
+            if (empty($req['repasFournis'])) {
+                $rp = site_num($S['repasPrix']);
+                if ($rp === null || $pers === null) { $complete = false; $missing[$pers === null ? 'pers' . $o['id'] : 'repas'] = $pers === null ? 'équipe de « ' . $o['title'] . ' »' : 'prix des repas'; }
+                else $l['repas'] = round($pers * (float)$S['repasParJour'] * $jours * $rp, 2);
+            }
+            $nuits = ($jours - 1) + ($d > (float)$S['seuilNuitKm'] ? 1 : 0);
+            if (empty($req['hebergementFourni']) && $nuits > 0) {
+                $np = site_num($S['nuitPrix']);
+                if ($np === null || $pers === null) { $complete = false; $missing[$pers === null ? 'pers' . $o['id'] : 'nuit'] = $pers === null ? 'équipe de « ' . $o['title'] . ' »' : 'prix des nuitées'; }
+                else $l['hebergement'] = round($pers * $nuits * $np, 2);
+            }
+        } else { $complete = false; $missing['commune'] = 'commune de l\'événement'; }
+        if ($date && site_date_taken($o['title'], $date)) $l['dateAConfirmer'] = true;
+        $low += ($l['prix'] ?? 0) + ($l['voyage'] ?? 0) + ($l['repas'] ?? 0) + ($l['hebergement'] ?? 0);
+        $lines[] = $l;
+    }
+    $marge = (float)$S['margePct'];
+    $round = fn($v) => $v > 0 ? round($v / 10) * 10 : 0;
+    $hasPrice = (bool)array_filter($lines, fn($l) => $l['prix'] !== null);
+    return [
+        'lignes' => $lines, 'commune' => $commune ? ['nom' => $commune['nom'], 'cp' => $commune['cp'], 'dep' => $commune['dep']] : null,
+        'bas' => $hasPrice ? $round($low) : null, 'haut' => $hasPrice ? $round($low * (1 + $marge / 100)) : null,
+        'complet' => $complete && $hasPrice, 'manque' => array_values(array_unique($missing)),
+        'tva' => site_company()['mentionTVA'], 'delai' => $S['delaiReponse'],
+    ];
+}
+
+// ------------------------------------------------------------------ formulaires publics (anti-robots sans reCAPTCHA)
+
+function site_form_token(): string {
+    $t = (string)time();
+    return $t . '.' . substr(hash_hmac('sha256', $t, meta_secret('site_form')), 0, 32);
+}
+/** Jeton valide, rempli en plus de 4 secondes et en moins de 24 heures. */
+function site_form_check(string $tok): bool {
+    if (!preg_match('/^(\d{10})\.([a-f0-9]{32})$/', $tok, $m)) return false;
+    if (!hash_equals(substr(hash_hmac('sha256', $m[1], meta_secret('site_form')), 0, 32), $m[2])) return false;
+    $age = time() - (int)$m[1];
+    return $age >= 4 && $age < 86400;
+}
+/** Au plus $max envois par heure depuis une même adresse (stockée sous forme d'empreinte). */
+function site_rate_ok(int $max = 5): bool {
+    $db = db();
+    $db->prepare('DELETE FROM site_rate WHERE at < ?')->execute([time() - 86400]);
+    $h = hash_hmac('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . gmdate('Y-m-d'), meta_secret('site_form'));
+    $s = $db->prepare('SELECT COUNT(*) FROM site_rate WHERE h = ? AND at > ?'); $s->execute([$h, time() - 3600]);
+    if ((int)$s->fetchColumn() >= $max) return false;
+    $db->prepare('INSERT INTO site_rate(h, at) VALUES(?, ?)')->execute([$h, time()]);
+    return true;
+}
+
+// ------------------------------------------------------------------ compteur de visites (sans cookie)
+
+function site_is_bot(): bool {
+    $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+    return $ua === '' || (bool)preg_match('/bot|crawl|spider|slurp|preview|monitor|lighthouse|headless|curl|wget|python|php|java|go-http|facebookexternalhit|embedly/i', $ua);
+}
+function site_hit(string $path): void {
+    if (site_is_bot() || ($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? '') === 'prefetch') return;
+    $ref = '';
+    $host = parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST);
+    if (is_string($host) && $host !== '' && strcasecmp($host, (string)($_SERVER['HTTP_HOST'] ?? '')) !== 0) $ref = mb_substr(preg_replace('/^www\./', '', strtolower($host)), 0, 80);
+    if (!empty($_GET['c']) && preg_match('/^[a-z0-9-]{2,40}$/i', (string)$_GET['c'])) $ref = 'campagne:' . strtolower((string)$_GET['c']);
+    try {
+        db()->prepare('INSERT INTO site_hits(day, path, ref, n) VALUES(?, ?, ?, 1) ON CONFLICT(day, path, ref) DO UPDATE SET n = n + 1')
+            ->execute([gmdate('Y-m-d'), mb_substr($path, 0, 200), $ref]);
+    } catch (Throwable) { /* le compteur ne doit jamais bloquer l'affichage */ }
+}
+function site_stats(int $days = 30): array {
+    $from = gmdate('Y-m-d', time() - ($days - 1) * 86400);
+    $db = db();
+    $q = fn($sql) => (function () use ($db, $sql, $from) { $s = $db->prepare($sql); $s->execute([$from]); return $s->fetchAll(); })();
+    return [
+        'jours' => $q('SELECT day, SUM(n) n FROM site_hits WHERE day >= ? GROUP BY day ORDER BY day'),
+        'pages' => $q('SELECT path, SUM(n) n FROM site_hits WHERE day >= ? GROUP BY path ORDER BY n DESC LIMIT 20'),
+        'sources' => $q("SELECT ref, SUM(n) n FROM site_hits WHERE day >= ? AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 20"),
+        'demandes' => (int)$db->query("SELECT COUNT(*) FROM leads WHERE source <> 'espace' AND created_at >= '" . $from . "'")->fetchColumn(),
+        'total' => (int)array_sum(array_column($q('SELECT SUM(n) n FROM site_hits WHERE day >= ?'), 'n')),
+        'depuis' => $from,
+    ];
+}
+
+// ------------------------------------------------------------------ pages
+
+/** Page enregistrée dans l'outil, sinon contenu proposé par défaut (lib/site-content.php). */
+function site_page(string $slug, bool $draft = false): ?array {
+    $s = db()->prepare('SELECT * FROM site_pages WHERE slug = ?'); $s->execute([$slug]);
+    $p = $s->fetch();
+    if ($p) {
+        $p['blocks'] = json_decode($p['blocks'], true) ?: [];
+        $p['custom'] = true;
+        return ($p['status'] === 'publie' || $draft) ? $p : null;
+    }
+    require_once __DIR__ . '/site-content.php';
+    $d = site_default_pages()[$slug] ?? null;
+    return $d ? $d + ['slug' => $slug, 'status' => 'publie', 'custom' => false, 'updated_at' => null] : null;
+}
+function site_pages_all(): array {
+    require_once __DIR__ . '/site-content.php';
+    $out = [];
+    foreach (site_default_pages() as $slug => $d) $out[$slug] = ['slug' => $slug, 'title' => $d['title'], 'group' => $d['group'] ?? 'Pages', 'status' => 'publie', 'custom' => false, 'updated_at' => null];
+    foreach (db()->query('SELECT slug, title, status, updated_at FROM site_pages')->fetchAll() as $p)
+        $out[$p['slug']] = ['slug' => $p['slug'], 'title' => $p['title'], 'group' => $out[$p['slug']]['group'] ?? 'Pages créées', 'status' => $p['status'], 'custom' => true, 'updated_at' => $p['updated_at'], 'default' => isset($out[$p['slug']])];
+    return array_values($out);
+}
+
+/** Types de blocs et leurs champs (l'éditeur de l'outil s'en sert pour construire les formulaires). */
+const SITE_BLOCKS = [
+    'hero' => ['label' => 'Bandeau d\'ouverture', 'fields' => ['kicker' => 'line', 'title' => 'line', 'text' => 'text', 'image' => 'image', 'buttons' => 'buttons', 'variant' => ['accueil', 'page', 'sombre']]],
+    'doors' => ['label' => 'Portes d\'entrée (cartes)', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'text' => 'text', 'href' => 'line', 'label' => 'line', 'image' => 'image']]],
+    'text' => ['label' => 'Texte', 'fields' => ['title' => 'line', 'body' => 'rich', 'align' => ['gauche', 'centre']]],
+    'split' => ['label' => 'Texte et image', 'fields' => ['kicker' => 'line', 'title' => 'line', 'body' => 'rich', 'image' => 'image', 'reverse' => 'bool', 'buttons' => 'buttons']],
+    'cards' => ['label' => 'Points forts', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['icon' => 'line', 'title' => 'line', 'text' => 'text']]],
+    'steps' => ['label' => 'Étapes', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text']]],
+    'offers' => ['label' => 'Spectacles du catalogue', 'fields' => ['title' => 'line', 'intro' => 'text', 'theme' => 'line', 'limit' => 'line', 'filters' => 'bool', 'une' => 'bool']],
+    'themes' => ['label' => 'Thèmes du catalogue', 'fields' => ['title' => 'line']],
+    'faq' => ['label' => 'Questions fréquentes', 'fields' => ['title' => 'line', 'items' => ['q' => 'line', 'a' => 'text']]],
+    'cta' => ['label' => 'Appel à l\'action', 'fields' => ['title' => 'line', 'text' => 'text', 'buttons' => 'buttons']],
+    'clients' => ['label' => 'Ils nous ont fait confiance', 'fields' => ['title' => 'line', 'names' => 'text']],
+    'quote' => ['label' => 'Citation', 'fields' => ['text' => 'text', 'author' => 'line']],
+    'video' => ['label' => 'Vidéo', 'fields' => ['title' => 'line', 'url' => 'line']],
+    'gallery' => ['label' => 'Galerie', 'fields' => ['title' => 'line', 'images' => 'images']],
+    'pricing' => ['label' => 'Tarifs indicatifs', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'price' => 'line', 'text' => 'text']]],
+    'devis' => ['label' => 'Configurateur de devis', 'fields' => ['title' => 'line', 'intro' => 'text']],
+    'selection' => ['label' => 'Ma sélection', 'fields' => ['title' => 'line']],
+    'contact' => ['label' => 'Formulaire de contact', 'fields' => ['title' => 'line', 'intro' => 'text', 'sujet' => ['general', 'compagnie', 'costumes', 'feux']]],
+    'legal' => ['label' => 'Mentions légales (automatique)', 'fields' => ['which' => ['mentions', 'confidentialite']]],
+];
+
+/** Nettoie les blocs reçus de l'éditeur : seuls les types et champs connus sont gardés, en texte brut. */
+function site_blocks_clean(array $blocks): array {
+    $clean = function ($v, $spec) use (&$clean) {
+        if ($spec === 'bool') return (bool)$v;
+        if (is_array($spec) && array_is_list($spec)) return in_array($v, $spec, true) ? $v : $spec[0];
+        if ($spec === 'buttons') return array_slice(array_values(array_filter(array_map(fn($b) => is_array($b) ? ['label' => mb_substr(trim((string)($b['label'] ?? '')), 0, 60), 'href' => mb_substr(trim((string)($b['href'] ?? '')), 0, 300), 'style' => ($b['style'] ?? '') === 'secondaire' ? 'secondaire' : 'principal'] : null, is_array($v) ? $v : []), fn($b) => $b && $b['label'] !== '')), 0, 3);
+        if ($spec === 'images') return array_slice(array_values(array_filter(array_map(fn($u) => mb_substr(trim((string)$u), 0, 400), is_array($v) ? $v : []))), 0, 24);
+        if (is_array($spec)) return array_slice(array_values(array_map(function ($it) use ($spec, $clean) { $o = []; foreach ($spec as $k => $s) $o[$k] = $clean($it[$k] ?? '', $s); return $o; }, array_filter(is_array($v) ? $v : [], 'is_array'))), 0, 30);
+        $max = ['line' => 300, 'image' => 400, 'text' => 2000, 'rich' => 20000][$spec] ?? 300;
+        return mb_substr(trim(str_replace("\r", '', (string)(is_scalar($v) ? $v : ''))), 0, $max);
+    };
+    $out = [];
+    foreach (array_slice($blocks, 0, 60) as $b) {
+        if (!is_array($b) || !isset(SITE_BLOCKS[$b['type'] ?? ''])) continue;
+        $o = ['type' => $b['type']];
+        foreach (SITE_BLOCKS[$b['type']]['fields'] as $k => $spec) $o[$k] = $clean($b[$k] ?? '', $spec);
+        if (!empty($b['hidden'])) $o['hidden'] = true;
+        $out[] = $o;
+    }
+    return $out;
+}
+
+function site_page_save(string $slug, array $in): array {
+    $slug = trim(preg_replace('~[^a-z0-9/-]+~', '-', strtolower($slug)), '/-');
+    if ($slug === '' || strlen($slug) > 80 || preg_match('~^(contrat|api|media|visuel|assets|spectacles/[^/]+)$~', $slug) && $slug !== 'spectacles') throw new RuntimeException('Adresse de page invalide.');
+    $title = mb_substr(trim((string)($in['title'] ?? '')), 0, 120);
+    if ($title === '') throw new RuntimeException('Titre manquant.');
+    $desc = mb_substr(trim((string)($in['description'] ?? '')), 0, 300);
+    $blocks = site_blocks_clean(is_array($in['blocks'] ?? null) ? $in['blocks'] : []);
+    $status = ($in['status'] ?? '') === 'brouillon' ? 'brouillon' : 'publie';
+    // Version précédente gardée dans l'historique (20 dernières par page).
+    $db = db();
+    $db->prepare('INSERT INTO site_page_versions(slug, title, description, blocks, status, saved_at) SELECT slug, title, description, blocks, status, updated_at FROM site_pages WHERE slug = ?')->execute([$slug]);
+    $db->prepare('DELETE FROM site_page_versions WHERE slug = ? AND id NOT IN (SELECT id FROM site_page_versions WHERE slug = ? ORDER BY id DESC LIMIT 20)')->execute([$slug, $slug]);
+    db()->prepare('INSERT INTO site_pages(slug, title, description, blocks, status, updated_at) VALUES(?, ?, ?, ?, ?, ?)
+        ON CONFLICT(slug) DO UPDATE SET title = excluded.title, description = excluded.description, blocks = excluded.blocks, status = excluded.status, updated_at = excluded.updated_at')
+        ->execute([$slug, $title, $desc, json_encode($blocks, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $status, now()]);
+    return site_page($slug, true);
+}
+
+/** Lien d'aperçu d'une page en brouillon (valable 7 jours). */
+function site_preview_key(string $slug, ?int $day = null): string {
+    $day ??= intdiv(time(), 86400);
+    return $day . '.' . substr(hash_hmac('sha256', "$slug|$day", meta_secret('site_preview')), 0, 24);
+}
+function site_preview_ok(string $slug, string $key): bool {
+    if (!preg_match('/^(\d+)\.[a-f0-9]{24}$/', $key, $m)) return false;
+    $day = (int)$m[1];
+    return intdiv(time(), 86400) - $day <= 7 && hash_equals(site_preview_key($slug, $day), $key);
+}
+
+// ------------------------------------------------------------------ médias (rapatriement des images du site actuel)
+
+function site_media_dir(): string {
+    $d = data_dir() . '/site-media';
+    if (!is_dir($d)) @mkdir($d, 0700, true);
+    return $d;
+}
+
+/** Copie locale d'une image du site actuel, redimensionnée (1600 px max). Renvoie le nom du fichier ou null. */
+function site_media_fetch(string $url): ?string {
+    if (str_starts_with($url, '/wp-content/')) $url = 'https://creanyx.fr' . $url;
+    if (!preg_match('~^https://(www\.)?creanyx\.fr/wp-content/uploads/[^?#]+\.(jpe?g|png|webp)$~i', $url)) return null;
+    $full = preg_replace('~-\d{2,4}x\d{2,4}(\.\w+)$~', '$1', $url);
+    $name = substr(sha1($full), 0, 16) . '.jpg';
+    $path = site_media_dir() . '/' . $name;
+    if (is_file($path)) return $name;
+    foreach (array_unique([$full, $url]) as $u) {
+        $ctx = stream_context_create(['http' => ['timeout' => 20, 'user_agent' => 'CREANYX-site/1.0', 'ignore_errors' => true]]);
+        $data = @file_get_contents($u, false, $ctx, 0, 25_000_000);
+        if ($data === false || strlen($data) < 500) continue;
+        $img = @imagecreatefromstring($data);
+        if (!$img) continue;
+        $w = imagesx($img); $h = imagesy($img);
+        $max = 1600;
+        if ($w > $max) { $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh); imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h); $img = $r; }
+        $bg = imagecreatetruecolor(imagesx($img), imagesy($img));
+        imagefill($bg, 0, 0, imagecolorallocate($bg, 20, 17, 14));
+        imagecopy($bg, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));
+        imageinterlace($bg, true);
+        imagejpeg($bg, $path, 82);
+        return $name;
+    }
+    return null;
+}
+
+/** Rapatrie les images de toutes les prestations importées (à faire avant l'arrêt de WordPress). */
+function site_media_import(int $limit = 400): array {
+    $done = 0; $failed = 0; $db = db();
+    foreach (offers_all() as $o) {
+        $map = $o['extra']['media'] ?? [];
+        $changed = false;
+        foreach ($o['images'] as $im) {
+            $u = is_array($im) ? (string)($im['src'] ?? '') : (string)$im;
+            if ($u === '' || isset($map[$u]) || $done + $failed >= $limit) continue;
+            $n = site_media_fetch($u);
+            if ($n) { $map[$u] = $n; $done++; $changed = true; } else $failed++;
+        }
+        if ($changed) {
+            $x = $o['extra']; $x['media'] = $map;
+            $db->prepare('UPDATE offers SET extra = ? WHERE id = ?')->execute([json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
+        }
+    }
+    return ['copiees' => $done, 'echecs' => $failed];
+}
+
+/** Images d'une prestation, en version locale quand elle existe. */
+function site_offer_images(array $o): array {
+    $map = $o['extra']['media'] ?? [];
+    $out = [];
+    foreach ($o['images'] as $im) {
+        $u = is_array($im) ? (string)($im['src'] ?? '') : (string)$im;
+        if ($u !== '') $out[] = isset($map[$u]) ? '/media/' . $map[$u] : (str_starts_with($u, '/wp-content/') ? 'https://creanyx.fr' . $u : $u);
+    }
+    foreach ($o['extra']['photos'] ?? [] as $n) if (is_string($n) && preg_match('/^[a-f0-9]{16}\.jpg$/', $n)) array_unshift($out, '/media/' . $n);
+    return array_values(array_unique($out));
+}
+
+/** Image envoyée depuis l'outil (photos réelles d'une compagnie, visuels de page). */
+function site_media_upload(string $b64): string {
+    $data = base64_decode(preg_replace('~^data:image/\w+;base64,~', '', $b64), true);
+    if ($data === false || strlen($data) > 15_000_000) throw new RuntimeException('Image invalide ou trop lourde (15 Mo maximum).');
+    $img = @imagecreatefromstring($data);
+    if (!$img) throw new RuntimeException('Format d\'image non reconnu (JPEG, PNG ou WebP).');
+    $w = imagesx($img); $h = imagesy($img); $max = 2000;
+    if ($w > $max) { $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh); imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h); $img = $r; }
+    $bg = imagecreatetruecolor(imagesx($img), imagesy($img));
+    imagefill($bg, 0, 0, imagecolorallocate($bg, 20, 17, 14));
+    imagecopy($bg, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));
+    $name = substr(sha1($data), 0, 16) . '.jpg';
+    imageinterlace($bg, true);
+    imagejpeg($bg, site_media_dir() . "/$name", 84);
+    return $name;
+}
+
+/** Enregistre les informations « site » d'une prestation (rangées dans offers.extra). */
+function site_offer_save(string $id, array $in): array {
+    $db = db();
+    $s = $db->prepare('SELECT * FROM offers WHERE id = ?'); $s->execute([$id]); $o = $s->fetch();
+    if (!$o) throw new RuntimeException('Prestation introuvable.');
+    $x = json_decode($o['extra'], true) ?: [];
+    $enum = ['production' => ['', 'production', 'diffusion'], 'format' => ['', 'fixe', 'deambulation', 'les-deux'], 'lieu' => ['', 'interieur', 'exterieur', 'les-deux'],
+        'siteStatus' => ['publie', 'masque'], 'visuel' => ['', 'photo', 'illustration']];
+    foreach (SITE_OFFER_FIELDS + ['texte' => 6000, 'duree' => 120, 'public' => 200, 'besoins' => 2000, 'nbArtistes' => 60] as $k => $spec) {
+        if (!array_key_exists($k, $in) || in_array($k, ['villeDepartLat', 'villeDepartLon', 'villeDepart'], true)) continue;
+        $v = $in[$k];
+        if (isset($enum[$k])) $x[$k] = in_array($v, $enum[$k], true) ? $v : $enum[$k][0];
+        elseif ($spec === 'n') $x[$k] = ($v === '' || $v === null) ? '' : (is_numeric($v) && $v >= 0 && $v < 1e7 ? $v + 0 : throw new RuntimeException("Valeur invalide : $k."));
+        elseif ($spec === 'b') $x[$k] = (bool)$v;
+        else $x[$k] = mb_substr(trim(str_replace("\r", '', (string)$v)), 0, (int)$spec);
+    }
+    if (isset($in['slug'])) {
+        $x['slug'] = trim((string)$in['slug']) === '' ? '' : site_slugify((string)$in['slug']);
+        if ($x['slug'] !== '') foreach (site_offers(true) as $other) if ($other['id'] !== $id && $other['slug'] === $x['slug']) throw new RuntimeException('Cette adresse est déjà utilisée par « ' . $other['title'] . ' ».');
+    }
+    if (isset($x['video']) && $x['video'] !== '' && !preg_match('~^https://(www\.)?(youtube\.com|youtu\.be|vimeo\.com)/~', $x['video'])) throw new RuntimeException('La vidéo doit être un lien YouTube ou Vimeo.');
+    if (array_key_exists('villeDepartCode', $in)) {
+        $c = site_commune((string)$in['villeDepartCode']);
+        if ($c) { $x['villeDepart'] = $c['nom']; $x['villeDepartCode'] = $c['code']; $x['villeDepartLat'] = $c['lat']; $x['villeDepartLon'] = $c['lon']; }
+        else { $x['villeDepart'] = ''; $x['villeDepartCode'] = ''; $x['villeDepartLat'] = ''; $x['villeDepartLon'] = ''; }
+    }
+    if (isset($in['photos']) && is_array($in['photos'])) $x['photos'] = array_values(array_filter(array_slice($in['photos'], 0, 24), fn($n) => is_string($n) && preg_match('/^[a-f0-9]{16}\.jpg$/', $n)));
+    $db->prepare('UPDATE offers SET extra = ?, updated_at = ? WHERE id = ?')->execute([json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), now(), $id]);
+    $s->execute([$id]);
+    return offer_row($s->fetch());
+}
+
+/** Ce qui manque à une prestation pour être bien présentée et chiffrée par le créateur de devis. */
+function site_offer_todo(array $o): array {
+    $x = $o['extra']; $t = [];
+    if (!site_num($x['prix1'] ?? null) && !site_num($x['prixDes'] ?? null)) $t[] = 'prix';
+    if (!site_num($x['personnes'] ?? null)) $t[] = 'équipe en tournée';
+    if (empty($x['villeDepartCode'])) $t[] = 'ville de départ';
+    if (empty($x['accroche'])) $t[] = 'accroche';
+    if (empty($x['duree'])) $t[] = 'durée';
+    if (($x['visuel'] ?? '') === '') $t[] = 'type de visuel';
+    return $t;
+}

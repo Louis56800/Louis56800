@@ -19,6 +19,7 @@ require __DIR__ . '/lib/esign.php';
 require __DIR__ . '/lib/tarifs.php';
 require __DIR__ . '/lib/veille.php';
 require __DIR__ . '/lib/pyro.php';
+require __DIR__ . '/lib/site.php';
 
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -110,7 +111,7 @@ function registration_options(): array {
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out('Méthode non autorisée', 405);
 $action = (string)($_GET['a'] ?? '');
-$maxBody = in_array($action, ['doc_upload', 'esign_file_add'], true) ? 22_000_000 : 4_000_000; // documents du coffre-fort : 15 Mo max (encodés en base64)
+$maxBody = in_array($action, ['doc_upload', 'esign_file_add', 'site_media_upload'], true) ? 22_000_000 : 4_000_000; // documents du coffre-fort : 15 Mo max (encodés en base64)
 $raw = file_get_contents('php://input', false, null, 0, $maxBody + 1);
 if ($raw !== false && strlen($raw) > $maxBody) out('Fichier ou requête trop volumineux.', 413);
 $in = json_decode($raw ?: '{}', true);
@@ -567,7 +568,8 @@ try {
                 'veilleNew' => veille_pending_count(), 'pyroAlerts' => pyro_alerts(), 'tarifsAlert' => tarifs_alert(),
                 'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
                 'docAlerts' => docs_alerts(),
-                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
+                'leadDelay' => (int)(site_settings()['relanceDemandesH'] ?? 48),
+                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
                 'archives' => class_exists('ZipArchive') ? archive_list() : [],
             ]);
 
@@ -598,6 +600,54 @@ try {
             header("Content-Disposition: attachment; filename=\"contrats-$year.zip\"");
             header('Content-Length: ' . filesize($path));
             readfile($path); exit;
+
+        // --- site public : pages, prestations, réglages, statistiques
+        case 'site_overview':
+            $offers = array_map(fn($o) => $o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o)], site_offers(true));
+            out(['pages' => site_pages_all(), 'blocks' => SITE_BLOCKS, 'offers' => $offers, 'settings' => site_settings(), 'company' => site_company(),
+                'siteUrl' => meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr'), 'lastImport' => meta_get('last_site_import'),
+                'media' => count(glob(site_media_dir() . '/*.jpg') ?: [])]);
+        case 'site_page_get':
+            $slug = (string)($in['slug'] ?? '');
+            $p = site_page($slug, true);
+            if (!$p) throw new ApiError('Page introuvable.', 404);
+            require_once __DIR__ . '/lib/site-content.php';
+            $s = $db->prepare('SELECT id, title, saved_at FROM site_page_versions WHERE slug = ? ORDER BY id DESC'); $s->execute([$slug]);
+            out(['page' => $p, 'hasDefault' => isset(site_default_pages()[$slug]), 'versions' => $s->fetchAll(), 'preview' => site_preview_key($slug)]);
+        case 'site_page_save':
+            try { $p = site_page_save((string)($in['slug'] ?? ''), $in); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+            out(['page' => $p, 'preview' => site_preview_key($p['slug'])]);
+        case 'site_page_reset':
+            $slug = (string)($in['slug'] ?? '');
+            $db->prepare('INSERT INTO site_page_versions(slug, title, description, blocks, status, saved_at) SELECT slug, title, description, blocks, status, updated_at FROM site_pages WHERE slug = ?')->execute([$slug]);
+            $db->prepare('DELETE FROM site_pages WHERE slug = ?')->execute([$slug]);
+            out(site_page($slug, true));
+        case 'site_page_version':
+            $s = $db->prepare('SELECT * FROM site_page_versions WHERE id = ?'); $s->execute([(int)($in['id'] ?? 0)]);
+            $v = $s->fetch(); if (!$v) throw new ApiError('Version introuvable.', 404);
+            $v['blocks'] = json_decode($v['blocks'], true) ?: [];
+            out($v);
+        case 'site_settings_save':
+            try { out(site_settings_save(is_array($in['settings'] ?? null) ? $in['settings'] : [])); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+        case 'site_url_save':
+            $u = rtrim(trim((string)($in['url'] ?? '')), '/');
+            if (!preg_match('~^https://[a-z0-9.-]+$~i', $u)) throw new ApiError('Adresse invalide (https://…).');
+            meta_set('site_url', $u); out($u);
+        case 'site_stats':
+            out(site_stats(max(7, min(365, (int)($in['days'] ?? 30)))));
+        case 'site_media_import':
+            @set_time_limit(600);
+            out(site_media_import((int)($in['limit'] ?? 400)));
+        case 'site_media_upload':
+            try { out(['name' => site_media_upload((string)($in['data'] ?? ''))]); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+        case 'site_offer_save':
+            try { $o = site_offer_save((string)($in['id'] ?? ''), is_array($in['fields'] ?? null) ? $in['fields'] : []); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+            $o['slug'] = site_offer_slug($o);
+            out($o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o)]);
+        case 'site_communes':
+            out(site_communes_search((string)($in['q'] ?? ''), 8));
+        case 'site_estimate':
+            out(site_estimate($in));
 
         // --- prestations (catalogue du site)
         case 'offers_list':

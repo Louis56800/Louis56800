@@ -9,9 +9,13 @@ function data_dir(): string {
         dirname(__DIR__) . '/data',                     // repli : dans le dossier, protégé par .htaccess
     ];
     foreach ($candidates as $dir) {
-        if (is_dir($dir) && is_writable($dir)) return $dir;
+        if (is_dir($dir) && is_writable($dir)) {
+            // Toujours protégé, même si le dossier se retrouve sous public_html (sous-domaine de préproduction…).
+            if (!is_file("$dir/.htaccess")) @file_put_contents("$dir/.htaccess", "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
+            return $dir;
+        }
         if (!is_dir($dir) && is_writable(dirname($dir)) && @mkdir($dir, 0700, true)) {
-            if (str_ends_with($dir, '/data')) file_put_contents("$dir/.htaccess", "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
+            file_put_contents("$dir/.htaccess", "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
             return $dir;
         }
     }
@@ -199,6 +203,12 @@ SQL);
         veille_schema($db);
         pyro_schema($db);
         $db->exec('PRAGMA user_version = 7');
+    }
+    if ($v < 8) {
+        // Site public creanyx.fr (pages en blocs, statistiques sans cookie, demandes de devis) : voir lib/site.php.
+        require_once __DIR__ . '/site.php';
+        site_schema($db);
+        $db->exec('PRAGMA user_version = 8');
     }
 }
 

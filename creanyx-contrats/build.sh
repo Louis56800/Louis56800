@@ -20,8 +20,16 @@ find "$OUT/contrat" -type f \( -name '*.js' -o -name '*.html' \) -exec sed -i "s
 printf "<?php\nreturn '%s';\n" "$VER" > "$OUT/contrat/lib/version.php"
 (cd "$OUT" && rm -f creanyx-contrat.zip && zip -qr creanyx-contrat.zip contrat)
 
+# Site public (racine de public_html, ou dossier du sous-domaine de préproduction) : site/ + l'outil dans contrat/.
+mkdir -p "$OUT/www"
+cp -r site/. "$OUT/www/"
+rm -f "$OUT/www/config.php"
+cp -r "$OUT/contrat" "$OUT/www/contrat"
+(cd "$OUT/www" && rm -f ../creanyx-site.zip && zip -qr ../creanyx-site.zip . -x 'contrat/*')
+
 cat <<INFO
-Archive : $OUT/creanyx-contrat.zip (version $VER)
+Archive outil : $OUT/creanyx-contrat.zip (version $VER)
+Archive site  : $OUT/creanyx-site.zip (à décompresser à la racine du site, à côté de contrat/)
 Espace de gestion : https://creanyx.fr/contrat/$SLUG/
 Lien client type  : https://creanyx.fr/contrat/#<jeton>
 Code d'installation : $CODE

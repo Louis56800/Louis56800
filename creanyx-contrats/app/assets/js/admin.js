@@ -16,6 +16,7 @@ import {
   viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
+import { viewSite } from './site-admin.js?v=dev';
 
 window.__crxStarted = true;
 const app = document.getElementById('app');
@@ -64,7 +65,7 @@ async function createContract(test = false) {
 }
 
 /** Nouveau contrat pré-rempli (demande reçue d'un espace programmateur). */
-async function createContractFrom({ org = {}, offer = null, lieu = '', note = '' }) {
+async function createContractFrom({ org = {}, offer = null, lieu = '', note = '', patch = null }) {
   const data = newContractData(settings);
   Object.assign(data.org, Object.fromEntries(Object.entries(org).filter(([, v]) => v)));
   data.org.segment = guessSegment(data.org.nom);
@@ -79,6 +80,7 @@ async function createContractFrom({ org = {}, offer = null, lieu = '', note = ''
   }
   if (lieu) data.repr.lieuNom = lieu;
   if (note) data.repr.horaires = `Date souhaitée par le client : ${note}`;
+  if (patch) patch(data); // demande du site : dates, VHR, prix estimé…
   const c = await store.saveContract({ ref: await nextRef(false), status: 'brouillon', version: 1, is_test: false, data });
   window.location.hash = `#/c/${c.id}`;
 }
@@ -127,7 +129,7 @@ async function route() {
   const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0);
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'site') { setNav('site'); await viewSite(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -830,7 +832,11 @@ async function viewDashboard() {
       if (late > 0 && late <= 30) alerts.push({ lvl: 'info', ic: '€', t: `Échéance de paiement dépassée de ${plural(late, 'jour')} (${euros(c.montant)}) : vérifiez le règlement`, d: who(c), href: link(c), k: 43 });
     }
   });
-  (D.leads || []).forEach((l) => alerts.push({ lvl: 'warning', ic: '📩', t: `Nouvelle demande : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || 'Espace programmateur')} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: 19 }));
+  (D.leads || []).forEach((l) => {
+    const late = (Date.now() - new Date(l.created_at)) / 36e5 > (D.leadDelay || 48);
+    const src = l.source === 'devis' ? 'Demande de devis (site)' : l.source?.startsWith('contact') ? 'Message du site' : 'Espace programmateur';
+    alerts.push({ lvl: late ? 'critical' : 'warning', ic: '📩', t: `${late ? 'Sans réponse depuis plus de ' + (D.leadDelay || 48) + ' h' : 'Nouvelle demande'} : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || src)} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: late ? 3 : 19 });
+  });
   if (D.veilleNew) alerts.push({ lvl: 'warning', ic: '📢', t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils → Marchés publics', href: '#/outils/marches', k: 24 });
   (D.pyroAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '🎆', t: esc(a.t), d: esc(a.d), href: `#/outils/pyro/${a.id}`, k: a.lvl === 'critical' ? 2 : 18 }));
   if (D.tarifsAlert) alerts.push({ lvl: D.tarifsAlert.lvl, ic: '€', t: esc(D.tarifsAlert.t), d: esc(D.tarifsAlert.d), href: '#/outils/tarifs', k: 50 });

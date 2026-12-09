@@ -474,15 +474,56 @@ function showcaseDialog(s, offers, done) {
   });
 }
 
+const LEAD_SRC = { espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
+const STRUCT = { commune: 'Commune ou collectivité', association: 'Association', entreprise: 'Entreprise ou CSE', particulier: 'Particulier', autre: 'Autre' };
+const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
+function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
+function leadDetails(l) {
+  const p = leadPayload(l), e = p.estimation;
+  const bits = [];
+  if (p.type === 'devis' && e) {
+    bits.push(e.lignes.map((x) => `<b>${esc(x.titre)}</b> : ${x.reps} représentation(s) par jour${x.jours > 1 ? `, ${x.jours} jours` : ''}${x.dateAConfirmer ? ' · <span class="badge a_renvoyer">date déjà prise</span>' : ''}`).join('<br>'));
+    bits.push(`${esc(STRUCT[p.structure] || '')} · repas ${p.repasFournis ? 'fournis' : 'à prévoir'} · hébergement ${p.hebergementFourni ? 'fourni' : 'à prévoir'}${e.lignes[0]?.distance != null ? ` · ${e.lignes[0].distance} km env.` : ''}`);
+    bits.push(e.bas ? `Fourchette affichée : <b>${eur0(e.bas)} – ${eur0(e.haut)}</b>` : 'Aucune fourchette affichée (tarifs à compléter)');
+    if (e.manque?.length) bits.push(`<span class="note">Manquait : ${esc(e.manque.join(', '))}</span>`);
+  }
+  const extra = ['discipline', 'dates', 'budget'].filter((k) => p[k]).map((k) => `${k === 'dates' ? 'Dates par an' : k[0].toUpperCase() + k.slice(1)} : ${esc(p[k])}`);
+  if (p.video) extra.push(`<a href="${esc(p.video)}" target="_blank" rel="noopener">Vidéo</a>`);
+  if (extra.length) bits.push(extra.join(' · '));
+  return bits.length ? `<div class="lead-est">${bits.join('<br>')}</div>` : '';
+}
+/** Contrat pré-rempli depuis une demande du créateur de devis : dates, représentations, VHR, prix estimé. */
+function leadPatch(l) {
+  const p = leadPayload(l); if (p.type !== 'devis') return null;
+  return (d) => {
+    const e = p.estimation || {}, x = e.lignes?.[0] || {};
+    d.org.type = p.structure === 'commune' ? 'public' : p.structure === 'association' ? 'association' : 'entreprise';
+    if (p.commune?.nom) d.org.ville = p.commune.nom;
+    if (l.event_date) {
+      const out = []; const t = new Date(`${l.event_date}T12:00:00`);
+      for (let i = 0; i < Math.max(1, p.jours || 1); i++) { out.push(t.toISOString().slice(0, 10)); t.setDate(t.getDate() + 1); }
+      d.repr.dates = out;
+    }
+    d.repr.nbRepresentations = (x.reps || 1) * Math.max(1, p.jours || 1);
+    d.vhr.transport = 'inclus';
+    d.vhr.repas = p.repasFournis ? 'organisateur' : 'inclus';
+    d.vhr.hebergement = p.hebergementFourni ? 'organisateur' : (x.hebergement ? 'inclus' : 'na');
+    if (x.prix != null) d.prix.montant = Math.round((x.prix || 0) + (x.voyage || 0) + (x.repas || 0) + (x.hebergement || 0));
+    const autres = (e.lignes || []).slice(1).map((y) => y.titre);
+    d.repr.horaires = [p.horaires, l.message].filter(Boolean).join(' – ').slice(0, 300);
+    if (autres.length) d.clausesParticulieres = `Demande portant aussi sur : ${autres.join(', ')} (contrat séparé à établir).`;
+  };
+}
+
 async function tabLeads(box, ctx) {
   const L = await api('leads_list');
-  box.innerHTML = `<p class="note">Demandes envoyées depuis vos espaces programmateurs (bouton « Je suis intéressé »). Vous êtes aussi prévenu par e-mail.</p>
+  box.innerHTML = `<p class="note">Demandes reçues par le site (créateur de devis, formulaires) et par vos espaces programmateurs. Vous êtes aussi prévenu par e-mail.</p>
     ${L.length ? L.map((l) => `<div class="card ${l.handled ? 'muted' : ''}"><div class="card-body" style="padding-top:12px">
-      <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="note">${fmtDT(l.created_at)}</span></div>
+      <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="badge ${l.source === 'devis' ? 'signe' : 'envoye'}">${esc(LEAD_SRC[l.source] || l.source || 'Espace programmateur')}</span>${l.campaign ? `<span class="badge">campagne ${esc(l.campaign)}</span>` : ''}<span class="note">${fmtDT(l.created_at)}</span></div>
       <p class="note">${esc(l.name)}${l.email ? ` · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}${l.phone ? ` · <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}
-        ${l.event_date ? `<br>Date souhaitée : ${esc(l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
-      ${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}
-      <div class="row"><button class="btn small primary" data-contract="${esc(l.id)}">Créer le contrat</button>
+        ${l.event_date ? `<br>Date souhaitée : ${esc(/^\d{4}-\d\d-\d\d$/.test(l.event_date) ? new Date(l.event_date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
+      ${leadDetails(l)}${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}
+      <div class="row">${String(l.source || '').startsWith('contact') && !l.offer_id ? `<a class="btn small primary" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Votre message à CREANYX')}">Répondre</a>` : `<button class="btn small primary" data-contract="${esc(l.id)}">Créer le contrat</button>`}
         <label class="check"><input type="checkbox" data-done="${esc(l.id)}" ${l.handled ? 'checked' : ''}> Traitée</label>
         <span class="spacer"></span><button class="btn small danger" data-del="${esc(l.id)}">Supprimer</button></div>
     </div></div>`).join('') : '<div class="empty">Aucune demande pour l\'instant.</div>'}`;
@@ -494,7 +535,8 @@ async function tabLeads(box, ctx) {
   box.querySelectorAll('[data-contract]').forEach((b) => b.addEventListener('click', async () => {
     const l = L.find((x) => x.id === b.dataset.contract);
     const O = l.offer_id ? (await api('offers_list')).offers.find((o) => o.id === l.offer_id) : null;
-    await ctx.createContractFrom({ org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: O, lieu: l.place || '', note: l.event_date || '' });
+    const patch = leadPatch(l);
+    await ctx.createContractFrom({ org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: O, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch });
     await api('lead_handled', { id: l.id, handled: true });
   }));
 }
