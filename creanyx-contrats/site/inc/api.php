@@ -41,7 +41,9 @@ function api_notify(string $subject, string $text, ?string $replyTo = null): voi
     try { send_mail([$to], $subject, $text, null, array_filter(['replyTo' => $replyTo, 'log' => ['kind' => 'site']])); } catch (Throwable $e) { error_log('[site] notification : ' . $e->getMessage()); }
 }
 function api_ack(string $email, string $name, string $subject, string $text): void {
-    try { send_mail([$email], $subject, "Bonjour $name,\n\n$text\n\nÀ très vite,\nCREANYX", email_html("Bonjour $name,\n\n$text\n\nÀ très vite,\nCREANYX", null, '', settings_data()), ['log' => ['kind' => 'site-accuse']]); }
+    // Nom repris seulement sans lien : l'accusé ne doit pas servir à envoyer du spam depuis notre domaine.
+    $name = preg_match('~://|www\.|\.[a-z]{2,}/~i', $name) ? '' : ' ' . $name;
+    try { send_mail([$email], $subject, "Bonjour$name,\n\n$text\n\nÀ très vite,\nCREANYX", email_html("Bonjour$name,\n\n$text\n\nÀ très vite,\nCREANYX", null, '', settings_data()), ['log' => ['kind' => 'site-accuse']]); }
     catch (Throwable $e) { error_log('[site] accusé : ' . $e->getMessage()); }
 }
 function euros(?float $v): string { return $v === null ? '—' : number_format($v, 0, ',', ' ') . ' €'; }
@@ -72,7 +74,7 @@ function site_api(string $action): void {
         $org = txt($in['org'] ?? '', 160); $tel = txt($in['telephone'] ?? '', 40); $msg = txt($in['message'] ?? '', 4000);
         $camp = preg_match('/^[a-z0-9-]{2,40}$/i', (string)($in['campagne'] ?? '')) ? strtolower((string)$in['campagne']) : null;
         $place = $est['commune'] ? $est['commune']['nom'] . ' (' . $est['commune']['dep'] . ')' : '';
-        $payload = ['type' => 'devis', 'structure' => $structure, 'jours' => max(1, (int)($in['jours'] ?? 1)), 'repasFournis' => !empty($in['repasFournis']), 'hebergementFourni' => !empty($in['hebergementFourni']),
+        $payload = ['type' => 'devis', 'structure' => $structure, 'jours' => $est['lignes'][0]['jours'], 'repasFournis' => !empty($in['repasFournis']), 'hebergementFourni' => !empty($in['hebergementFourni']),
             'commune' => $est['commune'] + ['code' => txt($in['commune'] ?? '', 5)], 'estimation' => $est, 'lieuPrecis' => txt($in['lieu'] ?? '', 200), 'horaires' => txt($in['horaires'] ?? '', 120)];
         $id = uuid4();
         db()->prepare("INSERT INTO leads(id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip, source, payload, campaign) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'devis', ?, ?)")

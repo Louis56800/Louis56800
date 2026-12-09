@@ -267,7 +267,7 @@ function site_estimate(array $req): array {
                 else $l['hebergement'] = round($pers * $nuits * $np, 2);
             }
         } else { $complete = false; $missing['commune'] = 'commune de l\'événement'; }
-        if ($date && site_date_taken($o['title'], $date)) $l['dateAConfirmer'] = true;
+        for ($i = 0; $date && $i < $jours && !$l['dateAConfirmer']; $i++) $l['dateAConfirmer'] = site_date_taken($o['title'], gmdate('Y-m-d', strtotime("$date +$i day")));
         $low += ($l['prix'] ?? 0) + ($l['voyage'] ?? 0) + ($l['repas'] ?? 0) + ($l['hebergement'] ?? 0);
         $lines[] = $l;
     }
