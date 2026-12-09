@@ -85,7 +85,7 @@ function view_offer_sheet(array $o): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title><?= e($o['title']) ?> – fiche CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/<?= e($o['slug']) ?>/">Retour à la fiche</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><nav class="sheet-bar" aria-label="Fiche"><a href="/spectacles/<?= e($o['slug']) ?>/">Retour à la fiche</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
 <article class="sheet">
   <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p><?= e(site_cats($o['categories'], 6)) ?></p></header>
   <div class="sheet-top"><div class="sheet-visual"><?= $visual ?><?php if (!$imgs || offer_is_illustration($o)): ?><span class="credit">Visuel d'illustration</span><?php endif; ?></div>
@@ -94,7 +94,7 @@ function view_offer_sheet(array $o): void {
   <?php if (!empty($x['besoins'])): ?><div class="sheet-box"><h2>Besoins techniques</h2><div class="prose"><?= md((string)$x['besoins']) ?></div></div><?php endif; ?>
   <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', $url)) ?><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></div>
     <div class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></div></footer>
-</article></body></html><?php
+</article></main></body></html><?php
 }
 
 /** Fiche fournisseur à remettre aux services achats et comptables des collectivités (imprimable en PDF). */
@@ -107,7 +107,7 @@ function view_supplier_sheet(): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Fiche fournisseur – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/collectivites/">Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><nav class="sheet-bar" aria-label="Fiche"><a href="/collectivites/">Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
 <article class="sheet">
   <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p>Fiche fournisseur</p></header>
   <h1><?= e($c['raisonSociale']) ?></h1>
@@ -126,7 +126,7 @@ function view_supplier_sheet(): void {
   <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><ul class="prose"><?= $docs ?></ul><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
   <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></div>
     <div class="small">Fiche mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></div></footer>
-</article></body></html><?php
+</article></main></body></html><?php
 }
 
 /** Catalogue imprimable de tous les spectacles (plaquette à envoyer ou imprimer). */
@@ -136,7 +136,7 @@ function view_catalogue_sheet(): void {
     header('X-Robots-Tag: noindex');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Catalogue des spectacles – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
-<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/">Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<body class="sheet-page"><nav class="sheet-bar" aria-label="Catalogue"><a href="/spectacles/">Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
 <article class="sheet sheet-cover">
   <img src="/assets/img/embleme-or.png" alt="" width="120">
   <h1>Catalogue des spectacles <?= e(date('Y')) ?></h1>
@@ -151,7 +151,7 @@ function view_catalogue_sheet(): void {
     <?php if ($facts): ?><ul class="sheet-facts"><?php foreach ($facts as [$ic, $k, $v]): ?><li><small><?= e($k) ?></small><?= e($v) ?></li><?php endforeach; ?></ul><?php endif; ?>
     <p class="small">Fiche complète : <?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></p></div></section>
 <?php endforeach; ?></article>
-<?php endforeach; ?></body></html><?php
+<?php endforeach; ?></main></body></html><?php
 }
 
 function site_all_urls(): array {

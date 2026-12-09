@@ -212,7 +212,7 @@ function block_gallery(array $b): string {
     $imgs = array_slice(array_values(array_unique($imgs)), 0, 12);
     if (!$imgs) return '';
     $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . '<div class="gallery">';
-    foreach ($imgs as $s) $h .= '<a href="' . e($s) . '" class="g-item" data-lightbox>' . img_tag($s, '') . '</a>';
+    foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" class="g-item" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . '">' . img_tag($s, '') . '</a>';
     return $h . '</div></div></section>';
 }
 
@@ -254,7 +254,7 @@ function block_contact(array $b): string {
     elseif ($sujet === 'feux') $fields .= $f('org', 'Commune ou organisme', 'text', false, ' maxlength="160"') . $f('date', 'Date envisagée', 'date') . $f('lieu', 'Commune du tir', 'text', false, ' maxlength="120"') . $f('budget', 'Budget envisagé', 'text', false, ' maxlength="60"');
     elseif ($sujet === 'costumes') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Date d\'utilisation', 'date') . $f('lieu', 'Ville', 'text', false, ' maxlength="120"');
     else $fields .= $f('org', 'Structure (commune, association, entreprise…)', 'text', false, ' maxlength="160"') . $f('date', 'Date de l\'événement', 'date') . $f('lieu', 'Commune', 'text', false, ' maxlength="120"');
-    $aside = '<aside class="contact-aside"><h3>Nous joindre</h3>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 18) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 18) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
+    $aside = '<aside class="contact-aside"><h2 class="h3">Nous joindre</h2>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 18) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 18) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
     return '<section class="sec" id="' . ($sujet === 'compagnie' ? 'confier' : 'demande') . '"><div class="wrap contact-grid"><div>' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
         . '<form class="form" method="post" action="/api/contact" data-form="contact" novalidate><input type="hidden" name="sujet" value="' . e($sujet) . '"><input type="hidden" name="token" value="' . e(site_form_token()) . '">'
         . '<div class="hp" aria-hidden="true"><label>Ne pas remplir<input name="site_web" tabindex="-1" autocomplete="off"></label></div>'
@@ -269,14 +269,14 @@ function block_legal(array $b): string {
 
 function legal_mentions(): string {
     $c = site_company(); $k = site_contact(); $S = site_settings();
-    return md("### Éditeur du site\n{$c['forme']} {$c['raisonSociale']}, société de production et de diffusion de spectacles vivants\nSiège : {$c['adresse']}, {$c['cp']} {$c['ville']}\nSIRET {$c['siret']} – RCS {$c['rcs']} – code APE {$c['ape']}\nCapital social : " . ($S['capitalSocial'] ?: '[[à compléter : montant]]') . "\n"
+    return md("## Éditeur du site\n{$c['forme']} {$c['raisonSociale']}, société de production et de diffusion de spectacles vivants\nSiège : {$c['adresse']}, {$c['cp']} {$c['ville']}\nSIRET {$c['siret']} – RCS {$c['rcs']} – code APE {$c['ape']}\nCapital social : " . ($S['capitalSocial'] ?: '[[à compléter : montant]]') . "\n"
         . "Téléphone : " . ($k['telephone'] ?: '[[à compléter]]') . " – e-mail : [{$k['email']}](mailto:{$k['email']})\n\n"
-        . "### Licences d'entrepreneur de spectacles vivants\nCatégorie 2 (producteur) : {$c['licence2']}\nCatégorie 3 (diffuseur) : {$c['licence3']}\n\n"
-        . "### Directeur de la publication\n{$c['president']}, président\n\n"
-        . "### Hébergement\n{$S['hebergeur']}\n\n"
-        . "### Propriété intellectuelle\nLes textes, logos et visuels du site appartiennent à CREANYX ou aux compagnies et photographes qui les ont confiés. Toute reproduction sans autorisation est interdite. Les visuels marqués « visuel d'illustration » sont des créations graphiques qui ne représentent pas les artistes réels.\n\n"
-        . "### Données personnelles et cookies\nVoir la [politique de confidentialité](/confidentialite/). Ce site ne dépose aucun cookie."
-        . ($S['mediateur'] ? "\n\n### Médiation de la consommation\n{$S['mediateur']}" : ''));
+        . "## Licences d'entrepreneur de spectacles vivants\nCatégorie 2 (producteur) : {$c['licence2']}\nCatégorie 3 (diffuseur) : {$c['licence3']}\n\n"
+        . "## Directeur de la publication\n{$c['president']}, président\n\n"
+        . "## Hébergement\n{$S['hebergeur']}\n\n"
+        . "## Propriété intellectuelle\nLes textes, logos et visuels du site appartiennent à CREANYX ou aux compagnies et photographes qui les ont confiés. Toute reproduction sans autorisation est interdite. Les visuels marqués « visuel d'illustration » sont des créations graphiques qui ne représentent pas les artistes réels.\n\n"
+        . "## Données personnelles et cookies\nVoir la [politique de confidentialité](/confidentialite/). Ce site ne dépose aucun cookie."
+        . ($S['mediateur'] ? "\n\n## Médiation de la consommation\n{$S['mediateur']}" : ''));
 }
 
 // Date de la dernière modification du texte ci-dessous : à changer à chaque modification.
@@ -284,13 +284,13 @@ const PRIVACY_UPDATED = '2026-12-09';
 function legal_privacy(): string {
     $c = site_company(); $k = site_contact();
     return md("Cette politique explique quelles données le site creanyx.fr recueille, pourquoi, et comment exercer vos droits. Le responsable du traitement est {$c['forme']} {$c['raisonSociale']}, {$c['adresse']}, {$c['cp']} {$c['ville']}.\n\n"
-        . "### Données recueillies\n- **Créateur de devis** : spectacles choisis, date, commune, nombre de représentations, type de structure, puis nom, structure, e-mail, téléphone et message si vous envoyez la demande.\n- **Formulaires de contact** : nom, e-mail, téléphone (facultatif), structure, message et informations sur votre projet.\n- **Ma sélection** : la liste des spectacles mis de côté reste dans votre navigateur ; elle n'est pas envoyée au site.\n\n"
-        . "### Finalités et base légale\nVos données servent à répondre à votre demande, établir un devis puis, le cas échéant, un contrat (mesures précontractuelles et exécution du contrat). Elles ne sont ni vendues ni cédées. Nous pouvons vous recontacter au sujet de votre demande ou d'une prestation similaire, ce que vous pouvez refuser à tout moment.\n\n"
-        . "### Durée de conservation\nDemandes sans suite : 3 ans à compter du dernier échange. Clients : durée de la relation, puis durées légales de conservation des contrats et pièces comptables (10 ans).\n\n"
-        . "### Mesure d'audience sans cookie\nLe site compte les pages vues par jour et le site d'origine de la visite (par exemple un moteur de recherche). Il ne dépose aucun cookie, ne conserve pas votre adresse IP et ne permet pas de vous identifier. Pour limiter les envois abusifs de formulaires, une empreinte non réversible de votre adresse IP est conservée 24 heures au plus.\n\n"
-        . "### Contenus externes\nLes vidéos YouTube ou Vimeo ne sont chargées que si vous cliquez sur « Lire la vidéo ». Ces services peuvent alors déposer des cookies selon leurs propres règles. La liste des communes du créateur de devis provient des données publiques de l'État (annuaire de l'administration, INSEE), conservées sur notre serveur ; en secours, notre serveur peut interroger l'API Géo (geo.api.gouv.fr), sans lui transmettre votre adresse IP.\n\n"
-        . "### Destinataires et hébergement\nLes données sont traitées par CREANYX seule et hébergées chez notre hébergeur, dans l'Union européenne [[à compléter : vérifier la localisation du serveur dans hPanel]]. Les e-mails transitent par notre messagerie professionnelle.\n\n"
-        . "### Vos droits\nVous pouvez accéder à vos données, les rectifier, les effacer, en limiter le traitement, vous opposer à leur utilisation ou en demander la portabilité en écrivant à [{$k['email']}](mailto:{$k['email']}). Vous pouvez aussi saisir la CNIL (www.cnil.fr).\n\n"
+        . "## Données recueillies\n- **Créateur de devis** : spectacles choisis, date, commune, nombre de représentations, type de structure, puis nom, structure, e-mail, téléphone et message si vous envoyez la demande.\n- **Formulaires de contact** : nom, e-mail, téléphone (facultatif), structure, message et informations sur votre projet.\n- **Ma sélection** : la liste des spectacles mis de côté reste dans votre navigateur ; elle n'est pas envoyée au site.\n\n"
+        . "## Finalités et base légale\nVos données servent à répondre à votre demande, établir un devis puis, le cas échéant, un contrat (mesures précontractuelles et exécution du contrat). Elles ne sont ni vendues ni cédées. Nous pouvons vous recontacter au sujet de votre demande ou d'une prestation similaire, ce que vous pouvez refuser à tout moment.\n\n"
+        . "## Durée de conservation\nDemandes sans suite : 3 ans à compter du dernier échange. Clients : durée de la relation, puis durées légales de conservation des contrats et pièces comptables (10 ans).\n\n"
+        . "## Mesure d'audience sans cookie\nLe site compte les pages vues par jour et le site d'origine de la visite (par exemple un moteur de recherche). Il ne dépose aucun cookie, ne conserve pas votre adresse IP et ne permet pas de vous identifier. Pour limiter les envois abusifs de formulaires, une empreinte non réversible de votre adresse IP est conservée 24 heures au plus.\n\n"
+        . "## Contenus externes\nLes vidéos YouTube ou Vimeo ne sont chargées que si vous cliquez sur « Lire la vidéo ». Ces services peuvent alors déposer des cookies selon leurs propres règles. La liste des communes du créateur de devis provient des données publiques de l'État (annuaire de l'administration, INSEE), conservées sur notre serveur ; en secours, notre serveur peut interroger l'API Géo (geo.api.gouv.fr), sans lui transmettre votre adresse IP.\n\n"
+        . "## Destinataires et hébergement\nLes données sont traitées par CREANYX seule et hébergées chez notre hébergeur, dans l'Union européenne [[à compléter : vérifier la localisation du serveur dans hPanel]]. Les e-mails transitent par notre messagerie professionnelle.\n\n"
+        . "## Vos droits\nVous pouvez accéder à vos données, les rectifier, les effacer, en limiter le traitement, vous opposer à leur utilisation ou en demander la portabilité en écrivant à [{$k['email']}](mailto:{$k['email']}). Vous pouvez aussi saisir la CNIL (www.cnil.fr).\n\n"
         . "Dernière mise à jour : " . date_fr_long(PRIVACY_UPDATED) . '.');
 }
 function date_fr_long(string $ymd): string {

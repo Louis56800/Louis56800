@@ -57,7 +57,7 @@ function md(string $s, bool $inline = false): string {
             if ($list) { $html .= '<ul class="list">' . implode('', array_map(fn($l) => '<li>' . $fmt($l) . '</li>', $list)) . '</ul>'; $list = []; }
         };
         foreach ($lines as $l) {
-            if (preg_match('/^#{2,4}\s+(.+)$/u', $l, $m)) { $flush(); $html .= '<h3>' . $fmt($m[1]) . '</h3>'; }
+            if (preg_match('/^(#{2,4})\s+(.+)$/u', $l, $m)) { $flush(); $t = 'h' . strlen($m[1]); $html .= "<$t>" . $fmt($m[2]) . "</$t>"; }
             elseif (preg_match('/^[-•▸]\s+(.+)$/u', $l, $m)) { if ($buf) { $tmp = $list; $list = []; $flush(); $list = $tmp; } $list[] = $m[1]; }
             else { if ($list) $flush(); $buf[] = $l; }
         }
@@ -195,6 +195,7 @@ function render_page(array $page, array $opt = []): void {
     $body = '';
     foreach ($page['blocks'] as $i => $b) if (empty($b['hidden'])) $body .= render_block($b, $i, $page);
     $title = site_vars($page['title']);
+    if (!str_contains($body, '<h1')) $body = '<section class="sec page-head"><div class="wrap narrow prose"><h1>' . e($title) . '</h1></div></section>' . $body; // une page sans titre principal (pages légales) en reçoit un
     $docTitle = ($page['slug'] === 'accueil' ? 'CREANYX – ' . $title : $title . ' | CREANYX');
     $og = null;
     foreach ($page['blocks'] as $b) if (!empty($b['image']) && ($og = img_src($b['image']))) break;

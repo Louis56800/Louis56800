@@ -273,33 +273,33 @@ function site_default_pages(): array {
             'blocks' => [['type' => 'legal', 'which' => 'confidentialite']]],
         'cgv' => ['title' => 'Conditions générales de vente', 'group' => 'Pages légales', 'description' => 'Conditions générales de vente des prestations de spectacle CREANYX.',
             'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
-### 1. Objet
+## 1. Objet
 Les présentes conditions s'appliquent aux prestations de spectacle vivant (cession du droit d'exploitation d'un spectacle, animations, feux d'artifice) proposées par la SASU CREANYX. Chaque prestation fait l'objet d'un devis puis d'un contrat de cession signé par les deux parties ; en cas de différence, le contrat prévaut sur les présentes conditions.
 
-### 2. Devis et estimation en ligne
+## 2. Devis et estimation en ligne
 La fourchette affichée par le créateur de devis du site est une estimation indicative. Elle ne vaut pas offre : le devis définitif est établi après vérification de la disponibilité de la date et des conditions techniques d'accueil.
 
-### 3. Prix
+## 3. Prix
 Le prix de cession est forfaitaire. Il comprend les cachets et salaires des artistes et techniciens, les charges sociales afférentes et les frais de production. Les frais de voyage, de repas et d'hébergement (« défraiements ») sont précisés au contrat : inclus, facturés en sus ou pris en charge directement par l'organisateur. {{tva}}
 
-### 4. Paiement
+## 4. Paiement
 Aucun acompte n'est demandé. Le prix est réglé par virement dans un délai de 30 jours après la représentation, sur présentation de la facture. Pour les personnes publiques, la facture est déposée sur Chorus Pro et le règlement intervient par mandat administratif dans le délai global de paiement de 30 jours.
 
 Tout retard de paiement entraîne de plein droit des pénalités et une indemnité forfaitaire pour frais de recouvrement de 40 €, selon les règles applicables à l'organisateur (Code de commerce ou Code de la commande publique).
 
-### 5. Annulation et report
+## 5. Annulation et report
 En cas d'annulation par l'organisateur, hors force majeure, une indemnité forfaitaire est due selon le barème du contrat. Sauf stipulation contraire : aucune indemnité plus de 30 jours avant la représentation ; 50 % du prix entre 30 et 15 jours ; 100 % à moins de 15 jours. Un report dans les 12 mois, convenu par avenant, n'entraîne aucune indemnité.
 
-### 6. Force majeure et intempéries
+## 6. Force majeure et intempéries
 La maladie ou l'accident justifié d'un artiste indispensable, l'annulation par les autorités ou le refus d'autorisation sont assimilés à la force majeure. En plein air, des intempéries rendant la représentation impossible ou dangereuse constituent un cas de force majeure, sauf si une solution de repli couverte permet de la maintenir.
 
-### 7. Obligations de l'organisateur
+## 7. Obligations de l'organisateur
 L'organisateur garantit la conformité du lieu aux règles de sécurité, assure l'accueil du public et déclare le spectacle aux sociétés d'auteurs (SACEM, SACD) dont il acquitte les droits.
 
-### 8. Données personnelles
+## 8. Données personnelles
 Voir la [politique de confidentialité](/confidentialite/).
 
-### 9. Litiges
+## 9. Litiges
 Les présentes conditions sont soumises au droit français. À défaut d'accord amiable, le litige est porté devant les juridictions compétentes du ressort du siège de CREANYX, sous réserve des règles impératives applicables aux consommateurs.
 MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',

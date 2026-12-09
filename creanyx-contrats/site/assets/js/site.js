@@ -31,6 +31,7 @@
       menu.classList.toggle('open', open); burger.setAttribute('aria-expanded', String(open));
       document.body.style.overflow = open ? 'hidden' : '';
     });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { burger.click(); burger.focus(); } });
   }
 
   // ---------- ma sélection

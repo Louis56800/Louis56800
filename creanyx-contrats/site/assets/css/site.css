@@ -119,7 +119,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .sec-intro { color: var(--muted); font-size: 1.08rem; max-width: 46em; margin-bottom: 2.2em; }
 .center .sec-intro { margin-inline: auto; }
 .prose { max-width: 72ch; }
-.prose h3 { margin-top: 1.6em; font-size: 1.55rem; }
+.prose h3, .prose h2:not(.sec-title) { margin-top: 1.6em; font-size: 1.55rem; }
 .prose ul.list { padding-left: 1.2em; margin: 0 0 1em; }
 .prose li { margin-bottom: .35em; }
 .list.check { list-style: none; padding: 0; }
@@ -267,14 +267,16 @@ html:not(.js) .sub { position: static; transform: none; }
 .field.full { margin-top: 16px; }
 .field em { color: var(--red); font-style: normal; }
 .field input, .field textarea, .field select { border: 1.5px solid var(--line); border-radius: 10px; padding: .7em .85em; background: var(--paper); font-weight: 400; min-height: 48px; width: 100%; }
-.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px var(--c-a-207-169-94-25); }
+.field input:focus, .field input:focus-within, .field textarea:focus, .field select:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 3px var(--c-a-207-169-94-25); }
 .field textarea { resize: vertical; }
 .rgpd { font-size: .8rem; color: var(--muted); margin: 14px 0 18px; }
 .form-msg { margin: 14px 0 0; font-weight: 500; }
 .form-msg.ok { color: var(--ok); }
 .form-msg.err { color: var(--red); }
 .contact-aside { background: var(--night); color: var(--on-dark); border-radius: var(--r); padding: 26px; position: sticky; top: 100px; }
-.contact-aside h3 { color: var(--gold-2); }
+.contact-aside h2 { color: var(--gold-2); }
+.h3 { font-size: 1.55rem; }
+.page-head { padding-bottom: 0; }
 .contact-aside a { color: var(--on-dark); text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
 .contact-aside .small { color: var(--on-dark-muted); }
 
@@ -398,14 +400,14 @@ html:not(.js) .sub { position: static; transform: none; }
 .sheet { width: 210mm; min-height: 297mm; margin: 20px auto; background: var(--c-fff); padding: 14mm 15mm; box-shadow: var(--shadow); font-size: 10.5pt; line-height: 1.5; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid var(--gold); padding-bottom: 6mm; margin-bottom: 7mm; }
 .sheet-head img { width: 32mm; }
-.sheet-head p { font-size: 8.5pt; color: var(--gold-3); margin: 0; font-weight: 600; }
+.sheet-head p { font-size: 8.5pt; color: var(--gold-ink); margin: 0; font-weight: 600; }
 .sheet-top { display: grid; grid-template-columns: 78mm 1fr; gap: 8mm; align-items: start; }
 .sheet-visual { position: relative; border-radius: 3mm; overflow: hidden; }
 .sheet-visual img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .sheet h1 { font-size: 26pt; }
 .sheet .lead { color: var(--muted); }
 .sheet-facts { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 5mm; margin: 4mm 0 0; }
-.sheet-facts small { display: block; font-size: 7pt; color: var(--gold-3); font-weight: 600; }
+.sheet-facts small { display: block; font-size: 7pt; color: var(--ink); font-weight: 600; }
 .sheet-text { margin-top: 7mm; columns: 2; column-gap: 8mm; max-width: none; }
 .sheet-text h3 { font-size: 14pt; break-after: avoid; margin-top: .6em; }
 .sheet-box { border: 1px solid var(--line); border-radius: 3mm; padding: 4mm 5mm; margin-top: 6mm; }
@@ -417,7 +419,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .sheet-cover h1 { font-size: 40pt; color: var(--gold); margin: 0; }
 .sheet-cover .lead { color: var(--on-dark); max-width: 130mm; opacity: .85; }
 .sheet-cover .cover-cta { border: 1px solid var(--gold); border-radius: 3mm; padding: 5mm 8mm; }
-.sheet-cat .offer-cats { font-size: 9pt; color: var(--gold-3); margin: 0; }
+.sheet-cat .offer-cats { font-size: 9pt; color: var(--gold-ink); margin: 0; }
 .cat-item { display: grid; grid-template-columns: 60mm 1fr; gap: 7mm; align-items: start; padding: 4mm 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .cat-item:last-child { border-bottom: 0; }
 .cat-item h2 { font-size: 18pt; margin: 1mm 0 2mm; }
