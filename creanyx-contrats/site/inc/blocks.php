@@ -35,7 +35,7 @@ function block_hero(array $b, int $i): string {
         $tiles = '';
         foreach (array_slice($shows, 0, 3) as $k => $o) $tiles .= '<a class="tile t' . $k . '" href="/spectacles/' . e($o['slug']) . '/" tabindex="-1" aria-hidden="true">' . offer_visual($o, 'tile-media', $k > 0) . '<span class="tile-name">' . e($o['title']) . '</span></a>';
         $media = $tiles ? '<div class="hero-mosaic">' . $tiles . '</div>' : '';
-    } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false) . '</div>';
+    } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false, '(max-width: 900px) 100vw, 50vw') . '</div>';
     $h1 = $i === 0 ? 'h1' : 'h2';
     return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . burst_svg('burst') . '<div class="wrap hero-in"><div class="hero-text">'
         . "<$h1>" . md($b['title'], true) . "</$h1>"
@@ -226,7 +226,7 @@ function block_devis(array $b): string {
     $list = [];
     foreach (site_shows() as $o) {
         $imgs = site_offer_images($o);
-        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'img' => $imgs[0] ?? null, 'themes' => $o['categories'], 'duree' => $o['extra']['duree'] ?? ''];
+        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'img' => preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', '$1-160.jpg', $imgs[0] ?? ''), 'themes' => $o['categories'], 'duree' => $o['extra']['duree'] ?? ''];
     }
     $S = site_settings();
     $cfg = ['offers' => $list, 'token' => site_form_token(), 'delai' => $S['delaiReponse']];

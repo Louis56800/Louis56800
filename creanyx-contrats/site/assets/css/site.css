@@ -30,6 +30,7 @@ html, body { overflow-x: clip; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 90px; }
 body { margin: 0; font: 400 17px/1.65 var(--sans); color: var(--ink); background: var(--ivory); text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
 img, svg { max-width: 100%; display: block; }
+img { height: auto; }
 a { color: var(--gold-ink); text-underline-offset: 3px; }
 a:hover { color: var(--gold-3); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.12; margin: 0 0 .5em; letter-spacing: .005em; color: inherit; }
@@ -305,6 +306,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .box-gold p { color: var(--on-dark-muted); font-size: .95rem; }
 
 /* créateur de devis */
+.js .devis { min-height: 100vh; } /* le devis se construit en JavaScript : place réservée, pas de saut du pied de page */
 .devis { display: grid; grid-template-columns: 1fr 380px; gap: 34px; align-items: start; }
 .devis-steps { display: grid; gap: 18px; }
 .d-step { background: var(--c-fff); border: 1px solid var(--line); border-radius: var(--r); padding: clamp(18px, 3vw, 28px); }

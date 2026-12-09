@@ -44,7 +44,7 @@ function view_offer(array $o): void {
     $sim = implode('', array_map(fn($s) => offer_card($s), array_slice($similar, 0, 3)));
     $besoins = trim((string)($x['besoins'] ?? ''));
     $accroche = trim((string)($x['accroche'] ?? ''));
-    $mainVisual = $imgs ? '<figure class="offer-visual">' . img_tag($imgs[0], $o['title'], '', false) . ($illus ? '<figcaption class="credit">Visuel d\'illustration</figcaption>' : '') . '</figure>'
+    $mainVisual = $imgs ? '<figure class="offer-visual">' . img_tag($imgs[0], $o['title'], '', false, '(max-width: 900px) 100vw, 50vw') . ($illus ? '<figcaption class="credit">Visuel d\'illustration</figcaption>' : '') . '</figure>'
         : '<figure class="offer-visual is-poster">' . poster_svg($o) . '<figcaption class="credit">Visuel d\'illustration</figcaption></figure>';
     $body = '<nav class="crumbs wrap" aria-label="Fil d\'Ariane"><a href="/">Accueil</a> › <a href="/spectacles/">Spectacles</a> › <span>' . e($o['title']) . '</span></nav>'
         . '<section class="offer-hero"><div class="wrap offer-grid">' . $mainVisual

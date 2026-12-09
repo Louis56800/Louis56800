@@ -81,7 +81,12 @@ function img_src(string $ref): ?string {
 }
 function img_tag(?string $src, string $alt, string $class = '', bool $lazy = true, string $sizes = ''): string {
     if (!$src) return '';
-    return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . ($class ? ' class="' . $class . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
+    $dim = '';
+    if (preg_match('~^/media/([a-f0-9]{16})\.jpg$~', $src, $m) && ($i = @getimagesize(site_media_dir() . "/$m[1].jpg"))) {
+        $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"';
+        if ($i[0] > 960) $dim .= ' srcset="/media/' . $m[1] . '-800.jpg 800w, ' . e($src) . ' ' . $i[0] . 'w" sizes="' . e($sizes ?: '(max-width: 700px) 100vw, 420px') . '"';
+    }
+    return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
 }
 
 /** Pictogrammes (traits simples, couleur du texte). */

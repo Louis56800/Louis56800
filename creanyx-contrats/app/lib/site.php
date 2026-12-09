@@ -509,6 +509,17 @@ function site_offer_images(array $o): array {
     return array_values(array_unique($out));
 }
 
+/** Chemin de la variante réduite (160 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
+function site_media_small(string $name, int $w = 800): ?string {
+    $src = site_media_dir() . "/$name"; $dst = substr($src, 0, -4) . "-$w.jpg";
+    if (is_file($dst)) return $dst;
+    $i = @getimagesize($src);
+    if (!$i || $i[0] <= $w * 1.2 || !($img = @imagecreatefromjpeg($src))) return null;
+    $r = imagescale($img, $w); imageinterlace($r, true);
+    $tmp = "$dst." . getmypid(); imagejpeg($r, $tmp, 78); rename($tmp, $dst); // écriture atomique si deux visiteurs arrivent ensemble
+    return $dst;
+}
+
 /** Image envoyée depuis l'outil (photos réelles d'une compagnie, visuels de page). */
 function site_media_upload(string $b64): string {
     $data = base64_decode(preg_replace('~^data:image/\w+;base64,~', '', $b64), true);
