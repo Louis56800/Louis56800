@@ -144,7 +144,7 @@ La base de données et les archives sont conservées, car elles se trouvent hors
 
 Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est pas décidée.
 
-**1. Préproduction (sans risque)** : hPanel → Domaines → **Sous-domaines** → créer `preprod.creanyx.fr`. Dans son dossier, importer et extraire `creanyx-site.zip`, puis copier `config.example.php` en `config.php` en remplaçant `VOTRE_COMPTE` (chemin affiché dans le Gestionnaire de fichiers). La préproduction utilise la même base que l'outil et n'est jamais indexée par Google (`noindex`, `robots.txt` fermé).
+**1. Préproduction (sans risque)** : hPanel → Domaines → **Sous-domaines** → créer `preprod.creanyx.fr` avec le dossier proposé (`public_html/preprod`), puis activer son SSL (hPanel → Sécurité → SSL). Dans ce dossier, importer et extraire `creanyx-site.zip`. Le site trouve seul l'outil dans `public_html/contrat` et n'est jamais indexé par Google (adresse en `preprod.`). `config.php` (modèle `config.example.php`) ne sert que si le dossier du sous-domaine est ailleurs.
 
 **2. Vérifications sur la préproduction** :
 - créer un devis de test et un message de contact : l'e-mail arrive et la demande apparaît dans **Commercial → Demandes** ;
