@@ -100,6 +100,7 @@ try {
     // Adresse canonique : toujours avec la barre finale.
     if ($route !== '' && !str_ends_with($path, '/') && !str_contains($route, '.')) site_redirect('/' . $route . '/' . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : ''));
 
+    if ($route === 'spectacles/catalogue') { site_hit('/spectacles/catalogue/'); view_catalogue_sheet(); exit; }
     if (preg_match('~^spectacles/([a-z0-9-]+)(/fiche)?$~', $route, $m)) {
         $o = site_offer_by_slug($m[1]);
         if (!$o || !$o['visible'] || $o['kind'] === 'costumes' || $o['kind'] === 'pyrotechnie') site_redirect('/spectacles/');
@@ -107,6 +108,7 @@ try {
         empty($m[2]) ? view_offer($o) : view_offer_sheet($o);
         exit;
     }
+    if ($route === 'fiche-fournisseur') { site_hit('/fiche-fournisseur/'); view_supplier_sheet(); exit; }
     if ($route === 'plan-du-site') { site_hit('/plan-du-site/'); view_plan(); exit; }
 
     $slug = $route === '' ? 'accueil' : $route;

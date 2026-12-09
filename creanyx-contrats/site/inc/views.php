@@ -97,6 +97,63 @@ function view_offer_sheet(array $o): void {
 </article></body></html><?php
 }
 
+/** Fiche fournisseur à remettre aux services achats et comptables des collectivités (imprimable en PDF). */
+function view_supplier_sheet(): void {
+    $c = site_company(); $k = site_contact(); $S = site_settings();
+    $row = fn($label, $v) => '<li><small>' . e($label) . '</small>' . $v . '</li>';
+    $docs = '';
+    foreach (['Licences d\'entrepreneur de spectacles L2 et L3', 'Extrait Kbis', 'Attestation d\'assurance responsabilité civile', 'Attestation de vigilance URSSAF (moins de 6 mois)', 'Relevé d\'identité bancaire'] as $d) $docs .= '<li>' . e($d) . '</li>';
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex');
+    ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Fiche fournisseur – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
+<body class="sheet-page"><div class="sheet-bar"><a href="/collectivites/">← Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<article class="sheet">
+  <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p>Fiche fournisseur</p></header>
+  <h1><?= e($c['raisonSociale']) ?></h1>
+  <p class="lead">Production et diffusion de spectacles vivants – à remettre au service achats ou comptabilité pour créer CREANYX comme fournisseur.</p>
+  <div class="sheet-box"><h2>Identité</h2><ul class="sheet-facts">
+    <?= $row('Raison sociale', e($c['forme'] . ' ' . $c['raisonSociale'])) ?><?= $row('Siège', e($c['adresse'] . ', ' . $c['cp'] . ' ' . $c['ville'])) ?>
+    <?= $row('SIRET (identifiant Chorus Pro)', e($c['siret'])) ?><?= $row('RCS · code APE', e($c['rcs'] . ' · ' . $c['ape'] . ' (arts du spectacle vivant)')) ?>
+    <?= $row('Représentant légal', e($c['president'] . ', président')) ?><?= $row('TVA', e($c['mentionTVA'])) ?>
+    <?= $row('Licence L2 (producteur)', e($c['licence2'])) ?><?= $row('Licence L3 (diffuseur)', e($c['licence3'])) ?>
+  </ul></div>
+  <div class="sheet-box"><h2>Contact</h2><ul class="sheet-facts">
+    <?= $row('E-mail', e($k['email'])) ?><?= $row('Téléphone', $k['telephone'] ? e($k['telephone']) : md('[[à compléter]]', true)) ?>
+    <?= $row('Site', e(preg_replace('~^https?://~', '', site_url('/')))) ?><?= $row('Délai de réponse', e($S['delaiReponse'])) ?>
+  </ul></div>
+  <div class="sheet-box"><h2>Facturation et paiement</h2><div class="prose"><?= md("- **Aucun acompte** demandé.\n- Collectivités : facture déposée sur **Chorus Pro** (indiquez-nous le code service et le numéro d'engagement), paiement par mandat administratif dans le délai global de 30 jours.\n- Autres clients : virement à 30 jours après la représentation, sur facture.\n- Un contrat de cession est signé pour chaque date, en ligne et en deux minutes.") ?></div></div>
+  <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><ul class="prose"><?= $docs ?></ul><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
+  <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></div>
+    <div class="small">Fiche mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></div></footer>
+</article></body></html><?php
+}
+
+/** Catalogue imprimable de tous les spectacles (plaquette à envoyer ou imprimer). */
+function view_catalogue_sheet(): void {
+    $c = site_contact(); $co = site_company(); $shows = site_shows();
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex');
+    ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Catalogue des spectacles – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
+<body class="sheet-page"><div class="sheet-bar"><a href="/spectacles/">← Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></div>
+<article class="sheet sheet-cover">
+  <img src="/assets/img/embleme-or.png" alt="" width="120">
+  <p class="kicker">Catalogue <?= e(date('Y')) ?></p><h1>Spectacles vivants</h1>
+  <p class="lead"><?= count($shows) ?> spectacles pour vos fêtes, saisons culturelles et événements : déambulations, scène, musique, magie, cirque. Un seul contrat, des artistes déclarés, une facture Chorus Pro pour les collectivités.</p>
+  <p class="cover-cta">Votre estimation en deux minutes<br><strong><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></strong><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></p>
+  <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> · <?= e($co['ville']) ?> · Licences L2 <?= e($co['licence2']) ?> · L3 <?= e($co['licence3']) ?></p>
+</article>
+<?php foreach (array_chunk($shows, 4) as $chunk): ?><article class="sheet sheet-cat">
+<?php foreach ($chunk as $o): $imgs = site_offer_images($o); $facts = array_slice(offer_facts($o), 0, 4); ?>
+  <section class="cat-item"><div class="sheet-visual"><?= $imgs ? '<img src="' . e($imgs[0]) . '" alt="">' : poster_svg($o) ?><?php if (!$imgs || offer_is_illustration($o)): ?><span class="credit">Visuel d'illustration</span><?php endif; ?></div>
+    <div><p class="kicker"><?= e(implode(' · ', $o['categories'])) ?></p><h2><?= e($o['title']) ?></h2><p><?= e(offer_accroche($o, 260)) ?></p>
+    <?php if ($facts): ?><ul class="sheet-facts"><?php foreach ($facts as [$ic, $k, $v]): ?><li><small><?= e($k) ?></small><?= e($v) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    <p class="small">Fiche complète : <?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></p></div></section>
+<?php endforeach; ?></article>
+<?php endforeach; ?></body></html><?php
+}
+
 function site_all_urls(): array {
     $u = [];
     foreach (site_pages_all() as $p) {

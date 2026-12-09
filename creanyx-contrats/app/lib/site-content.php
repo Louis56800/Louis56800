@@ -50,7 +50,7 @@ function site_default_pages(): array {
         'spectacles' => ['title' => 'Spectacles et animations pour vos événements', 'group' => 'Spectacles et événements',
             'description' => 'Catalogue de spectacles clés en main pour communes, comités des fêtes, CSE et entreprises : déambulations, magie, cirque, contes, Noël, spectacles de feu. Devis immédiat partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Spectacles et événements', 'title' => 'Des spectacles clés en main, partout en France', 'text' => 'Choisissez, créez votre devis en deux minutes : contrats, sécurité et démarches sont pour nous.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
+                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Spectacles et événements', 'title' => 'Des spectacles clés en main, partout en France', 'text' => 'Choisissez, créez votre devis en deux minutes : contrats, sécurité et démarches sont pour nous.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Catalogue à imprimer (PDF)', '/spectacles/catalogue/', true)]],
                 ['type' => 'offers', 'title' => 'Le catalogue', 'intro' => '', 'theme' => '', 'limit' => '', 'filters' => true, 'une' => false],
                 ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'items' => [
                     ['title' => 'Fêtes d\'été et 14 juillet', 'text' => 'Animations de jour, spectacles du soir et feu d\'artifice : le programme complet de votre fête.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => ''],
@@ -217,7 +217,7 @@ function site_default_pages(): array {
                     ['icon' => 'paie', 'title' => 'Mandat administratif', 'text' => 'Paiement à 30 jours après la représentation, aucun acompte.'],
                     ['icon' => 'licence', 'title' => 'Pièces administratives', 'text' => 'Licences, Kbis, attestation d\'assurance et attestation de vigilance URSSAF sur simple demande.'],
                 ]],
-                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'align' => 'gauche', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché."],
+                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'align' => 'gauche', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
                 site_guarantees(),
                 ['type' => 'clients', 'title' => 'Des communes nous font confiance', 'names' => ''],
             ]],

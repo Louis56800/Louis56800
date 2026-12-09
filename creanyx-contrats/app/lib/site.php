@@ -42,6 +42,7 @@ const SITE_DEFAULTS = [
     'kmTarif' => '', 'coefRoute' => 1.25, 'repasPrix' => '', 'repasParJour' => 2, 'nuitPrix' => '',
     'seuilNuitKm' => 250, 'margePct' => 15, 'delaiReponse' => '48 heures', 'relanceDemandesH' => 48,
     'commissionProduction' => 10, 'costumesPrixDes' => '', 'costumesNbReferences' => '300',
+    'capitalSocial' => '',
     'hebergeur' => 'Hostinger International Ltd – 61 Lordou Vironos Street, 6023 Larnaca, Chypre – www.hostinger.fr',
     'mediateur' => '', 'noindex' => false,
 ];
