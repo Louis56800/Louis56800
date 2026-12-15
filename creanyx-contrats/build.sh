@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 OUT=${OUT:-dist}
+# Refuse de construire si un fichier PHP ne se compile pas (une erreur de syntaxe casse tout l'outil).
+for f in $(find app site -name '*.php'); do php -l "$f" >/dev/null || { echo "Erreur de syntaxe : $f" >&2; exit 1; }; done
 SLUG=${ADMIN_SLUG:-espace-$(php -r 'echo bin2hex(random_bytes(6));')}
 CODE=${SETUP_CODE:-$(php -r '$a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";$s="";for($i=0;$i<12;$i++)$s.=$a[random_int(0,strlen($a)-1)];echo substr($s,0,4)."-".substr($s,4,4)."-".substr($s,8);')}
 
