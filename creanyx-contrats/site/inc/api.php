@@ -61,6 +61,10 @@ function site_api(string $action): void {
     api_same_origin();
     $in = api_input();
 
+    if ($action === 'livraison') {
+        $q = site_gear_quote((string)($in['commune'] ?? ''), !empty($in['technicien']));
+        api_out($q ? ['ok' => true, 'livraison' => $q] : ['ok' => false, 'error' => 'Commune introuvable.'], $q ? 200 : 400);
+    }
     if ($action === 'estimation') api_out(['ok' => true, 'estimation' => site_estimate($in)]);
 
     if ($action === 'demande') {

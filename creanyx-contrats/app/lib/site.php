@@ -39,6 +39,8 @@ const SITE_DEFAULTS = [
     'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => '',
     'baseNom' => 'Ploërmel', 'baseLat' => 47.9317, 'baseLon' => -2.3976,   // siège (départ par défaut des trajets)
     'depotNom' => 'Angerville',                                            // dépôt des costumes
+    'depotCommune' => '91016',                                             // code INSEE du dépôt (départ des livraisons de matériel)
+    'livraisonKm' => 0.5, 'livraisonMin' => 30,                            // livraison de matériel : € par km parcouru, minimum
     'kmTarif' => '', 'coefRoute' => 1.25, 'repasPrix' => '', 'repasParJour' => 2, 'nuitPrix' => '',
     'seuilNuitKm' => 250, 'margePct' => 15, 'delaiReponse' => '48 heures', 'relanceDemandesH' => 48,
     'commissionProduction' => 10, 'costumesPrixDes' => '100', 'costumesNbReferences' => '300',
@@ -89,7 +91,7 @@ const SITE_OFFER_FIELDS = [
     'prix1' => 'n', 'prixRepSupp' => 'n', 'prixJourSupp' => 'n', 'tva' => 'n', 'personnes' => 'n', 'vehicules' => 'n',
     'villeDepart' => 120, 'villeDepartCode' => 5, 'villeDepartLat' => 'n', 'villeDepartLon' => 'n', 'siteStatus' => 20, 'visuel' => 20, 'aLaUne' => 'b', 'video' => 300,
     // Matériel à louer : famille, prix publics (affichés), caractéristiques (une par ligne).
-    'famille' => 20, 'prixJour' => 'n', 'prixSemaine' => 'n', 'caution' => 'n', 'caracteristiques' => 2000,
+    'famille' => 20, 'prixJour' => 'n', 'prixWeekend' => 'n', 'prixSemaine' => 'n', 'caution' => 'n', 'caracteristiques' => 2000,
 ];
 
 const SITE_GEAR_FAMILIES = ['son' => 'Son', 'lumiere' => 'Lumière', 'scene' => 'Scène', 'effets' => 'Effets'];
@@ -114,6 +116,60 @@ function site_seed_gear(PDO $db): void {
     $q = $db->prepare("INSERT INTO offers(id, source, kind, title, categories, summary, images, extra, sort, updated_at) VALUES(?, 'manuel', 'materiel', ?, '[\"Son\"]', ?, ?, ?, ?, ?)");
     foreach ($items as $k => [$t, $slug, $acc, $jour, $sem, $car, $im])
         $q->execute([uuid4(), $t, $acc, json_encode($im, JSON_UNESCAPED_SLASHES), json_encode(['slug' => $slug, 'famille' => 'son', 'accroche' => $acc, 'prixJour' => $jour, 'prixSemaine' => $sem, 'caracteristiques' => $car, 'visuel' => $im ? 'photo' : ''], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 100 + $k, now()]);
+}
+
+/** Migration v10 : le prix de base du matériel passe au week-end ; cautions ; matériel lumière. Ne touche pas aux valeurs déjà saisies. */
+function site_gear_v10(PDO $db): void {
+    $up = $db->prepare('UPDATE offers SET extra = ? WHERE id = ?');
+    $slugs = [];
+    foreach ($db->query("SELECT id, extra FROM offers WHERE kind = 'materiel'")->fetchAll() as $r) {
+        $x = json_decode($r['extra'] ?: '{}', true) ?: [];
+        $slugs[] = $x['slug'] ?? '';
+        $j = site_num($x['prixJour'] ?? null);
+        if (site_num($x['prixWeekend'] ?? null) === null && $j) { $w = $j * 1.5; $x['prixWeekend'] = $w < 20 ? ceil($w) : ceil($w / 5) * 5; }
+        $w = site_num($x['prixWeekend'] ?? null);
+        if ($w && site_num($x['prixSemaine'] ?? null) === null) $x['prixSemaine'] = 2 * $w;
+        if ($w && site_num($x['caution'] ?? null) === null) $x['caution'] = max(50, ceil(8 * $w / 10) * 10);
+        $up->execute([json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $r['id']]);
+    }
+    $items = [ // titre, slug, accroche, prix week-end, caution
+        ['Projecteur PAR LED', 'projecteur-par-led', 'Couleurs vives pour éclairer une scène, une façade ou une salle.', 15, 120],
+        ['Barre LED', 'barre-led', 'Une rampe de couleurs pour un fond de scène ou une piste de danse.', 25, 200],
+        ['Lyre motorisée', 'lyre-motorisee', 'Faisceau mobile et effets pour une soirée ou un concert.', 60, 480],
+        ['Interface DMX USB', 'interface-dmx-usb', 'Pilotez les projecteurs depuis un ordinateur.', 20, 160],
+        ['Pico projecteur LED', 'pico-projecteur-led', 'Petit projecteur pour souligner un décor, une table ou un objet.', 8, 70],
+    ];
+    $q = $db->prepare("INSERT INTO offers(id, source, kind, title, categories, summary, images, extra, sort, updated_at) VALUES(?, 'manuel', 'materiel', ?, '[\"Lumière\"]', ?, '[]', ?, ?, ?)");
+    foreach ($items as $k => [$t, $slug, $acc, $w, $cau]) if (!in_array($slug, $slugs, true))
+        $q->execute([uuid4(), $t, $acc, json_encode(['slug' => $slug, 'famille' => 'lumiere', 'accroche' => $acc, 'prixWeekend' => $w, 'prixSemaine' => 2 * $w, 'caution' => $cau, 'caracteristiques' => ''], JSON_UNESCAPED_UNICODE), 1100 + $k, now()]);
+}
+
+/** Tarif d'un jour de technicien : 1 cachet (minimum conventionnel du technicien son / lumière, coût employeur). */
+function site_tech_cachet(): float {
+    require_once __DIR__ . '/tarifs.php';
+    $g = tarifs_grille();
+    $h = array_values(array_filter($g['techniciens'], fn($t) => $t['id'] === 'emp1'))[0]['horaire'];
+    return ceil($h * $g['heuresTech'] * tarifs_coefs()['technicien']['cout'] / 5) * 5;
+}
+
+/** Frais de livraison du matériel depuis le dépôt, et d'un technicien (cachet + repas + nuit si loin). */
+function site_gear_quote(string $code, bool $tech): ?array {
+    $S = site_settings();
+    $to = site_commune($code); $from = site_commune((string)$S['depotCommune']);
+    if (!$to || !$from) return null;
+    $d = site_haversine($from['lat'], $from['lon'], $to['lat'], $to['lon']) * (float)($S['coefRoute'] ?: 1.25);
+    $trajets = $tech ? 2 : 4; // sans technicien : livraison puis reprise (2 allers-retours) ; avec : il reste sur place
+    $livr = max((float)$S['livraisonMin'], ceil($trajets * $d * (float)$S['livraisonKm'] / 5) * 5);
+    $out = ['commune' => $to['nom'] . ' (' . $to['dep'] . ')', 'depot' => $from['nom'], 'distance' => (int)round($d), 'livraison' => $livr, 'technicien' => null];
+    if ($tech) {
+        require_once __DIR__ . '/tarifs.php';
+        $def = tarifs_grille()['defraiement'];
+        $repas = (int)$S['repasParJour'] * (site_num($S['repasPrix']) ?? $def['repas']);
+        $nuit = $d > (float)$S['seuilNuitKm'] ? (site_num($S['nuitPrix']) ?? $def['chambre']) : 0;
+        $out['technicien'] = ['cachet' => site_tech_cachet(), 'repas' => round($repas, 2), 'nuit' => round($nuit, 2)];
+    }
+    $out['total'] = $livr + ($tech ? array_sum($out['technicien']) : 0);
+    return $out;
 }
 
 function site_slugify(string $s): string {
@@ -605,7 +661,7 @@ function site_offer_save(string $id, array $in): array {
 /** Ce qui manque à une prestation pour être bien présentée et chiffrée par le créateur de devis. */
 function site_offer_todo(array $o): array {
     $x = $o['extra']; $t = [];
-    if ($o['kind'] === 'materiel') return array_values(array_filter([site_num($x['prixJour'] ?? null) ? null : 'prix à la journée', site_offer_images($o) ? null : 'photo', empty($x['caracteristiques']) ? 'caractéristiques' : null]));
+    if ($o['kind'] === 'materiel') return array_values(array_filter([site_num($x['prixWeekend'] ?? null) ? null : 'prix du week-end', site_offer_images($o) ? null : 'photo', empty($x['caracteristiques']) ? 'caractéristiques' : null]));
     if (!site_num($x['prix1'] ?? null) && !site_num($x['prixDes'] ?? null)) $t[] = 'prix';
     if (!site_num($x['personnes'] ?? null)) $t[] = 'équipe en tournée';
     if (empty($x['villeDepartCode'])) $t[] = 'ville de départ';

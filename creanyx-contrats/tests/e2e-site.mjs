@@ -84,6 +84,15 @@ await pub.fill('[data-devis-form] [name=email]', 'camille@example.org'); await p
 await pub.click('[data-devis-form] button[type=submit]');
 await pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(async () => errs.push('devis: ' + await pub.textContent('.form-msg')));
 step('demande de devis envoyée');
+// location de matériel : prix au week-end, frais de livraison et technicien calculés depuis le dépôt
+await pub.goto(B + 'location-materiel/'); await pub.waitForSelector('.gear-card');
+if (!(await pub.textContent('.gear-price')).includes('Le week-end')) errs.push('matériel : prix du week-end absent');
+await pub.fill('[name=gqCommune]', 'Chartres'); await pub.waitForSelector('#gq-list option', { state: 'attached' });
+await pub.fill('[name=gqCommune]', await pub.$eval('#gq-list option', (o) => o.value));
+await pub.waitForSelector('.gq-total'); const sans = await pub.textContent('.gq-total');
+await pub.check('[name=gqTech]'); await pub.waitForFunction((t) => document.querySelector('.gq-total')?.textContent !== t, sans);
+if (!/cachet/.test(await pub.textContent('.gq-out'))) errs.push('matériel : technicien non chiffré');
+step('location de matériel : livraison et technicien calculés (' + sans.replace(/\s+/g, ' ') + ')');
 // contact
 await pub.goto(B + 'contact/'); await pub.waitForSelector('[data-form=contact]'); await pub.waitForTimeout(4200);
 const cf = pub.locator('[data-form=contact]');

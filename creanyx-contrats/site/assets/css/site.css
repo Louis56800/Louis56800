@@ -167,6 +167,15 @@ html:not(.js) .sub { position: static; transform: none; }
 .gear-price { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: auto 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 .gear-price dt { font-size: .8rem; color: var(--muted); }
 .gear-price dd { margin: 0; font: 700 1.5rem/1.1 var(--serif); color: var(--ink); }
+.gear-quote { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px 40px; margin-top: 40px; padding: 28px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); }
+.gear-quote h3 { margin: 0 0 .4em; }
+.gq-out:empty { display: none; }
+.gq-out { margin-top: 16px; }
+.gq-dist, .gq-note { font-size: .9rem; color: var(--muted); margin: 0 0 8px; }
+.gq-lines { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.gq-lines li { display: flex; justify-content: space-between; gap: 16px; }
+.gq-total { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 700; }
+@media (max-width: 760px) { .gear-quote { grid-template-columns: minmax(0, 1fr); padding: 20px; } }
 .gear-body .btn { align-self: flex-start; }
 /* cinq univers : deux grandes tuiles, puis trois */
 .doors.n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }

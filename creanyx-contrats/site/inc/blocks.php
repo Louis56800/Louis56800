@@ -180,12 +180,18 @@ function block_gear(array $b): string {
             . '<p class="gear-fam">' . e(SITE_GEAR_FAMILIES[$x['famille'] ?? 'son'] ?? 'Son') . '</p><h3>' . e($o['title']) . '</h3>'
             . (!empty($x['accroche']) ? '<p>' . e($x['accroche']) . '</p>' : '')
             . ($specs ? '<details class="gear-specs"><summary>Caractéristiques</summary><ul>' . implode('', array_map(fn($s) => '<li>' . e($s) . '</li>', $specs)) . '</ul></details>' : '')
-            . '<dl class="gear-price">' . (site_num($x['prixJour'] ?? null) ? '<div><dt>La journée</dt><dd>' . $eur($x['prixJour']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
+            . '<dl class="gear-price">' . (site_num($x['prixWeekend'] ?? null) ? '<div><dt>Le week-end</dt><dd>' . $eur($x['prixWeekend']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
             . (site_num($x['prixSemaine'] ?? null) ? '<div><dt>La semaine</dt><dd>' . $eur($x['prixSemaine']) . '</dd></div>' : '')
             . (site_num($x['caution'] ?? null) ? '<div><dt>Caution</dt><dd>' . $eur($x['caution']) . '</dd></div>' : '') . '</dl>'
             . '<a class="btn btn-gold btn-sm" href="/contact/?sujet=son&amp;materiel=' . e($o['slug']) . '#demande">Réserver</a></div></article>';
     }
-    return $h . '</div></div></div></section>';
+    $S = site_settings();
+    $h .= '</div></div><div class="gear-quote" data-gear-quote><div><h3>Livraison et technicien</h3>'
+        . '<p>Calculez les frais depuis notre dépôt près de ' . e($S['depotNom']) . '. Le retrait au dépôt est gratuit.</p></div>'
+        . '<div><label class="field"><span>Commune de l\'événement</span><input type="text" name="gqCommune" list="gq-list" autocomplete="off" placeholder="Nom ou code postal"><datalist id="gq-list"></datalist></label>'
+        . '<div class="checks"><label><input type="checkbox" name="gqTech"> Avec un technicien : installation, régie et démontage</label></div>'
+        . '<div class="gq-out" aria-live="polite"></div></div></div>';
+    return $h . '</div></section>';
 }
 
 function block_themes(array $b): string {

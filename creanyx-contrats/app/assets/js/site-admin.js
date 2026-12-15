@@ -285,7 +285,7 @@ async function viewOfferEditor(id) {
       ${ta('caracteristiques', 'Caractéristiques', 'Une par ligne : puissance, connectique, poids…', 6)}
     </div></div></details>
     <details class="card" open><summary><span class="num">2</span>Prix de location (affichés sur le site)</summary><div class="card-body"><div class="grid">
-      ${inp('prixJour', 'Prix à la journée (€)', '', 'number', 'min="0" step="1"')}
+      ${inp('prixWeekend', 'Prix du week-end (€)', 'Du vendredi au lundi : le prix affiché en premier.', 'number', 'min="0" step="1"')}
       ${inp('prixSemaine', 'Prix à la semaine (€)', 'Vide : non affiché.', 'number', 'min="0" step="1"')}
       ${inp('caution', 'Caution (€)', 'Vide : non affichée.', 'number', 'min="0" step="1"')}
     </div></div></details>` : `    <details class="card" open><summary><span class="num">1</span>Présentation</summary><div class="card-body"><div class="grid">
@@ -404,6 +404,8 @@ function tabSettings(box) {
       ${txt('delaiReponse', 'Délai de réponse annoncé', 'Ex. « 48 heures », « 2 jours ouvrés ».')}
       ${num('relanceDemandesH', 'Rappel sur l\'accueil après (heures)', 'Une demande non traitée au-delà de ce délai passe en « Urgent ».', '1')}
       <p class="note full">Départ par défaut des trajets : ${esc(S.baseNom)} (siège). Chaque fiche peut avoir sa propre ville de départ.</p>
+      ${num('livraisonKm', 'Livraison de matériel : € par km', 'Compté sur tous les trajets depuis le dépôt : 4 sans technicien (livraison puis reprise), 2 avec.')}${num('livraisonMin', 'Livraison de matériel : minimum (€)', '', '1')}
+      ${txt('depotCommune', 'Dépôt du matériel : code INSEE de la commune', 'Point de départ des livraisons (91016 = Angerville).')}
     </div></div></details>
     <details class="card"><summary><span class="num">2</span>Coordonnées et réseaux</summary><div class="card-body"><div class="grid">
       ${txt('telephone', 'Téléphone affiché', '', 'tel')}${txt('email', 'E-mail affiché', `Vide : ${esc(OV.company.email || 'contact@creanyx.fr')}`, 'email')}

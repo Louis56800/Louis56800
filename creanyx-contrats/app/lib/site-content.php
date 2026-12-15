@@ -45,7 +45,7 @@ function site_default_pages(): array {
                     ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
                     ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
                     ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
-                    ['title' => 'Matériel technique', 'text' => 'Son, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
+                    ['title' => 'Matériel technique', 'text' => 'Son, lumière, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
                     ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
                 ]],
                 ['type' => 'steps', 'title' => 'Votre devis en trois étapes', 'intro' => 'Pas de formulaire interminable : la fourchette de prix s\'affiche avant même que vous laissiez vos coordonnées.', 'items' => [
@@ -68,7 +68,7 @@ function site_default_pages(): array {
                 ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'items' => [
                     ['title' => 'Fêtes d\'été et 14 juillet', 'text' => 'Animations de jour, spectacles du soir et feu d\'artifice : le programme complet de votre fête.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => ''],
                     ['title' => 'Création d\'événements', 'text' => 'Un événement imaginé pour vous, avec les artistes et techniciens qu\'il faut.', 'href' => '/creation-evenements/', 'label' => 'En savoir plus', 'image' => ''],
-                    ['title' => 'Location de matériel technique', 'text' => 'Enceintes, consoles et micros pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => ''],
+                    ['title' => 'Location de matériel technique', 'text' => 'Enceintes, micros, consoles et lumière pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => ''],
                 ]],
                 site_guarantees(),
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
@@ -132,35 +132,37 @@ function site_default_pages(): array {
                     ['title' => 'Fête du personnel et CSE', 'price' => 'Sur devis', 'text' => "Une journée ou une soirée pour réunir les équipes.\n- thème et décor costumé\n- spectacles et animations pour tous les âges\n- arbre de Noël pour les enfants"],
                     ['title' => 'Festival et fête de commune', 'price' => 'Sur devis', 'text' => "Une programmation complète sur une ou plusieurs journées.\n- programmation artistique\n- technique et régie\n- feu d'artifice de clôture"],
                 ]],
-                ['type' => 'steps', 'hidden' => true, 'title' => 'Ils nous ont confié leur événement', 'intro' => 'Trois événements créés par CREANYX.', 'items' => [
-                    ['title' => '[[à compléter : nom de l\'événement 1]]', 'text' => '[[à compléter : client, lieu, ce qui a été créé, une photo]]', 'image' => ''],
-                    ['title' => '[[à compléter : nom de l\'événement 2]]', 'text' => '[[à compléter]]', 'image' => ''],
-                    ['title' => '[[à compléter : nom de l\'événement 3]]', 'text' => '[[à compléter]]', 'image' => ''],
+                ['type' => 'steps', 'title' => 'Trois événements créés par CREANYX', 'intro' => 'Un bal privé, un spectacle dans un monument, une soirée d\'entreprise.', 'items' => [
+                    ['title' => 'Le Bal des Romances', 'text' => "Bal costumé privé dans l'esprit des romances du XIXe siècle, façon Bridgerton, au château Arribas en Seine-et-Marne, pour 200 invités. Nous avons créé et géré tout l'événement : comédiens, combats de cascadeurs, duel au pistolet, deux orchestres pour le bal. Chacun en costume d'époque.", 'image' => ''],
+                    ['title' => 'La Nuit des Légendes – Le Graal', 'text' => "Un spectacle de contes d'une heure dans les monuments historiques : la quête du Graal par Lancelot, Perceval et Gauvain, chevaliers de la Table ronde. Mise en lumière du lieu et bande-son originale créées pour le spectacle. La première, à l'église de Sainville, a affiché complet.", 'image' => ''],
+                    ['title' => 'L\'anniversaire de Huawei France', 'text' => "L'animation d'un concert symphonique pour l'anniversaire de Huawei France, au palace Shangri-La, à Paris.", 'image' => ''],
                 ]],
                 ['type' => 'offers', 'title' => 'Des spectacles à intégrer à votre événement', 'intro' => '', 'theme' => '', 'limit' => '6', 'filters' => false, 'une' => true],
                 ['type' => 'contact', 'title' => 'Parlez-nous de votre événement', 'intro' => 'Date, lieu, nombre d\'invités, ambiance recherchée : quelques lignes suffisent pour commencer.', 'sujet' => 'evenement'],
             ]],
 
         'location-materiel' => ['title' => 'Location de matériel technique', 'group' => 'Spectacles et événements',
-            'description' => 'Location d\'enceintes, de consoles et de micros pour vos cérémonies, fêtes et spectacles : prix à la journée et à la semaine, retrait entre Chartres et Orléans ou livraison.',
+            'description' => 'Location d\'enceintes, de consoles, de micros et de lumière pour vos cérémonies, fêtes et spectacles : prix au week-end, retrait près d\'Angerville ou livraison calculée en ligne.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'title' => 'Le matériel de vos événements, à louer', 'text' => 'Enceintes, consoles et micros : le matériel que nous utilisons sur nos spectacles, prêt pour vos cérémonies, fêtes et concerts.', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2', 'buttons' => [site_btn('Voir le matériel', '#materiel'), site_btn('Demander un devis', '/contact/?sujet=son#demande', true)]],
-                ['type' => 'gear', 'title' => 'Le matériel à louer', 'intro' => 'Prix à la journée et à la semaine. Disponibilité, livraison et options sont validées ensemble à la réservation.'],
+                ['type' => 'hero', 'variant' => 'page', 'title' => 'Le matériel de vos événements, à louer', 'text' => 'Son et lumière : le matériel de nos spectacles, loué au week-end pour vos cérémonies, fêtes et concerts.', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2', 'buttons' => [site_btn('Voir le matériel', '#materiel'), site_btn('Demander un devis', '#demande', true)]],
+                ['type' => 'gear', 'title' => 'Le matériel à louer', 'intro' => 'Prix au week-end, du vendredi au lundi, et à la semaine. La caution est rendue au retour du matériel.'],
                 ['type' => 'pricing', 'title' => 'Des packs selon votre événement', 'items' => [
-                    ['title' => 'Cérémonie et discours', 'price' => '53 € la journée', 'text' => "- 1 enceinte colonne Elokance Line Pro 2\n- 1 micro sans fil HF\nPour une inauguration, des vœux ou une cérémonie en plein air."],
-                    ['title' => 'Fête et soirée', 'price' => '110 € la journée', 'text' => "- 2 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro sans fil HF\nPour une fête de village, un repas dansant ou une soirée DJ."],
-                    ['title' => 'Spectacle et concert', 'price' => '190 € la journée', 'text' => "- 3 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro casque Shure\n- 1 micro filaire Sennheiser\nPour un petit concert, un spectacle ou une scène ouverte."],
+                    ['title' => 'Cérémonie et discours', 'price' => '75 €', 'text' => \"Le week-end.\n- 1 enceinte colonne Elokance Line Pro 2\n- 1 micro sans fil HF\nPour une inauguration, des vœux ou une cérémonie en plein air."],
+                    ['title' => 'Fête et soirée', 'price' => '155 €', 'text' => \"Le week-end.\n- 2 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro sans fil HF\nPour une fête de village, un repas dansant ou une soirée DJ."],
+                    ['title' => 'Spectacle et concert', 'price' => '265 €', 'text' => \"Le week-end.\n- 3 enceintes colonnes Elokance Line Pro 2\n- 1 console T.mix 8 entrées\n- 1 micro casque Shure\n- 1 micro filaire Sennheiser\nPour un petit concert, un spectacle ou une scène ouverte."],
+                    ['title' => 'Lumière de soirée', 'price' => '225 €', 'text' => \"Le week-end.\n- 8 projecteurs PAR LED\n- 2 barres LED\n- 1 lyre motorisée\n- 1 interface DMX USB\nPour une piste de danse, une scène ou une façade mise en couleurs."],
                 ]],
-                ['type' => 'cards', 'title' => 'En option', 'intro' => 'Prix des packs : somme des prix à la journée des articles. [[à compléter : remise éventuelle sur les packs]]', 'items' => [
-                    ['icon' => 'lieu', 'title' => 'Livraison', 'text' => 'Nous livrons le matériel sur le lieu de votre événement. [[à compléter : zone et tarif de livraison]]'],
-                    ['icon' => 'outil', 'title' => 'Installation', 'text' => 'Montage et réglage avant votre événement, démontage après. [[à compléter : tarif]]'],
-                    ['icon' => 'contact', 'title' => 'Technicien', 'text' => 'Un régisseur reste sur place pendant toute la durée de l\'événement. [[à compléter : tarif]]'],
+                ['type' => 'cards', 'title' => 'En option', 'intro' => 'Un pack coûte 10 % de moins que ses articles loués séparément.', 'items' => [
+                    ['icon' => 'lieu', 'title' => 'Livraison', 'text' => 'Nous livrons et reprenons le matériel sur le lieu de votre événement. Le prix dépend de la distance depuis notre dépôt : calculez-le ci-dessus. Le retrait au dépôt est gratuit.'],
+                    ['icon' => 'outil', 'title' => 'Installation', 'text' => 'Notre technicien monte et règle le matériel avant votre événement, puis le démonte. Elle est comprise dans l\'option technicien.'],
+                    ['icon' => 'contact', 'title' => 'Technicien', 'text' => 'Un technicien son et lumière reste sur place toute la journée : {{cachetTechnicien}} par jour (1 cachet), plus ses repas, et sa nuit si l\'événement est loin.'],
                 ]],
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
-                    ['q' => 'Où récupérer le matériel ?', 'a' => 'Notre stock se situe entre Chartres (20 minutes) et Orléans (30 minutes). Le lieu exact vous est communiqué après la réservation, pour la sécurité de nos locaux.'],
+                    ['q' => 'Où récupérer le matériel ?', 'a' => 'Notre dépôt se trouve en Eure-et-Loir, près d\'Angerville, entre Chartres, Étampes et Orléans. Le lieu exact vous est communiqué après la réservation, pour la sécurité de nos locaux.'],
+                    ['q' => 'Que comprend le week-end ?', 'a' => 'Le retrait le vendredi et le retour le lundi. Pour une location plus longue, choisissez le prix à la semaine.'],
                     ['q' => 'Comment réserver ?', 'a' => 'Cliquez sur « Réserver » sous l\'article, ou appelez-nous au {{telephone}}. Nous confirmons la disponibilité, la livraison et les options avant toute réservation.'],
-                    ['q' => 'Faut-il verser une caution ?', 'a' => '[[à compléter : montant de la caution et mode de dépôt]]'],
-                    ['q' => 'Proposez-vous aussi de la lumière ?', 'a' => 'Oui, l\'inventaire lumière et effets arrive bientôt sur cette page. En attendant, précisez vos besoins dans votre demande. [[à compléter : liste du matériel lumière]]'],
+                    ['q' => 'Faut-il verser une caution ?', 'a' => 'Oui. Son montant est indiqué sous chaque article ; pour plusieurs articles, les cautions s\'additionnent. Elle est versée au retrait ou à la livraison, par chèque non encaissé ou par virement, et rendue au retour du matériel après vérification. Une casse ou une perte est déduite de la caution.'],
+                    ['q' => 'Quel matériel lumière proposez-vous ?', 'a' => '8 projecteurs PAR LED, 2 barres LED, 1 lyre motorisée, 4 pico projecteurs LED et 1 interface DMX USB pour piloter le tout depuis un ordinateur.'],
                 ]],
                 ['type' => 'contact', 'title' => 'Votre demande de location', 'intro' => 'Indiquez les dates, le lieu et le matériel souhaité : nous vous répondons sous {{delai}}.', 'sujet' => 'son'],
             ]],
@@ -236,7 +238,7 @@ function site_default_pages(): array {
                 ['type' => 'steps', 'title' => 'Comment fonctionne la location ?', 'intro' => 'Nous vous accompagnons de la sélection à la restitution.', 'items' => [
                     ['title' => 'Demande et sélection', 'text' => 'Décrivez votre projet : époque, personnages, tailles, dates. Nous vous proposons les pièces adaptées.'],
                     ['title' => 'Essai et ajustements', 'text' => 'Un essayage peut être organisé, et les ajustements faits à l\'atelier.'],
-                    ['title' => 'Livraison et retour', 'text' => 'Recevez vos costumes prêts à porter, puis rendez-les à la fin de la location. Caution : [[à compléter : montant]].'],
+                    ['title' => 'Livraison et retour', 'text' => 'Recevez vos costumes prêts à porter, puis rendez-les au plus tard le mardi suivant. Caution : 150 € par costume complet, rendue au retour.'],
                 ]],
                 ['type' => 'contact', 'title' => 'Demander une location', 'intro' => 'Époque, personnages, tailles, dates : décrivez votre besoin. Les conditions de location sont détaillées [ici](/conditions-location/).', 'sujet' => 'costumes'],
             ]],
@@ -383,19 +385,29 @@ MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',
             'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
 ## 1. Réservation
-La location est confirmée à la signature du bon de location et au versement de la caution. [[à compléter : modalités de réservation]]
+La location est confirmée à la signature du bon de location et au versement d'un acompte de 30 % du prix. Le solde et la caution sont réglés au retrait ou à la livraison des costumes.
+
+En cas d'annulation plus de 15 jours avant le début de la location, l'acompte est remboursé. Après ce délai, il reste acquis à CREANYX.
 
 ## 2. Durée
 La location de base couvre un week-end. Pour les longues productions, la location se fait à la semaine ou au mois, sur devis. Les tarifs sont dégressifs selon le nombre de costumes et réduits pour les associations.
 
 ## 3. Caution
-Une caution de [[à compléter : montant]] est demandée. Elle est restituée au retour des costumes, après vérification de leur état.
+Une caution de 150 € par costume complet est demandée, par chèque non encaissé ou par virement. Elle est rendue au retour des costumes, après vérification de leur état, au plus tard 15 jours après le retour.
 
 ## 4. Envoi, retrait et retour
-Les costumes sont envoyés depuis notre dépôt ou retirés sur rendez-vous. Les frais d'envoi et de retour sont à la charge du locataire, sauf accord contraire. [[à compléter : délai de retour, emballage]]
+Les costumes sont envoyés depuis notre dépôt ou retirés sur rendez-vous. Les frais d'envoi et de retour sont à la charge du locataire, sauf accord contraire.
+
+Les costumes loués pour un week-end sont rendus au plus tard le mardi qui suit. Chaque jour de retard est facturé la moitié du prix du week-end, par costume. Les costumes sont rendus dans leur housse, sur leur cintre, avec tous leurs accessoires.
 
 ## 5. Entretien et dégradations
-Les costumes sont rendus dans l'état où ils ont été remis. Le nettoyage courant est assuré par l'atelier. Toute dégradation, perte ou retouche non autorisée est facturée selon le coût de remise en état ou de remplacement. [[à compléter : barème]]
+Les costumes sont rendus dans l'état où ils ont été remis. Le nettoyage courant est assuré par l'atelier. Le locataire ne lave pas, ne repasse pas et ne retouche pas les costumes lui-même.
+
+- petit accroc, bouton ou ourlet décousu : réparé par l'atelier, sans frais ;
+- tache tenace, déchirure ou accessoire abîmé : coût réel de la remise en état, sur devis de l'atelier ;
+- costume ou accessoire perdu, ou impossible à réparer : valeur de remplacement.
+
+Ces montants sont déduits de la caution ; au-delà, ils sont facturés.
 
 ## 6. Particuliers
 Si vous louez en tant que particulier, vous disposez des droits prévus par le Code de la consommation. En cas de litige non résolu avec nous, vous pouvez recourir gratuitement au médiateur de la consommation : {{mediateur}}.

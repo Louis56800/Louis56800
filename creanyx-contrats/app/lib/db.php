@@ -216,6 +216,12 @@ SQL);
         site_seed_gear($db);
         $db->exec('PRAGMA user_version = 9');
     }
+    if ($v < 10) {
+        // Matériel : prix de base au week-end, cautions, matériel lumière.
+        require_once __DIR__ . '/site.php';
+        site_gear_v10($db);
+        $db->exec('PRAGMA user_version = 10');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

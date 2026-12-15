@@ -99,6 +99,34 @@
     $$('.gear-card', gear).forEach((g) => { g.hidden = !!c.dataset.fam && g.dataset.fam !== c.dataset.fam; });
   }));
 
+  const gq = $('[data-gear-quote]');
+  if (gq) {
+    const inp = $('[name=gqCommune]', gq), tech = $('[name=gqTech]', gq), out = $('.gq-out', gq), list = $('#gq-list', gq);
+    const eur = (v) => Math.round(v).toLocaleString('fr-FR') + ' €';
+    let found = [], t;
+    const run = async () => {
+      const c = found.find((x) => `${x.nom} (${x.dep})` === inp.value);
+      if (!c) { out.innerHTML = ''; return; }
+      try {
+        const q = (await post('/api/livraison', { commune: c.code, technicien: tech.checked })).livraison;
+        let h = `<p class="gq-dist">${esc(q.commune)} : environ ${q.distance} km de route depuis ${esc(q.depot)}.</p><ul class="gq-lines"><li><span>Livraison et reprise${q.technicien ? ' (avec le technicien)' : ''}</span><b>${eur(q.livraison)}</b></li>`;
+        if (q.technicien) h += `<li><span>Technicien : 1 cachet par jour</span><b>${eur(q.technicien.cachet)}</b></li><li><span>Repas du technicien</span><b>${eur(q.technicien.repas)}</b></li>`
+          + (q.technicien.nuit ? `<li><span>Nuit sur place</span><b>${eur(q.technicien.nuit)}</b></li>` : '');
+        out.innerHTML = h + `<li class="gq-total"><span>Total, hors location du matériel</span><b>${eur(q.total)}</b></li></ul><p class="gq-note">Estimation pour un jour d'événement, confirmée dans notre réponse.</p>`;
+      } catch (e) { out.textContent = e.message; }
+    };
+    inp.addEventListener('input', () => {
+      clearTimeout(t);
+      if (found.some((x) => `${x.nom} (${x.dep})` === inp.value)) { run(); return; }
+      t = setTimeout(async () => {
+        if (inp.value.trim().length < 2) return;
+        try { found = (await (await fetch('/api/communes?q=' + encodeURIComponent(inp.value.trim()))).json()).communes || []; } catch { found = []; }
+        list.innerHTML = found.map((x) => `<option value="${esc(x.nom)} (${esc(x.dep)})">`).join('');
+      }, 200);
+    });
+    tech.addEventListener('change', run);
+  }
+
   // ---------- vidéos chargées au clic
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.video-btn'); if (!btn) return;
