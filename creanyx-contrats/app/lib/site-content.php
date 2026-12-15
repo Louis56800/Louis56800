@@ -35,10 +35,10 @@ function site_default_pages(): array {
                     ['title' => 'Une association ou un festival', 'text' => 'Des spectacles prêts à jouer et un devis immédiat, voyages et repas compris.', 'href' => '/spectacles/', 'label' => 'Voir le catalogue', 'image' => ''],
                     ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => ''],
                 ]],
-                ['type' => 'figures', 'hidden' => true, 'title' => 'CREANYX en quelques chiffres', 'items' => [
-                    ['value' => '[[à compléter : année]]', 'label' => 'année de création'],
-                    ['value' => '[[à compléter]]', 'label' => 'spectacles joués par an'],
-                    ['value' => '[[à compléter]]', 'label' => 'communes et organisateurs servis'],
+                ['type' => 'figures', 'title' => 'CREANYX en quelques chiffres', 'items' => [
+                    ['value' => '2022', 'label' => 'année de création'],
+                    ['value' => '20 à 40', 'label' => 'spectacles produits chaque année'],
+                    ['value' => 'Toute la France', 'label' => 'de 20 à 40 communes et organisateurs chaque année'],
                     ['value' => 'Plus de {{nbCostumes}}', 'label' => 'costumes à l\'atelier'],
                 ]],
                 ['type' => 'doors', 'title' => 'Cinq univers, un seul interlocuteur', 'style' => 'photos', 'items' => [
@@ -86,9 +86,9 @@ function site_default_pages(): array {
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre fête d\'été, clés en main', 'text' => 'Artistes, programme et démarches : un seul contrat, de l\'après-midi jusqu\'au bouquet final.', 'image' => 'offer:les-sisters-bubling', 'buttons' => [site_btn('Voir les formules', '#formules'), site_btn('Créer mon devis', '/devis/', true)]],
                 ['type' => 'pricing', 'title' => 'Trois formules, à composer à votre goût', 'items' => [
-                    ['title' => 'Fête de village', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : spectacle de feu\nCompris : artistes déclarés, contrat de cession, déplacements. Son et lumière : [[à compléter : inclus ou en option]]"],
-                    ['title' => 'Soirée du 13 juillet', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 21 h : [[à compléter : bal ou concert proposé]]\n- 22 h 30 : spectacle de feu\n- 23 h : feu d'artifice\nCompris : artistes, artificier F4-T2, déclarations du feu."],
-                    ['title' => 'Marché nocturne', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Exemple de déroulé :\n- 18 h à 23 h : personnages costumés et déambulations entre les stands\n- 21 h 30 : un spectacle pour rassembler le public\nCompris : artistes déclarés, costumes de l'atelier, contrat de cession."],
+                    ['title' => 'Fête de village', 'price' => 'À partir de 2 800 €', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : spectacle de feu\nCompris : artistes déclarés, contrat de cession, sonorisation et technicien. Frais de déplacement en plus."],
+                    ['title' => 'Soirée guinguette du 13 juillet', 'price' => 'À partir de 5 200 €', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 20 h : guinguette : concert de musique populaire, jeux anciens, buvette\n- 22 h 30 : spectacle de feu\n- 23 h : feu d'artifice\nCompris : artistes, sonorisation et technicien, artificier F4-T2, déclarations du feu. Frais de déplacement en plus."],
+                    ['title' => 'Marché nocturne', 'price' => 'À partir de 2 600 €', 'text' => "Exemple de déroulé :\n- 18 h à 23 h : personnages costumés et déambulations entre les stands\n- 21 h 30 : un spectacle pour rassembler le public\nCompris : artistes déclarés, costumes de l'atelier, contrat de cession, sonorisation et technicien. Frais de déplacement en plus."],
                 ]],
                 ['type' => 'steps', 'title' => 'Quand réserver ?', 'intro' => 'Les programmes d\'été se bouclent tôt : voici le calendrier qui marche.', 'items' => [
                     ['title' => 'Janvier à mars : le budget', 'text' => 'Notre fourchette de prix vous aide à inscrire la fête au budget. Le devis définitif suit sous {{delai}}.'],
@@ -175,7 +175,7 @@ function site_default_pages(): array {
                 ['type' => 'split', 'kicker' => 'Pour qui ?', 'title' => 'Compagnies, artistes et associations sans licence ou sans administrateur', 'body' => "Vous jouez, vous vendez vos dates, mais l'administratif vous prend un temps précieux — ou vous n'avez pas de licence d'entrepreneur de spectacles pour signer vos contrats.\n\nCREANYX devient votre producteur : nous établissons les contrats avec les organisateurs, facturons, et salarions vos artistes en respectant la convention collective. Vous gardez la main sur votre spectacle et vos choix artistiques.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'pricing', 'title' => 'Un tarif clair', 'items' => [
                     ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession adaptés à chaque organisateur\n- devis et factures, dépôt Chorus Pro pour les collectivités\n- paie et déclarations de vos artistes\n- signature électronique et relances automatiques"],
-                    ['title' => 'Diffusion', 'price' => 'En option', 'text' => "[[à compléter : conditions de l'option diffusion]]\nVotre spectacle présenté dans nos mailings aux communes, nos espaces programmateurs et le catalogue du site. Aucun chiffre de ventes n'est promis."],
+                    ['title' => 'Diffusion', 'price' => '20 %', 'text' => "des montants des dates que nous vendons pour vous, en option.\nVotre spectacle présenté dans nos mailings aux communes, nos espaces programmateurs et le catalogue du site. Aucun chiffre de ventes n'est promis."],
                 ]],
                 ['type' => 'cards', 'title' => 'Ce qui fait la différence', 'intro' => '', 'items' => [
                     ['icon' => 'licence', 'title' => 'Deux licences', 'text' => 'Licences L2 (producteur) et L3 (diffuseur) : nous pouvons produire et diffuser vos spectacles.'],
@@ -185,16 +185,16 @@ function site_default_pages(): array {
                 ]],
                 ['type' => 'steps', 'title' => 'Comment ça marche', 'intro' => '', 'items' => [
                     ['title' => 'Premier échange', 'text' => 'Nous découvrons votre spectacle, votre équipe et vos dates prévues.'],
-                    ['title' => 'Convention signée en ligne', 'text' => 'Une convention de production fixe notre rôle, le taux et la durée, sans engagement de durée minimale [[à compléter : à confirmer]].'],
+                    ['title' => 'Convention signée en ligne', 'text' => 'Une convention de production d\'un an, renouvelée automatiquement, fixe notre rôle et nos taux.'],
                     ['title' => 'Pour chaque date', 'text' => 'Nous établissons le contrat avec l\'organisateur, la facture et la paie de vos artistes.'],
-                    ['title' => 'Le reversement', 'text' => 'L\'organisateur nous règle ; nous reversons la part de la compagnie [[à compléter : circuit et délai exacts]].'],
+                    ['title' => 'Le reversement', 'text' => 'L\'organisateur nous règle ; nous reversons la part de la compagnie dans les 15 jours, avec un relevé détaillé.'],
                 ]],
                 ['type' => 'faq', 'title' => 'Vos questions', 'items' => [
                     ['q' => 'Qui est l\'employeur des artistes ?', 'a' => 'CREANYX, en tant que producteur du spectacle pour les dates gérées : nous établissons les contrats de travail, versons les salaires et déclarons les cotisations.'],
                     ['q' => 'Est-ce que vous vendez mon spectacle ?', 'a' => 'La gestion de production couvre l\'administratif des dates que vous vendez. La diffusion est une option distincte, sans promesse de ventes.'],
-                    ['q' => 'Dans quels délais suis-je payé ?', 'a' => '[[à compléter : délai de reversement après encaissement]]'],
+                    ['q' => 'Dans quels délais suis-je payé ?', 'a' => 'Dans les 15 jours qui suivent le paiement de l\'organisateur, avec un relevé détaillé : montant encaissé, salaires et charges, frais, notre rémunération.'],
                     ['q' => 'Que se passe-t-il en cas d\'annulation ?', 'a' => 'Les contrats que nous signons prévoient un barème d\'annulation : l\'indemnité versée par l\'organisateur est traitée comme une date jouée, au même taux. [[à compléter : à confirmer]]'],
-                    ['q' => 'Comment arrêter ?', 'a' => '[[à compléter : préavis de fin de convention]]'],
+                    ['q' => 'Comment arrêter ?', 'a' => 'La convention dure un an et se renouvelle automatiquement. Chacun peut y mettre fin avec un préavis d\'un mois ; les dates déjà signées sont jouées aux conditions prévues.'],
                 ]],
                 ['type' => 'contact', 'title' => 'Confier ma production', 'intro' => 'Présentez-nous votre compagnie en quelques lignes : nous revenons vers vous sous {{delai}}.', 'sujet' => 'compagnie'],
             ]],
@@ -227,7 +227,7 @@ function site_default_pages(): array {
                 ['type' => 'pricing', 'title' => 'Des formules pour chaque projet', 'items' => [
                     ['title' => 'Le week-end', 'price' => '{{costumesPrix}}', 'text' => "Par costume complet.\n- idéal pour une fête, un festival, une soirée\n- livraison en sus"],
                     ['title' => 'Semaine et mois', 'price' => 'Sur devis', 'text' => "Pour les longues productions : théâtre, tournage, saison.\n- tarif dégressif selon le volume\n- conseil et ajustements compris"],
-                    ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- sur présentation des statuts [[à compléter : conditions exactes]]"],
+                    ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- 20 % de réduction sur présentation des statuts"],
                 ]],
                 ['type' => 'cards', 'title' => 'Pourquoi louer à l\'atelier ?', 'intro' => '', 'items' => [
                     ['icon' => 'costume', 'title' => 'Des costumes faits main', 'text' => 'Nos pièces sortent de l\'atelier : coupes, matières et finitions pensées pour la scène.'],
@@ -263,8 +263,8 @@ function site_default_pages(): array {
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'plein', 'title' => 'Le bouquet final de votre fête', 'text' => 'Conception, tir par un artificier certifié F4-T2 et déclarations en préfecture : vous n\'avez plus qu\'à lever les yeux.', 'image' => '/assets/img/photos/feu-florence.jpg', 'buttons' => [site_btn('Préparer mon feu', '#demande'), site_btn('Voir les formules', '#formules', true)]],
                 ['type' => 'pricing', 'title' => 'Des feux prêts à tirer, ou sur mesure', 'items' => [
-                    ['title' => 'Feu de fête de village', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Pour les fêtes votives, les fêtes de quartier et les fins de saison.\n- durée : [[à compléter]]\n- tir par un artificier certifié F4-T2\n- déclarations et dossier de sécurité compris"],
-                    ['title' => 'Feu du 14 juillet', 'price' => '[[à compléter : à partir de … € TTC]]', 'text' => "Le grand rendez-vous de l'été, pensé pour un large public.\n- durée : [[à compléter]]\n- final en bouquet\n- déclarations et dossier de sécurité compris"],
+                    ['title' => 'Feu de fête de village', 'price' => 'À partir de 1 125 €', 'text' => "Pour les fêtes votives, les fêtes de quartier et les fins de saison.\n- durée : à partir de 3 minutes\n- frais de déplacement en plus\n- tir par un artificier certifié F4-T2\n- déclarations et dossier de sécurité compris"],
+                    ['title' => 'Feu du 14 juillet', 'price' => 'À partir de 1 125 €', 'text' => "Le grand rendez-vous de l'été, pensé pour un large public.\n- durée : à partir de 3 minutes\n- frais de déplacement en plus\n- final en bouquet\n- déclarations et dossier de sécurité compris"],
                     ['title' => 'Spectacle pyromusical', 'price' => 'Sur devis', 'text' => "Le tir synchronisé sur une bande sonore choisie avec vous.\n- conception artistique sur mesure\n- plan de tir adapté au site\n- pour les communes et les événements d'exception"],
                 ]],
                 ['type' => 'split', 'title' => 'Nous gérons tout, du dossier au dernier bouquet', 'body' => "- conception du feu et du plan de tir\n- tir dirigé par un artificier certifié F4-T2\n- déclaration en préfecture et en mairie, au moins un mois avant le tir\n- dossier de sécurité et formulaire Cerfa pré-rempli pour la mairie\n- attestations d'assurance transmises pour vos démarches", 'image' => '/assets/img/photos/feu-lugano.jpg', 'reverse' => true, 'buttons' => [site_btn('Préparer mon feu', '#demande')]],
@@ -380,7 +380,7 @@ Voir la [politique de confidentialité](/confidentialite/).
 ## 9. Litiges
 Les présentes conditions sont soumises au droit français. À défaut d'accord amiable, le litige est porté devant les juridictions compétentes du ressort du siège de CREANYX, sous réserve des règles impératives applicables aux consommateurs.
 
-Le client consommateur peut recourir gratuitement au médiateur de la consommation : {{mediateur}}.
+{{mediation}}
 MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',
             'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
@@ -409,8 +409,8 @@ Les costumes sont rendus dans l'état où ils ont été remis. Le nettoyage cour
 
 Ces montants sont déduits de la caution ; au-delà, ils sont facturés.
 
-## 6. Particuliers
-Si vous louez en tant que particulier, vous disposez des droits prévus par le Code de la consommation. En cas de litige non résolu avec nous, vous pouvez recourir gratuitement au médiateur de la consommation : {{mediateur}}.
+## 6. Clientèle
+{{mediation}}
 MD]]],
     ];
 }

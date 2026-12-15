@@ -35,7 +35,7 @@ function site_vars(string $s): string {
         $prix = is_numeric($S['costumesPrixDes']) ? 'dès ' . number_format((float)$S['costumesPrixDes'], 0, ',', ' ') . ' €' : '[[à compléter : prix]]';
         $v = ['{{telephone}}' => $c['telephone'] ?: '[[à compléter : téléphone]]', '{{email}}' => $c['email'], '{{commission}}' => (string)$S['commissionProduction'],
             '{{nbCostumes}}' => (string)$S['costumesNbReferences'], '{{costumesPrix}}' => $prix, '{{delai}}' => $S['delaiReponse'], '{{depot}}' => $S['depotNom'],
-            '{{tva}}' => site_company()['mentionTVA'], '{{cachetTechnicien}}' => number_format(site_tech_cachet(), 0, ',', ' ') . ' €', '{{mediateur}}' => $S['mediateur'] ?: '[[à compléter : médiateur de la consommation, voir Site > Réglages]]'];
+            '{{tva}}' => site_company()['mentionTVA'], '{{cachetTechnicien}}' => number_format(site_tech_cachet(), 0, ',', ' ') . ' €', '{{mediation}}' => $S['mediateur'] ? 'Le client consommateur peut recourir gratuitement au médiateur de la consommation : ' . $S['mediateur'] . '.' : 'Nos prestations et nos locations sont réservées aux professionnels, aux collectivités et aux associations : nous ne contractons pas avec des consommateurs.', '{{mediateur}}' => $S['mediateur'] ?: '[[à compléter : médiateur de la consommation, voir Site > Réglages]]'];
     }
     return strtr($s, $v);
 }
