@@ -169,6 +169,17 @@ function view_sitemap(): void {
     foreach (site_all_urls() as $x) echo '<url><loc>' . e(site_url($x['loc'])) . '</loc>' . ($x['lastmod'] ? '<lastmod>' . e(substr($x['lastmod'], 0, 10)) . '</lastmod>' : '') . '</url>';
     echo '</urlset>';
 }
+/** Résumé du site pour les assistants IA (format llms.txt), tenu à jour depuis les pages et le catalogue. */
+function view_llms(): void {
+    header('Content-Type: text/plain; charset=utf-8');
+    $sum = [];
+    foreach (site_shows() as $o) $sum['/spectacles/' . $o['slug'] . '/'] = mb_strimwidth(trim(preg_replace('/\s+/u', ' ', strip_tags($o['summary'] ?? ''))), 0, 220, '…');
+    $g = [];
+    foreach (site_all_urls() as $x) $g[$x['group']][] = '- [' . site_vars($x['title']) . '](' . site_url($x['loc']) . ')' . (!empty($sum[$x['loc']]) ? ' : ' . $sum[$x['loc']] : '');
+    $out = "# CREANYX\n\n> " . site_vars(site_default_pages()['accueil']['description']) . "\n";
+    foreach ($g as $name => $lines) $out .= "\n## $name\n\n" . implode("\n", $lines) . "\n";
+    echo $out;
+}
 function view_plan(): void {
     $g = [];
     foreach (site_all_urls() as $x) $g[$x['group']][] = $x;

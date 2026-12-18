@@ -34,7 +34,9 @@ const SITE_REDIRECTS = [
     'creanyx-production' => '/spectacles/', 'creanyx-production/spectacles' => '/spectacles/', 'creanyx-production/evenements' => '/creation-evenements/',
     'cgu' => '/cgv/', 'privacy-policy' => '/confidentialite/', 'modifications-en-cours' => '/',
     'console-t-mix-8-entree-2-sorties' => '/location-materiel/#console-t-mix-8-entree-2-sorties', 'enceinte-colonne-elokance-line-pro-2' => '/location-materiel/#enceinte-colonne-elokance-line-pro-2',
-    'location-son' => '/location-materiel/',
+    'location-son' => '/location-materiel/', 'lapocalypse-selon-st-patrick' => '/spectacles/',
+    'creanyx-production/evenements/fete-biere-juin-2026' => '/creation-evenements/', 'creanyx-production/evenements/fete-biere-juin-2026/exposants' => '/creation-evenements/',
+    'sitemap_index.xml' => '/sitemap.xml', 'wp-sitemap.xml' => '/sitemap.xml', 'page-sitemap.xml' => '/sitemap.xml', 'post-sitemap.xml' => '/sitemap.xml',
 ];
 
 function site_send_headers(): void {
@@ -93,6 +95,7 @@ try {
         exit;
     }
     if ($route === 'sitemap.xml') { view_sitemap(); exit; }
+    if ($route === 'llms.txt') { require_once "$lib/site-content.php"; view_llms(); exit; }
 
     // Anciennes adresses du site WordPress : redirections permanentes.
     $r = strtolower($route);

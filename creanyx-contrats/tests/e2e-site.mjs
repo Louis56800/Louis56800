@@ -119,5 +119,8 @@ await pub.goto(B + 'spectacles/'); const chip = pub.locator('.chip[data-theme]:n
 if (await chip.count()) { await chip.click(); const n = parseInt(await pub.textContent('[data-count]'), 10), vis = await pub.locator('.grid-offers .offer-card:visible').count(); if (n !== vis) errs.push(`filtre catalogue : ${n} annoncé(s), ${vis} affiché(s)`); }
 // anciennes adresses WordPress et médias absents : page 404, jamais d'erreur 500
 for (const u of ['wp-login.php', 'wp-admin/', 'media/0000000000000000-800.jpg', 'page-qui-n-existe-pas/']) { const r = await fetch(B + u); if (r.status !== 404) errs.push(`/${u} : ${r.status} au lieu de 404`); }
+// redirections des anciennes adresses et résumé pour les IA
+for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['sitemap_index.xml', '/sitemap.xml']]) { const r = await fetch(B + u, { redirect: 'manual' }); if (r.status !== 301 || !r.headers.get('location').endsWith(to)) errs.push(`/${u} : ${r.status} ${r.headers.get('location')}`); }
+{ const t = await (await fetch(B + 'llms.txt')).text(); if (!t.startsWith('# CREANYX') || !t.includes('/spectacles/')) errs.push('llms.txt incomplet'); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);
