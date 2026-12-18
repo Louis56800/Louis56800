@@ -6,7 +6,9 @@ declare(strict_types=1);
 function buttons(array $btns, string $extra = ''): string {
     if (!$btns) return '';
     $h = '<div class="btns ' . $extra . '">';
-    foreach ($btns as $b) $h .= '<a class="btn ' . (($b['style'] ?? '') === 'secondaire' ? 'btn-line' : 'btn-gold') . '" href="' . e($b['href'] ?: '#') . '">' . e(site_vars($b['label'])) . '</a>';
+    // Le catalogue à imprimer et les PDF s'ouvrent dans un nouvel onglet.
+    foreach ($btns as $b) $h .= '<a class="btn ' . (($b['style'] ?? '') === 'secondaire' ? 'btn-line' : 'btn-gold') . '" href="' . e($b['href'] ?: '#') . '"'
+        . (preg_match('~^/spectacles/catalogue/|\.pdf$~', (string)$b['href']) ? ' target="_blank" rel="noopener"' : '') . '>' . e(site_vars($b['label'])) . '</a>';
     return $h . '</div>';
 }
 /** Catégories en clair : « Déambulation, historique, jeunesse ». */
@@ -230,7 +232,7 @@ function site_clients(string $extra = ''): array {
 }
 function block_clients(array $b): string {
     $c = site_clients($b['names'] ?? '');
-    if (!$c) return '<section class="sec sec-alt"><div class="wrap narrow">' . block_title($b['title']) . '<p>' . md("[[à compléter : noms des clients à afficher (la liste se remplit aussi avec les contrats signés). L'ancien site montrait les logos de Cinécréatis, du Théâtre des Présages et du Bal des Romances, entre autres : à confirmer]]", true) . '</p></div></section>';
+    if (!$c) return ''; // rien à montrer : pas de section vide sur le site public
     $h = '<section class="sec sec-alt"><div class="wrap">' . block_title($b['title']) . '<ul class="clients">';
     foreach ($c as $x) $h .= '<li><strong>' . e($x['nom']) . '</strong>' . ($x['ville'] && !str_contains(mb_strtolower($x['nom']), mb_strtolower($x['ville'])) ? '<span>' . e($x['ville']) . '</span>' : '') . ($x['annee'] ? '<span class="yr">' . e($x['annee']) . '</span>' : '') . '</li>';
     return $h . '</ul></div></section>';

@@ -189,11 +189,14 @@ function offer_visual(array $o, string $class = 'card-media', bool $lazy = true)
 
 function nav_items(): array {
     return [
-        ['/spectacles/', 'Spectacles', [['/spectacles/', 'Tout le catalogue'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/creation-evenements/', 'Création d\'événements'], ['/location-materiel/', 'Location de matériel'], ['/collectivites/', 'Pour les collectivités']]],
+        // Un lien vide est un intertitre du sous-menu.
+        ['/spectacles/', 'Spectacles', [['/spectacles/', 'Tout le catalogue'],
+            ['', 'Par format'], ['/spectacles/?theme=deambulation', 'Déambulations'], ['/spectacles/?theme=scene', 'Spectacles de scène'], ['/spectacles/?theme=jeunesse', 'Jeune public'],
+            ['', 'Par occasion'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacles/?theme=noel', 'Noël'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
         ['/production-artistes/', 'Production d\'artistes', []],
         ['/costumes/', 'Costumes', [['/costumes/location/', 'Location'], ['/costumes/creation/', 'Création sur mesure']]],
         ['/feux-artifice/', 'Feux d\'artifice', []],
-        ['/references/', 'Références', []],
+        ['/location-materiel/', 'Location de matériel', []],
     ];
 }
 
@@ -236,7 +239,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
     foreach (nav_items() as [$href, $label, $sub]) {
         $active = $path === $href || ($href !== '/' && str_starts_with($path, $href)) || in_array($path, array_column($sub, 0), true);
         $navHtml .= '<li' . ($sub ? ' class="has-sub"' : '') . '><a href="' . $href . '"' . ($active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
-        if ($sub) $navHtml .= '<ul class="sub">' . implode('', array_map(fn($s) => '<li><a href="' . $s[0] . '">' . e($s[1]) . '</a></li>', $sub)) . '</ul>';
+        if ($sub) $navHtml .= '<ul class="sub">' . implode('', array_map(fn($s) => $s[0] === '' ? '<li class="sub-h">' . e($s[1]) . '</li>' : '<li><a href="' . $s[0] . '">' . e($s[1]) . '</a></li>', $sub)) . '</ul>';
         $navHtml .= '</li>';
     }
     $social = '';

@@ -29,11 +29,11 @@ function site_default_pages(): array {
                 ['type' => 'hero', 'variant' => 'accueil', 'kicker' => 'Producteur de spectacles vivants · partout en France', 'title' => 'Des spectacles qui font vivre vos événements',
                     'text' => 'Spectacles clés en main pour les communes, comités des fêtes, entreprises et CSE. Gestion de production pour les artistes et compagnies. Contrats, sécurité et démarches : c\'est pour nous.',
                     'image' => '', 'buttons' => [site_btn('J\'organise un événement', '/spectacles/'), site_btn('Je suis artiste ou compagnie', '/production-artistes/', true)]],
-                ['type' => 'doors', 'title' => 'Vous êtes…', 'style' => 'liens', 'items' => [
-                    ['title' => 'Une mairie ou un comité des fêtes', 'text' => 'Spectacles clés en main, facture sur Chorus Pro, paiement par mandat administratif, sans acompte.', 'href' => '/collectivites/', 'label' => 'Programmer un spectacle', 'image' => ''],
-                    ['title' => 'Une entreprise ou un CSE', 'text' => 'Fête du personnel, soirée, arbre de Noël : un événement monté pour vous, avec un seul contrat.', 'href' => '/creation-evenements/', 'label' => 'Créer mon événement', 'image' => ''],
-                    ['title' => 'Une association ou un festival', 'text' => 'Des spectacles prêts à jouer et un devis immédiat, voyages et repas compris.', 'href' => '/spectacles/', 'label' => 'Voir le catalogue', 'image' => ''],
-                    ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => ''],
+                ['type' => 'doors', 'title' => 'Vous êtes…', 'style' => 'photos', 'items' => [
+                    ['title' => 'Une mairie ou un comité des fêtes', 'text' => 'Spectacles clés en main, facture sur Chorus Pro, paiement par mandat administratif, sans acompte.', 'href' => '/collectivites/', 'label' => 'Programmer un spectacle', 'image' => 'offer:reve-doree'],
+                    ['title' => 'Une entreprise ou un CSE', 'text' => 'Fête du personnel, soirée, arbre de Noël : un événement monté pour vous, avec un seul contrat.', 'href' => '/creation-evenements/', 'label' => 'Créer mon événement', 'image' => '/assets/img/photos/huawei-scene.jpg'],
+                    ['title' => 'Une association ou un festival', 'text' => 'Des spectacles prêts à jouer et un devis immédiat, voyages et repas compris.', 'href' => '/spectacles/', 'label' => 'Voir le catalogue', 'image' => 'offer:elmout'],
+                    ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => 'offer:remi-arteur-chantiste'],
                 ]],
                 ['type' => 'figures', 'title' => 'CREANYX en quelques chiffres', 'items' => [
                     ['value' => '2022', 'label' => 'année de création'],
@@ -45,7 +45,7 @@ function site_default_pages(): array {
                     ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
                     ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
                     ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
-                    ['title' => 'Matériel technique', 'text' => 'Son, lumière, micros et consoles à louer pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
+                    ['title' => 'Location de matériel', 'text' => 'Louez son, lumière, micros et consoles pour vos cérémonies, fêtes et spectacles, livrés et installés si besoin.', 'href' => '/location-materiel/', 'label' => 'Louer du matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
                     ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
                 ]],
                 ['type' => 'steps', 'title' => 'Votre devis en trois étapes', 'intro' => 'Pas de formulaire interminable : la fourchette de prix s\'affiche avant même que vous laissiez vos coordonnées.', 'items' => [
@@ -55,7 +55,7 @@ function site_default_pages(): array {
                 ]],
                 ['type' => 'offers', 'title' => 'À programmer pour la saison qui vient', 'intro' => 'Une sélection de spectacles du catalogue. Chaque fiche donne la durée, le format, les besoins techniques et un devis immédiat.', 'theme' => 'saison', 'limit' => '6', 'filters' => false, 'une' => true],
                 site_guarantees(),
-                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nLa formation aux armes\nContre temps"],
+                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
 
@@ -299,7 +299,7 @@ function site_default_pages(): array {
                 ]],
                 ['type' => 'text', 'title' => 'Et les marchés publics ?', 'align' => 'gauche', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
                 site_guarantees(),
-                ['type' => 'clients', 'title' => 'Des communes nous font confiance', 'names' => ''],
+                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
             ]],
 
         // ============================================================ RÉFÉRENCES / À PROPOS / CONTACT
@@ -307,7 +307,7 @@ function site_default_pages(): array {
             'description' => 'Communes, associations et entreprises qui ont accueilli des spectacles produits par CREANYX.',
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Références', 'title' => 'Ils nous ont fait confiance', 'text' => 'Communes, associations et entreprises qui ont accueilli nos spectacles.', 'image' => '', 'buttons' => []],
-                ['type' => 'clients', 'title' => '', 'names' => "Huawei\nLa formation aux armes\nContre temps"],
+                ['type' => 'clients', 'title' => '', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
         'a-propos' => ['title' => 'À propos de CREANYX', 'group' => 'CREANYX',
@@ -342,7 +342,7 @@ function site_default_pages(): array {
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Été 2027', 'title' => 'Votre fête d\'été est déjà au budget ?', 'text' => 'Trois spectacles choisis pour les communes, une fourchette de prix tout de suite, un devis définitif sous {{delai}}.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
                 ['type' => 'offers', 'title' => 'Notre sélection pour votre commune', 'intro' => '', 'theme' => 'ete', 'limit' => '6', 'filters' => false, 'une' => true],
                 site_guarantees(),
-                ['type' => 'clients', 'title' => 'Des communes nous font confiance', 'names' => ''],
+                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
 

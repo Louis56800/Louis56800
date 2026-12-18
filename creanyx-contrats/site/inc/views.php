@@ -141,15 +141,15 @@ function view_catalogue_sheet(): void {
   <img src="/assets/img/embleme-or.png" alt="" width="120">
   <h1>Catalogue des spectacles <?= e(date('Y')) ?></h1>
   <p class="lead"><?= count($shows) ?> spectacles pour vos fêtes, saisons culturelles et événements : déambulations, scène, musique, magie, cirque. Un seul contrat, des artistes déclarés, une facture Chorus Pro pour les collectivités.</p>
-  <p class="cover-cta">Votre estimation en deux minutes<br><strong><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></strong><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></p>
+  <p class="cover-cta">Votre estimation en deux minutes<br><strong><a href="<?= e(site_url('/devis/')) ?>"><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></a></strong><br><?= e($c['email']) ?><?= $c['telephone'] ? ' · ' . e($c['telephone']) : '' ?></p>
   <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, <?= e($co['ville']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></p>
 </article>
 <?php foreach (array_chunk($shows, 4) as $chunk): ?><article class="sheet sheet-cat">
 <?php foreach ($chunk as $o): $imgs = site_offer_images($o); $facts = array_slice(offer_facts($o), 0, 4); ?>
   <section class="cat-item"><div class="sheet-visual"><?= $imgs ? '<img src="' . e($imgs[0]) . '" alt="">' : poster_svg($o) ?><?php if (!$imgs || offer_is_illustration($o)): ?><span class="credit">Visuel d'illustration</span><?php endif; ?></div>
-    <div><h2><?= e($o['title']) ?></h2><p class="offer-cats"><?= e(site_cats($o['categories'], 6)) ?></p><p><?= e(offer_accroche($o, 260)) ?></p>
+    <div><h2><a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e($o['title']) ?></a></h2><p class="offer-cats"><?= e(site_cats($o['categories'], 6)) ?></p><p><?= e(offer_accroche($o, 260)) ?></p>
     <?php if ($facts): ?><ul class="sheet-facts"><?php foreach ($facts as [$ic, $k, $v]): ?><li><small><?= e($k) ?></small><?= e($v) ?></li><?php endforeach; ?></ul><?php endif; ?>
-    <p class="small">Fiche complète : <?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></p></div></section>
+    <p class="small">Fiche complète : <a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></a></p></div></section>
 <?php endforeach; ?></article>
 <?php endforeach; ?></main></body></html><?php
 }

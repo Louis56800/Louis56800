@@ -28,6 +28,8 @@ printf "<?php\nreturn '%s';\n" "$VER" > "$OUT/contrat/lib/version.php"
 mkdir -p "$OUT/www"
 cp -r site/. "$OUT/www/"
 rm -f "$OUT/www/config.php"
+# Version installée, lisible sur /version.txt : permet de vérifier qu'une mise à jour est bien en place.
+echo "$(date +%Y-%m-%d) $(git rev-parse --short HEAD 2>/dev/null || echo inconnu)" > "$OUT/www/version.txt"
 cp -r "$OUT/contrat" "$OUT/www/contrat"
 (cd "$OUT/www" && rm -f ../creanyx-site.zip && zip -qr ../creanyx-site.zip . -x 'contrat/*')
 

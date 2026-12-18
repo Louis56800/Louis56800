@@ -219,6 +219,57 @@ function site_offer_illustrations(array $o): array {
         'credit' => SITE_PHOTO_CREDITS[$k][0] . ' (' . SITE_PHOTO_CREDITS[$k][2] . ', Wikimedia Commons)', 'creditUrl' => SITE_PHOTO_CREDITS[$k][1]],
         SITE_OFFER_ILLUSTRATIONS[$o['kind']] ?? []);
 }
+/** Coquilles des textes repris de l'ancien site : remplacements exacts, sans effet sur un texte déjà réécrit. */
+const SITE_TYPO_FIXES = [
+    ['un moment remplie d’humour', 'un moment rempli d’humour'],
+    ['pirates pas très malin.', 'pirates pas très malins.'],
+    ['Évidement cet acte de piraterie ce serait très bien déroulé', 'Évidemment, cet acte de piraterie se serait très bien déroulé'],
+    ['d’échassiers incarnants', 'd’échassiers incarnant'],
+    ['de ces être si délicats', 'de ces êtres si délicats'],
+    ['Kobolds c’est mise sur son 31 des plus coloré', 'Kobolds s’est mise sur son 31 des plus colorés'],
+    ['vous feront vivres une soirée', 'vous feront vivre une soirée'],
+    ['de table tournante', 'de tables tournantes'],
+    ['des cadres plus intimiste ou le public', 'des cadres plus intimistes où le public'],
+    ['du moment que vous ayez envie de sourire', 'du moment que vous avez envie de sourire'],
+    ['agrémenté de petits déhanchés', 'agrémentés de petits déhanchés'],
+    ['« musical-hall »', '« music-hall »'],
+    ['n’est pas prête de redescendre', 'n’est pas près de redescendre'],
+    ['un jongleur, deux jongleur,', 'un jongleur, deux jongleurs,'],
+    ['des numéros de cirques', 'des numéros de cirque'],
+    ['les défis lancé vous pourrez', 'les défis lancés, vous pourrez'],
+    ['dans un style retro', 'dans un style rétro'],
+    ['Nos deux artiste se découvrent', 'Nos deux artistes se découvrent'],
+    ['Maos c’est sans compter', 'Mais c’est sans compter'],
+    ['vous ferons découvrir', 'vous feront découvrir'],
+    ['Puck la facétieux', 'Puck le facétieux'],
+    ['Mais puck,', 'Mais Puck,'],
+    ['se jouer des humain et', 'se jouer des humains et'],
+    ['leur language', 'leur langage'],
+    ['Arriverez vous à', 'Arriverez-vous à'],
+    ['héritiers des iles d’Atlantis', 'héritiers des îles d’Atlantis'],
+    ['Le Nomades d’Alanis, c’est', 'Les Nomades d’Alanis, c’est'],
+    ['leur faciliter la tache.', 'leur faciliter la tâche.'],
+    ['3 comédiens clownesque.', '3 comédiens clownesques.'],
+    ['les histoire de la mort', 'les histoires de la mort'],
+    ['emprunt de sourires', 'empreint de sourires'],
+    ['un tapette à souris', 'une tapette à souris'],
+    ['un petite créature', 'une petite créature'],
+    ['la magie étais très fine', 'la magie était très fine'],
+    ['entre court des miracles', 'entre cour des miracles'],
+    ['la force sur-humaine', 'la force surhumaine'],
+    ['Ils nous ont fais confiance', 'Ils nous ont fait confiance'],
+    ['assurances necessaire au bon', 'assurances nécessaires au bon'],
+];
+function site_fix_typos(string $s): string { return strtr($s, array_column(SITE_TYPO_FIXES, 1, 0)); }
+function site_typos_v11(PDO $db): void {
+    $fix = function ($v) use (&$fix) { return is_string($v) ? site_fix_typos($v) : (is_array($v) ? array_map($fix, $v) : $v); };
+    $up = $db->prepare('UPDATE offers SET summary = ?, features = ?, extra = ? WHERE id = ?');
+    foreach ($db->query('SELECT id, summary, features, extra FROM offers')->fetchAll(PDO::FETCH_ASSOC) as $o) {
+        $s = site_fix_typos($o['summary']); $f = $fix(json_decode($o['features'], true) ?: []); $x = $fix(json_decode($o['extra'], true) ?: []);
+        if ($s !== $o['summary'] || $f !== (json_decode($o['features'], true) ?: []) || $x !== (json_decode($o['extra'], true) ?: []))
+            $up->execute([$s, json_encode($f, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
+    }
+}
 /** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
 function site_public_url(): string {
     return meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr');

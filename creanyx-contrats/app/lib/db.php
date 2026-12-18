@@ -222,6 +222,12 @@ SQL);
         site_gear_v10($db);
         $db->exec('PRAGMA user_version = 10');
     }
+    if ($v < 11) {
+        // Coquilles des textes de spectacles repris de l'ancien site.
+        require_once __DIR__ . '/site.php';
+        site_typos_v11($db);
+        $db->exec('PRAGMA user_version = 11');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
