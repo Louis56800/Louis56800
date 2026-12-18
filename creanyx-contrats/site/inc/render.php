@@ -232,6 +232,8 @@ function jsonld_faq(array $blocks): array {
 function layout(string $title, string $desc, string $body, array $o = []): void {
     $S = site_settings(); $c = site_contact(); $co = site_company();
     $path = $o['path'] ?? '/';
+    // Google coupe la description vers 160 caractères : on coupe nous-mêmes, sur un mot.
+    if (mb_strlen($desc) > 158) $desc = rtrim(preg_replace('/\s+\S*$/u', '', mb_substr($desc, 0, 157)), ' ,;:–-') . '…';
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: ' . (!empty($o['draft']) ? 'private, no-store' : 'public, max-age=300'));
     $noindex = !empty($o['noindex']) || site_noindex();
@@ -251,13 +253,13 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?></title>
-<?php if ($desc): ?><meta name="description" content="<?= e(mb_substr($desc, 0, 300)) ?>">
+<?php if ($desc): ?><meta name="description" content="<?= e($desc) ?>">
 <?php endif; ?>
 <?php if ($noindex): ?><meta name="robots" content="noindex, nofollow">
 <?php else: ?><link rel="canonical" href="<?= e(site_url($path)) ?>">
 <?php endif; ?>
 <meta property="og:type" content="website"><meta property="og:site_name" content="CREANYX"><meta property="og:locale" content="fr_FR">
-<meta property="og:title" content="<?= e($title) ?>"><meta property="og:description" content="<?= e(mb_substr($desc, 0, 300)) ?>">
+<meta property="og:title" content="<?= e($title) ?>"><meta property="og:description" content="<?= e($desc) ?>">
 <meta property="og:url" content="<?= e(site_url($path)) ?>"><meta property="og:image" content="<?= e(site_url($o['og'] ?? '/assets/img/logo-noir.png')) ?>">
 <meta name="theme-color" content="#14110e">
 <link rel="icon" type="image/png" href="/assets/img/icon-192.png"><link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
