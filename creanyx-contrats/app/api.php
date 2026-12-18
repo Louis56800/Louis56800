@@ -223,6 +223,8 @@ try {
             $byId = []; foreach (offers_all() as $o) if (!$o['hidden'] && empty($o['extra']['siteMissing'])) $byId[$o['id']] = $o;
             $fiches = docs_for_offers($ids); $offers = [];
             foreach ($ids as $id) if (isset($byId[$id])) $offers[] = offer_public($byId[$id], (bool)$sc['show_prices'], array_filter($fiches, fn($d) => $d['offer_id'] === $id)) + ['url' => site_offer_public_url($byId[$id])];
+            foreach ($offers as &$po) if (!$po['images']) $po['images'] = site_offer_illustrations($byId[$po['id']]);
+            unset($po);
             // Consultation comptée une fois par visiteur et par jour (empreinte anonyme, sans adresse IP stockée)
             $vh = substr(hash('sha256', meta_secret('view_salt') . '|' . ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . ($_SERVER['HTTP_USER_AGENT'] ?? '') . '|' . gmdate('Y-m-d')), 0, 20);
             $db->prepare('INSERT OR IGNORE INTO showcase_views(showcase_id, day, vh) VALUES(?, ?, ?)')->execute([$sc['id'], gmdate('Y-m-d'), $vh]);

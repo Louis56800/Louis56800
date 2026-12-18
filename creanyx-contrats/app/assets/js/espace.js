@@ -60,6 +60,7 @@ function detail(o, P) {
       ${o.fiches.length ? `<p>${o.fiches.map((f) => `<a class="btn small" href="${docLink(f.id)}" target="_blank" rel="noopener">📄 ${esc(f.label)}</a>`).join(' ')}</p>` : ''}
       ${more.length ? `<div class="gallery">${more.map((i) => `<img src="${esc(i.src)}" alt="${esc(i.alt || o.title)}" loading="lazy">`).join('')}</div>` : ''}
       ${o.prixDes ? `<p class="note">* ${esc(P.prixNote)}</p>` : ''}
+      ${o.images.some((i) => i.credit) ? `<p class="note">Photos d'illustration : ${o.images.filter((i) => i.credit).map((i) => `<a href="${esc(i.creditUrl)}" target="_blank" rel="noopener">${esc(i.credit)}</a>`).join(', ')}</p>` : ''}
     </div>
     <div class="pd-actions">${o.url ? `<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Voir la page sur notre site</a>` : ''}<button class="btn gold" data-want>Je suis intéressé(e)</button></div>`, (m, close) => {
     m.querySelector('[data-want]').onclick = () => { close(); form(P, o.id); };

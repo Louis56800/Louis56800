@@ -5,10 +5,6 @@ declare(strict_types=1);
 
 const SITE_PHOTOS = __DIR__ . '/../assets/img/photos';
 /** Photos libres (Wikimedia Commons) : auteur, page de la photo, licence. Créditées en pied de page des pages qui les montrent. */
-const SITE_PHOTO_CREDITS = [
-    'feu-florence' => ['Martin Falbisoner', 'https://commons.wikimedia.org/wiki/File:Fireworks_over_Ponte_Vecchio.JPG', 'CC BY-SA 3.0'],
-    'feu-lugano' => ['Philippe Moret', 'https://commons.wikimedia.org/wiki/File:Fireworks_lugano_2011-2.jpg', 'CC BY-SA 4.0'],
-];
 
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 

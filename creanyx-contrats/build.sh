@@ -14,6 +14,8 @@ CODE=${SETUP_CODE:-$(php -r '$a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";$s="";for($i=0
 rm -rf "$OUT"; mkdir -p "$OUT/contrat"
 cp -r app/. "$OUT/contrat/"
 mv "$OUT/contrat/gestion" "$OUT/contrat/$SLUG"
+# Photos d'illustration de l'espace programmateur (prestations sans photo).
+mkdir -p "$OUT/contrat/assets/img/illustrations"; cp site/assets/img/photos/feu-florence.jpg site/assets/img/photos/feu-lugano.jpg "$OUT/contrat/assets/img/illustrations/"
 php -r 'echo "<?php\n// Empreinte du code d installation (usage unique).\nreturn " . var_export(password_hash($argv[1], PASSWORD_DEFAULT), true) . ";\n";' "$CODE" > "$OUT/contrat/lib/setup-code.php"
 rm -f "$OUT/contrat/lib/setup-code.example.php"
 # Numéro de version : force le rechargement de tous les fichiers après une mise à jour (caches navigateur / LiteSpeed).

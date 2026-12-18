@@ -207,6 +207,18 @@ function site_offers(bool $withHidden = false): array {
     }
     return $withHidden ? $cache : array_values(array_filter($cache, fn($o) => $o['visible']));
 }
+/** Photos libres de Wikimedia Commons : l'auteur et la licence doivent être cités partout où elles paraissent. */
+const SITE_PHOTO_CREDITS = [
+    'feu-florence' => ['Martin Falbisoner', 'https://commons.wikimedia.org/wiki/File:Fireworks_over_Ponte_Vecchio.JPG', 'CC BY-SA 3.0'],
+    'feu-lugano' => ['Philippe Moret', 'https://commons.wikimedia.org/wiki/File:Fireworks_lugano_2011-2.jpg', 'CC BY-SA 4.0'],
+];
+/** Photos d'illustration de l'espace programmateur pour une prestation sans photo (copiées dans l'outil par build.sh). */
+const SITE_OFFER_ILLUSTRATIONS = ['pyrotechnie' => ['feu-florence', 'feu-lugano']];
+function site_offer_illustrations(array $o): array {
+    return array_map(fn($k) => ['src' => "../assets/img/illustrations/$k.jpg", 'alt' => "Feu d'artifice (photo d'illustration)",
+        'credit' => SITE_PHOTO_CREDITS[$k][0] . ' (' . SITE_PHOTO_CREDITS[$k][2] . ', Wikimedia Commons)', 'creditUrl' => SITE_PHOTO_CREDITS[$k][1]],
+        SITE_OFFER_ILLUSTRATIONS[$o['kind']] ?? []);
+}
 /** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
 function site_public_url(): string {
     return meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr');
