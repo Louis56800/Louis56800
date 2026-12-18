@@ -14,6 +14,14 @@ Règle : uniquement des outils gratuits. Personne ne peut garantir la 1re place 
 - Pages rapides, sans cookie, adaptées au téléphone.
 - Préproduction cachée à Google (pas de contenu en double).
 
+**Fait le 18 décembre 2026, à la mise en ligne :**
+- creanyx.fr sert le nouveau site ; les 37 anciennes adresses WordPress relevées redirigent (301) ou répondent normalement ; les anciens plans du site (`sitemap_index.xml`, `wp-sitemap.xml`) redirigent vers `/sitemap.xml`.
+- Les images de l'ancien site (`/wp-content/uploads/…`) restent en ligne : Google Images ne perd rien.
+- `robots.txt` pointe vers `/sitemap.xml` ; aucune page publique en `noindex`.
+- `/llms.txt` publié et tenu à jour automatiquement (pages et catalogue).
+- Les 38 pages et `llms.txt` envoyés à IndexNow (Bing, Yandex, Seznam, Naver) : accepté.
+- Descriptions Google bornées à 158 caractères ; 1 titre H1 par page ; adresses canoniques et textes alternatifs vérifiés sur les 38 pages.
+
 ## 2. Le jour de la mise en ligne (1 heure)
 
 1. **Google Search Console** (gratuit) : ajouter creanyx.fr, valider avec l'enregistrement DNS proposé (dans hPanel, zone DNS), envoyer `https://creanyx.fr/sitemap.xml`.
@@ -91,7 +99,7 @@ Les IA citent les sources claires, précises et cohérentes :
 
 1. **Des faits nets** sur le site : prix « à partir de », durées, zones desservies, licences, délais. C'est fait sur les pages principales ; garder ces chiffres à jour.
 2. **FAQ** sur chaque page importante : une question, une réponse courte. Le site les publie déjà en données structurées.
-3. **Fichier `llms.txt`** (à ajouter) : un résumé de CREANYX et la liste des pages clés, destiné aux IA.
+3. **Fichier `llms.txt`** (fait, `/llms.txt`) : un résumé de CREANYX et la liste des pages clés, destiné aux IA.
 4. **Wikidata** : créer une fiche factuelle CREANYX (nature, date de création, siège, site). Gratuit ; Google et les IA s'en servent.
 5. **Cohérence** : mêmes informations sur le site, Google Business Profile, réseaux et annuaires.
 6. **Mentions extérieures** : articles de presse, sites des communes et des partenaires. Les IA font davantage confiance à ce que d'autres disent de vous.
