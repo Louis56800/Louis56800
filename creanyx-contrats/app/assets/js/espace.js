@@ -30,20 +30,38 @@ function videoHTML(v) {
   return `<a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener">▶ Voir la vidéo${v.type === 'youtube' ? ' (YouTube)' : ' (Vimeo)'}</a>`;
 }
 
+// Texte importé du site : les lignes « ▸ Titre » courtes deviennent des intertitres, les sections vides disparaissent.
+function richText(t) {
+  const parts = []; let cur = { h: '', ps: [] };
+  for (const raw of String(t || '').split(/\n+/)) {
+    const l = raw.trim(); if (!l) continue;
+    const m = l.match(/^[▸►•]\s*(.+)$/);
+    if (m && m[1].length <= 70 && !/[.!?…]$/.test(m[1])) { parts.push(cur); cur = { h: m[1].replace(/\s*:$/, ''), ps: [] }; } else cur.ps.push(m ? m[1] : l);
+  }
+  parts.push(cur);
+  const para = (p) => { const k = p.match(/^([^:]{2,40}) : (.+)$/); return k ? `<p><b>${esc(k[1])}</b> : ${esc(k[2])}</p>` : `<p>${esc(p)}</p>`; };
+  return parts.filter((b) => b.ps.length).map((b) => `${b.h ? `<h3>${esc(b.h)}</h3>` : ''}${b.ps.map(para).join('')}`).join('');
+}
+
 function detail(o, P) {
   const facts = [['Durée', o.duree], ['Artistes', o.nbArtistes], ['Public', o.public]].filter(([, v]) => v);
-  modal(`<div class="row"><h2 style="margin:0;flex:1">${KIND_ICON[o.kind] || ''} ${esc(o.title)}</h2><button class="btn small" data-close aria-label="Fermer">✕</button></div>
-    <div class="chips" style="margin-top:8px">${o.categories.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
-    ${priceHTML(o)}
-    ${o.videos.length ? o.videos.map(videoHTML).join('') : ''}
-    <div class="text">${esc(o.summary)}</div>
-    ${o.features.length ? `<ul>${o.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-    ${facts.length ? `<dl class="kv">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-    ${o.besoins ? `<p><b>Besoins techniques :</b> ${esc(o.besoins)}</p>` : ''}
-    ${o.fiches.length ? `<p>${o.fiches.map((f) => `<a class="btn small" href="${docLink(f.id)}" target="_blank" rel="noopener">📄 ${esc(f.label)}</a>`).join(' ')}</p>` : ''}
-    ${o.images.length ? `<div class="gallery">${o.images.map((i) => `<img src="${esc(i.src)}" alt="${esc(i.alt || o.title)}" loading="lazy">`).join('')}</div>` : ''}
-    ${o.prixDes ? `<p class="note">* ${esc(P.prixNote)}</p>` : ''}
-    <div class="row" style="margin-top:10px"><button class="btn gold" data-want style="flex:1">Je suis intéressé(e)</button></div>`, (m, close) => {
+  const [cover, ...more] = o.images;
+  modal(`${cover ? `<img class="pd-cover" src="${esc(cover.src)}" alt="${esc(cover.alt || o.title)}">` : ''}
+    <button class="btn small pd-close" data-close aria-label="Fermer">✕</button>
+    <div class="pd-body">
+      <div class="chips">${o.categories.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+      <h2>${esc(o.title)}</h2>
+      ${priceHTML(o)}
+      ${facts.length ? `<dl class="pd-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+      ${o.videos.length ? o.videos.map(videoHTML).join('') : ''}
+      <div class="pd-text">${richText(o.summary)}</div>
+      ${o.features.length ? `<ul class="pd-features">${o.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      ${o.besoins ? `<p><b>Besoins techniques :</b> ${esc(o.besoins)}</p>` : ''}
+      ${o.fiches.length ? `<p>${o.fiches.map((f) => `<a class="btn small" href="${docLink(f.id)}" target="_blank" rel="noopener">📄 ${esc(f.label)}</a>`).join(' ')}</p>` : ''}
+      ${more.length ? `<div class="gallery">${more.map((i) => `<img src="${esc(i.src)}" alt="${esc(i.alt || o.title)}" loading="lazy">`).join('')}</div>` : ''}
+      ${o.prixDes ? `<p class="note">* ${esc(P.prixNote)}</p>` : ''}
+    </div>
+    <div class="pd-actions">${o.url ? `<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">Voir la page sur notre site</a>` : ''}<button class="btn gold" data-want>Je suis intéressé(e)</button></div>`, (m, close) => {
     m.querySelector('[data-want]').onclick = () => { close(); form(P, o.id); };
   });
 }

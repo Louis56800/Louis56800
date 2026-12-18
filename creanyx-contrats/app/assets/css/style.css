@@ -338,10 +338,24 @@ label.btn input[type=file] { display: none; }
 .prog-card h2 { margin: 0; font-size: 19px; }
 .prog-card .price { font-weight: 700; }
 .prog-card .more { margin-top: auto; }
+.modal.prog-detail { max-width: 860px; padding: 0; position: relative; display: flex; flex-direction: column; }
+.pd-cover { width: 100%; aspect-ratio: 16 / 9; max-height: 46vh; object-fit: cover; display: block; flex-shrink: 0; }
+.pd-close { position: absolute; top: 12px; right: 12px; z-index: 1; background: rgba(255,255,255,.92); }
+.pd-body { padding: 22px 28px 8px; }
+.pd-body h2 { margin: 10px 0 6px; font: 700 30px/1.15 Georgia, "Times New Roman", serif; }
+.pd-body .price { font-weight: 700; font-size: 17px; color: var(--gold); }
+.pd-facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 16px 0; padding: 12px 0; border-block: 1px solid var(--line); }
+.pd-facts dt { font-size: 13px; color: var(--muted); } .pd-facts dd { margin: 2px 0 0; font-weight: 600; }
+.pd-text { max-width: 66ch; line-height: 1.6; }
+.pd-text h3 { margin: 22px 0 6px; font: 700 20px/1.25 Georgia, "Times New Roman", serif; }
+.pd-text p { margin: 0 0 10px; }
+.pd-features { padding-left: 20px; line-height: 1.6; }
+.pd-actions { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 14px 28px calc(14px + var(--safe-b)); background: #fff; border-top: 1px solid var(--line); margin-top: auto; }
+.pd-actions .btn { flex: 1 1 220px; text-align: center; justify-content: center; }
+@media (max-width: 560px) { .pd-body { padding: 18px 18px 6px; } .pd-body h2 { font-size: 24px; } .pd-actions { padding-inline: 18px; } }
 .prog-detail .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
 .prog-detail .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
 .prog-detail video { width: 100%; border-radius: 12px; background: #000; margin: 6px 0; }
-.prog-detail .text { white-space: pre-wrap; }
 .prog-foot { text-align: center; margin-top: 34px; color: var(--muted); font-size: 14px; }
 .hp { position: absolute; left: -5000px; width: 1px; height: 1px; overflow: hidden; }
 

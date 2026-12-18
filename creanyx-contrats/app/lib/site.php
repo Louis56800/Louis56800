@@ -207,6 +207,19 @@ function site_offers(bool $withHidden = false): array {
     }
     return $withHidden ? $cache : array_values(array_filter($cache, fn($o) => $o['visible']));
 }
+/** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
+function site_public_url(): string {
+    return meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr');
+}
+/** Page du site qui présente la prestation (espace programmateur), '' si elle n'est pas publiée. */
+function site_offer_public_url(array $o): string {
+    $p = ['pyrotechnie' => '/feux-artifice/', 'costumes' => '/costumes/', 'materiel' => '/location-materiel/'][$o['kind']] ?? null;
+    if ($p === null) {
+        if (!empty($o['hidden']) || ($o['extra']['siteStatus'] ?? 'publie') === 'masque' || !empty($o['extra']['siteMissing'])) return '';
+        $p = '/spectacles/' . site_offer_slug($o) . '/';
+    }
+    return site_public_url() . $p;
+}
 function site_shows(): array { return array_values(array_filter(site_offers(), fn($o) => $o['kind'] === 'spectacle' || $o['kind'] === 'autre')); }
 function site_offer_by_slug(string $slug): ?array {
     foreach (site_offers(true) as $o) if ($o['slug'] === $slug) return $o;
