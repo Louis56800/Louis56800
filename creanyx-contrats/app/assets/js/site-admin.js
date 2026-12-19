@@ -418,6 +418,7 @@ function tabSettings(box) {
       ${num('costumesPrixDes', 'Location de costumes : prix « à partir de » (€)', 'Seul prix public du site.')}${txt('costumesNbReferences', 'Nombre de références de costumes')}${txt('depotNom', 'Commune du dépôt de costumes')}
     </div></div></details>
     <details class="card"><summary><span class="num">4</span>Mentions légales et référencement</summary><div class="card-body"><div class="grid">
+      ${txt('pinterestVerif', 'Code de vérification Pinterest', 'Valeur de content="…" de la balise p:domain_verify donnée par Pinterest.')}
       <label class="f">Capital social (mentions légales)<input data-s="capitalSocial" value="${esc(S.capitalSocial || '')}" placeholder="ex. 1 000 €"></label>
       <label class="f full">Hébergeur<input data-s="hebergeur" value="${esc(S.hebergeur)}"></label>
       <label class="f full">Médiateur de la consommation<span class="hint">Obligatoire si vous vendez à des particuliers (location de costumes, mariages).</span><input data-s="mediateur" value="${esc(S.mediateur)}"></label>

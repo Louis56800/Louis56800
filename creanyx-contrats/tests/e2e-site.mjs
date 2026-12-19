@@ -39,7 +39,7 @@ await page.fill('[data-s="user"]', 'contact@creanyx.test'); await page.fill('[da
 await page.fill('[data-s="host"]', '127.0.0.1'); await page.fill('[data-s="port"]', '2525'); await page.selectOption('[data-s="secure"]', 'none');
 await page.click('#smtpSave'); await page.waitForTimeout(800); step('SMTP de test');
 // réglages de test (base de dev seulement)
-const st = await api('site_settings_save', { settings: { kmTarif: 0.6, repasPrix: 18, nuitPrix: 70, emailDemandes: 'demandes@example.org' } });
+const st = await api('site_settings_save', { settings: { kmTarif: 0.6, repasPrix: 18, nuitPrix: 70, emailDemandes: 'demandes@example.org', pinterestVerif: 'abc123def4567890abc123def4567890' } });
 if (st.error) throw new Error(JSON.stringify(st));
 // rubrique Site
 for (const [h, sel, f] of [['#/site', 'text=Pages', 'site-pages'], ['#/site/prestations', 'text=Prestations', 'site-presta'], ['#/site/statistiques', 'text=Statistiques', 'site-stats'], ['#/site/reglages', 'text=Réglages', 'site-reglages']]) {
@@ -124,7 +124,7 @@ for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['site
 { const t = await (await fetch(B + 'llms.txt')).text(); if (!t.startsWith('# CREANYX') || !t.includes('/spectacles/')) errs.push('llms.txt incomplet'); }
 // pages départementales publiées et liées au profil Google
 for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/', 'guide-preparer-14-juillet/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
-{ const t = await (await fetch(B)).text(); if (!t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
+{ const t = await (await fetch(B)).text(); if (!t.includes('p:domain_verify" content="abc123def4567890abc123def4567890"') || !t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
 // menu mobile : s'ouvre en plein écran (régression : le flou de l'en-tête l'enfermait dans la barre)
 { const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B); await m.click('.burger');
   const h = await m.evaluate(() => document.querySelector('#menu').getBoundingClientRect().height);

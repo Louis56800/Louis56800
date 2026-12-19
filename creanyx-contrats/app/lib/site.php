@@ -47,7 +47,7 @@ const SITE_DEFAULTS = [
     'commissionProduction' => 10, 'costumesPrixDes' => '100', 'costumesNbReferences' => '300',
     'capitalSocial' => '100 €',
     'hebergeur' => 'Hostinger International Ltd – 61 Lordou Vironos Street, 6023 Larnaca, Chypre – www.hostinger.fr',
-    'mediateur' => '', 'noindex' => false,
+    'mediateur' => '', 'noindex' => false, 'pinterestVerif' => '',
 ];
 
 function site_settings(): array {
@@ -66,6 +66,7 @@ function site_settings_save(array $in): array {
     }
     foreach (['email', 'emailDemandes'] as $k) if ($out[$k] !== '' && !filter_var($out[$k], FILTER_VALIDATE_EMAIL)) throw new RuntimeException("Adresse e-mail invalide ($k).");
     foreach (['instagram', 'facebook', 'youtube', 'linkedin', 'pinterest', 'googleFiche', 'googleAvis'] as $k) if ($out[$k] !== '' && !preg_match('~^https://~', $out[$k])) throw new RuntimeException('Les liens des réseaux sociaux doivent commencer par https://');
+    if ($out['pinterestVerif'] !== '' && !preg_match('/^[a-f0-9]{16,64}$/i', $out['pinterestVerif'])) throw new RuntimeException('Code Pinterest invalide : coller seulement la valeur de content="…" (lettres et chiffres).');
     meta_set('site_settings', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     return $out;
 }

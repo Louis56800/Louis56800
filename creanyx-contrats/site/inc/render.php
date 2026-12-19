@@ -253,6 +253,8 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<?php if ($S['pinterestVerif']): ?><meta name="p:domain_verify" content="<?= e($S['pinterestVerif']) ?>">
+<?php endif; ?>
 <title><?= e($title) ?></title>
 <?php if ($desc): ?><meta name="description" content="<?= e($desc) ?>">
 <?php endif; ?>
