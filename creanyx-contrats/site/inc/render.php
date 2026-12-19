@@ -222,7 +222,7 @@ function jsonld_org(): array {
     return array_filter(['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'CREANYX', 'legalName' => trim($c['forme'] . ' ' . $c['raisonSociale']),
         'url' => site_url('/'), 'logo' => site_url('/assets/img/logo-noir.png'), 'email' => $k['email'], 'telephone' => $k['telephone'] ?: null,
         'address' => ['@type' => 'PostalAddress', 'streetAddress' => $c['adresse'], 'postalCode' => $c['cp'], 'addressLocality' => $c['ville'], 'addressCountry' => 'FR'],
-        'areaServed' => 'FR', 'sameAs' => array_values(array_filter([$S['instagram'], $S['facebook'], $S['youtube'], $S['linkedin'], $S['pinterest'], $S['googleFiche']]))]);
+        'foundingDate' => '2021-08-03', 'areaServed' => 'FR', 'sameAs' => array_values(array_filter([$S['instagram'], $S['facebook'], $S['youtube'], $S['linkedin'], $S['pinterest'], $S['googleFiche']]))]);
 }
 function jsonld_faq(array $blocks): array {
     $q = [];

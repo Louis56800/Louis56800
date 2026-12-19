@@ -129,7 +129,7 @@ function site_default_pages(): array {
                     ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => 'offer:remi-arteur-chantiste'],
                 ]],
                 ['type' => 'figures', 'title' => 'CREANYX en quelques chiffres', 'items' => [
-                    ['value' => '2022', 'label' => 'année de création'],
+                    ['value' => '2021', 'label' => 'année de création'],
                     ['value' => '20 à 40', 'label' => 'spectacles produits chaque année'],
                     ['value' => 'Toute la France', 'label' => 'de 20 à 40 communes et organisateurs chaque année'],
                     ['value' => 'Plus de {{nbCostumes}}', 'label' => 'costumes à l\'atelier'],
