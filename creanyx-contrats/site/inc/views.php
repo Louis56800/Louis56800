@@ -70,7 +70,7 @@ function view_offer(array $o): void {
         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Accueil', 'item' => site_url('/')],
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Spectacles', 'item' => site_url('/spectacles/')],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $o['title']]]];
-    layout($o['title'] . ' – spectacle | CREANYX', offer_accroche($o, 300), $body, ['path' => '/spectacles/' . $o['slug'] . '/', 'og' => $imgs[0] ?? '/visuel/' . $o['slug'] . '.svg', 'jsonld' => [$ld, $crumbs]]);
+    layout(offer_page_title($o), offer_accroche($o, 300), $body, ['path' => '/spectacles/' . $o['slug'] . '/', 'og' => $imgs[0] ?? '/visuel/' . $o['slug'] . '.svg', 'jsonld' => [$ld, $crumbs]]);
 }
 
 /** Fiche d'une page, prête à imprimer ou à enregistrer en PDF (pièce jointe des mailings). */
@@ -179,6 +179,14 @@ function view_llms(): void {
     $out = "# CREANYX\n\n> " . site_vars(site_default_pages()['accueil']['description']) . "\n";
     foreach ($g as $name => $lines) $out .= "\n## $name\n\n" . implode("\n", $lines) . "\n";
     echo $out;
+}
+/** Titre Google d'une fiche : nom + catégories (mots recherchés), sans dépasser ~70 caractères. */
+function offer_page_title(array $o): string {
+    $cats = array_map(fn($c) => mb_strtolower($c), array_slice($o['categories'] ?? [], 0, 3));
+    for ($n = count($cats); $n >= 0; $n--) {
+        $t = $o['title'] . ' – spectacle' . ($n ? ' ' . implode(', ', array_slice($cats, 0, $n)) : '') . ' | CREANYX';
+        if (mb_strlen($t) <= 70 || $n === 0) return $t;
+    }
 }
 function view_plan(): void {
     $g = [];
