@@ -19,6 +19,95 @@ function site_guarantees(): array {
     ]];
 }
 
+/** Départements prioritaires : slug, nom, numéro, « en/dans … », villes, voisins, phrase sur la proximité du dépôt. */
+function site_zones(): array {
+    $proche = 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.';
+    return [
+        ['seine-et-marne', 'Seine-et-Marne', '77', 'en Seine-et-Marne', 'Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours', 'Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret', $proche, 'de Meaux à Fontainebleau'],
+        ['eure-et-loir', 'Eure-et-Loir', '28', 'en Eure-et-Loir', 'Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers', 'Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne', $proche, 'de Chartres à Châteaudun'],
+        ['essonne', 'Essonne', '91', 'en Essonne', 'Évry-Courcouronnes, Corbeil-Essonnes, Massy, Palaiseau, Étampes, Dourdan, Arpajon', 'Yvelines, Hauts-de-Seine, Val-de-Marne, Seine-et-Marne, Loiret et Eure-et-Loir', 'Notre dépôt de matériel et de costumes est en Essonne même, à {{depot}} : le matériel arrive vite et à moindre frais.', 'd\'Étampes à Massy'],
+        ['yvelines', 'Yvelines', '78', 'dans les Yvelines', 'Versailles, Saint-Germain-en-Laye, Mantes-la-Jolie, Rambouillet, Poissy, Saint-Quentin-en-Yvelines', 'Val-d\'Oise, Hauts-de-Seine, Essonne, Eure-et-Loir et Eure', $proche, 'de Rambouillet à Mantes-la-Jolie'],
+        ['loiret', 'Loiret', '45', 'dans le Loiret', 'Orléans, Montargis, Pithiviers, Gien, Fleury-les-Aubrais, Olivet', 'Eure-et-Loir, Essonne, Seine-et-Marne, Yonne, Nièvre, Cher et Loir-et-Cher', $proche, 'd\'Orléans à Montargis'],
+    ];
+}
+
+function site_zone_page(array $z, array $devisCta): array {
+    [, $nom, $num, $en, $villes, $voisins, $proche, $de] = $z;
+    return ['title' => "Spectacles et animations $en", 'group' => 'Zones d\'intervention',
+        'description' => "Spectacles de rue, déambulations, animations médiévales et fêtes de village $en ($num) : CREANYX organise tout, devis immédiat en ligne.",
+        'blocks' => [
+            ['type' => 'hero', 'variant' => 'page', 'kicker' => "$nom ($num)", 'title' => "Spectacles et animations $en", 'text' => "Fêtes de village, 14 juillet, festivals : un spectacle clés en main, $de.", 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
+            ['type' => 'cards', 'title' => "Pourquoi CREANYX $en", 'intro' => '', 'items' => [
+                ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => $proche],
+                ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
+                ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
+            ]],
+            ['type' => 'offers', 'title' => "Spectacles à programmer $en", 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
+            ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
+                ['q' => "Intervenez-vous partout $en ?", 'a' => "Oui, dans tout le département ($num) : $villes, et toutes les communes rurales."],
+                ['q' => 'Et dans les départements voisins ?', 'a' => "Oui : $voisins. Nous intervenons aussi partout en France."],
+                ['q' => "Combien coûte un spectacle $en ?", 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris. Pour vous y retrouver dans les postes de dépense, lisez notre [guide du budget](/guide-budget-spectacle/).'],
+            ]],
+            site_guarantees(),
+            $devisCta,
+        ]];
+}
+
+/** Pages par occasion : chacune montre les spectacles d'une catégorie du catalogue. */
+function site_occasion_pages(array $devisCta): array {
+    $p = fn(string $title, string $desc, string $kicker, string $h1, string $lead, string $theme, string $offersTitle, array $faq, string $filtre) => ['title' => $title, 'group' => 'Spectacles et événements', 'description' => $desc,
+        'blocks' => [
+            ['type' => 'hero', 'variant' => 'page', 'kicker' => $kicker, 'title' => $h1, 'text' => $lead, 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Tout le catalogue', $filtre, true)]],
+            ['type' => 'offers', 'title' => $offersTitle, 'intro' => 'Chaque fiche donne la durée, le format, les besoins techniques et un devis immédiat.', 'theme' => $theme, 'limit' => '', 'filters' => false, 'une' => false],
+            ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => $faq],
+            site_guarantees(),
+            $devisCta,
+        ]];
+    $commun = ['q' => 'Intervenez-vous près de chez nous ?', 'a' => 'Partout en France, et en priorité en Seine-et-Marne, Eure-et-Loir, Essonne, Yvelines et Loiret : voir nos [zones d\'intervention](/zones-intervention/).'];
+    return [
+        'spectacle-de-rue' => $p('Spectacles de rue et déambulations', 'Spectacles de rue et déambulations pour fêtes de village, festivals, marchés et inaugurations : artistes déclarés, contrat clés en main, devis immédiat.',
+            'Spectacles de rue', 'Spectacles de rue et déambulations', 'Des artistes qui vont à la rencontre du public, dans les rues, sur les places et les marchés.', 'deambulation', 'Déambulations à programmer', [
+                ['q' => 'Qu\'est-ce qu\'une déambulation ?', 'a' => 'Un spectacle mobile : les artistes se déplacent parmi le public au lieu de jouer sur une scène. Idéal pour animer un centre-ville, un marché ou une fête de village.'],
+                ['q' => 'Faut-il une scène ou une sonorisation ?', 'a' => 'Le plus souvent non. Les besoins techniques de chaque spectacle sont indiqués sur sa fiche.'],
+                $commun,
+            ], '/spectacles/?theme=deambulation'),
+        'animation-medievale' => $p('Animations et spectacles médiévaux', 'Spectacles et animations médiévales pour fêtes médiévales, journées du patrimoine et fêtes de village : chevaliers, contes, combats, costumes d\'époque.',
+            'Fêtes médiévales', 'Animations et spectacles médiévaux', 'Chevaliers, légendes et costumes d\'époque pour vos fêtes médiévales et journées du patrimoine.', 'historique', 'Spectacles historiques à programmer', [
+                ['q' => 'Pour quels événements ?', 'a' => 'Fêtes médiévales, journées européennes du patrimoine, animations de château ou de centre historique, fêtes de village à thème.'],
+                ['q' => 'Pouvez-vous fournir des costumes pour les bénévoles ?', 'a' => 'Oui : notre atelier loue des costumes d\'époque. Voir la [location de costumes](/costumes/location/).'],
+                $commun,
+            ], '/spectacles/?theme=historique'),
+        'spectacle-marche-de-noel' => $p('Spectacles et animations de Noël', 'Spectacles et animations de Noël pour marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année : déambulations, contes, spectacles jeune public.',
+            'Noël', 'Spectacles et animations de Noël', 'Pour vos marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année.', 'noel', 'Spectacles de Noël à programmer', [
+                ['q' => 'Proposez-vous des spectacles pour un arbre de Noël de CSE ?', 'a' => 'Oui : spectacles jeune public et animations en salle. Le contrat est établi au nom de votre CSE ou de votre entreprise.'],
+                ['q' => 'Quand réserver ?', 'a' => 'Les dates de décembre partent vite : le plus tôt est le mieux. Le [créateur de devis](/devis/) vous donne une fourchette immédiate.'],
+                $commun,
+            ], '/spectacles/?theme=noel'),
+    ];
+}
+
+/** Guides pour les organisateurs. Uniquement des informations générales et vérifiables, sans montant inventé. */
+function site_guides(): array {
+    $g = fn(string $title, string $desc, string $lead, string $body) => ['title' => $title, 'description' => $desc, 'blocks' => [
+        ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Guide', 'title' => $title, 'text' => $lead, 'image' => '', 'buttons' => []],
+        ['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => $body],
+    ]];
+    return [
+        'guide-organiser-fete-de-village' => $g('Organiser une fête de village : le guide',
+            'Les étapes pour organiser une fête de village ou un 14 juillet : date, programme, démarches, technique, communication et jour J.',
+            'Les étapes, de l\'idée au jour J, pour une fête réussie et sans stress.',
+            "## 1. Fixer la date et le lieu\nVérifiez le calendrier des communes voisines pour éviter les doublons, et prévoyez une solution de repli en cas de pluie (salle, chapiteau, préau).\n\n## 2. Définir le budget\nListez les postes de dépense avant de choisir le programme : spectacles, technique, sécurité, communication, buvette. Notre [guide du budget](/guide-budget-spectacle/) détaille chaque poste.\n\n## 3. Choisir le programme\nAlternez les temps forts : une [déambulation](/spectacle-de-rue/) l'après-midi pour animer les rues, un spectacle pour les familles, puis un temps fort le soir, par exemple un [feu d'artifice](/feux-artifice/).\n\n## 4. Faire les démarches\nAutorisations en mairie, déclaration de la musique, buvette, sécurité : tout est dans notre [guide des démarches](/guide-demarches-spectacle/).\n\n## 5. Prévoir la technique\nChaque fiche spectacle indique ses besoins (espace, électricité, son). Ce qui manque se loue : voir la [location de matériel](/location-materiel/).\n\n## 6. Communiquer\nAffiches chez les commerçants, bulletin municipal, réseaux sociaux de la commune, presse locale.\n\n## 7. Le jour J\nUn responsable par poste (accueil des artistes, buvette, sécurité), un plan du site et un numéro joignable pour les artistes."),
+        'guide-budget-spectacle' => $g('Budget d\'un spectacle : les postes à prévoir',
+            'Ce que comprend le prix d\'un spectacle pour une fête ou un 14 juillet : cession, déplacements, repas, hébergement, technique, droits d\'auteur.',
+            'Ce que comprend le prix d\'un spectacle, poste par poste, pour éviter les mauvaises surprises.',
+            "## Le prix de cession\nC'est le prix du spectacle lui-même. Il comprend les salaires des artistes, leurs cotisations sociales et le travail de production. Avec CREANYX, les artistes sont déclarés par nous : vous n'avez aucune paie à faire.\n\n## Les frais de déplacement\nIls dépendent de la distance entre le point de départ des artistes et votre commune. Notre [créateur de devis](/devis/) les calcule automatiquement.\n\n## Repas et hébergement\nRepas des artistes le jour de la représentation, et hébergement si la distance ou les horaires l'imposent. Vous pouvez aussi les fournir vous-même : dites-le dans votre demande.\n\n## La technique\nSon, lumière, scène, électricité : certains spectacles sont autonomes, d'autres demandent du matériel. Voir la [location de matériel](/location-materiel/).\n\n## Les droits d'auteur\nSi de la musique est diffusée ou jouée, une déclaration à la Sacem est à faire par l'organisateur. Voir notre [guide des démarches](/guide-demarches-spectacle/).\n\n## Le reste\nSécurité, communication, assurance de la manifestation.\n\n## Obtenir un prix\nLe [créateur de devis](/devis/) donne en deux minutes une fourchette tout compris selon la date et votre commune."),
+        'guide-demarches-spectacle' => $g('Organiser un spectacle : les démarches',
+            'Les démarches pour organiser un spectacle ou une fête : mairie, Sacem, déclaration des artistes (GUSO), buvette, assurance et sécurité.',
+            'Les démarches à prévoir quand on organise un spectacle ou une fête ouverte au public.',
+            "Les règles varient selon la commune et l'ampleur de l'événement : en cas de doute, renseignez-vous auprès de votre mairie.\n\n## La mairie\nUne manifestation sur la voie publique ou dans un lieu public se prévoit avec la mairie : occupation de l'espace, circulation, stationnement, sécurité. Selon l'ampleur, la préfecture peut aussi être concernée.\n\n## La musique : la Sacem\nDès que de la musique est diffusée ou jouée en public, l'organisateur la déclare à la Sacem avant l'événement, en ligne.\n\n## Les artistes\nUn artiste payé pour un spectacle est un salarié. Si vous l'engagez directement, vous devez le déclarer, par exemple via le Guso (guichet unique du spectacle occasionnel). Avec CREANYX, c'est nous l'employeur : vous signez un simple contrat de cession, sans aucune démarche sociale.\n\n## La licence d'entrepreneur de spectacles\nUn organisateur occasionnel peut organiser jusqu'à six représentations par an sans licence. CREANYX détient les licences 2 et 3 : leurs numéros figurent sur chaque contrat.\n\n## La buvette\nUne buvette temporaire demande une autorisation du maire. Les associations peuvent l'obtenir dans la limite de cinq par an.\n\n## L'assurance\nVérifiez que votre responsabilité civile couvre la manifestation. De notre côté, nous fournissons notre attestation d'assurance sur simple demande.\n\n## Les feux d'artifice\nIls obéissent à des règles propres : voir notre page [feux d'artifice](/feux-artifice/)."),
+    ];
+}
+
 function site_default_pages(): array {
     $devisCta = ['type' => 'cta', 'title' => 'Votre spectacle, votre date, votre budget', 'text' => 'Choisissez un ou plusieurs spectacles, indiquez la date et la commune : la fourchette de prix s\'affiche aussitôt, voyages, repas et hébergement compris.', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]];
     return [
@@ -302,43 +391,25 @@ function site_default_pages(): array {
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
             ]],
 
-        'spectacles-seine-et-marne' => ['title' => 'Spectacles et animations en Seine-et-Marne', 'group' => 'Spectacles et événements',
-            'description' => 'Spectacles de rue, déambulations, animations médiévales et fêtes de village en Seine-et-Marne (77) : CREANYX organise tout, devis immédiat en ligne.',
+        // ============================================================ ZONES, OCCASIONS, GUIDES (référencement)
+        'zones-intervention' => ['title' => 'Zones d\'intervention', 'group' => 'Spectacles et événements',
+            'description' => 'CREANYX intervient partout en France, en priorité en Seine-et-Marne, Eure-et-Loir, Essonne, Yvelines et Loiret, près de son dépôt d\'Angerville.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Seine-et-Marne (77)', 'title' => 'Spectacles et animations en Seine-et-Marne', 'text' => 'Fêtes de village, 14 juillet, festivals : un spectacle clés en main, de Meaux à Fontainebleau.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
-                ['type' => 'cards', 'title' => 'Pourquoi CREANYX en Seine-et-Marne', 'intro' => '', 'items' => [
-                    ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.'],
-                    ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
-                    ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
-                ]],
-                ['type' => 'offers', 'title' => 'Spectacles à programmer en Seine-et-Marne', 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
-                ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
-                    ['q' => 'Intervenez-vous partout en Seine-et-Marne ?', 'a' => 'Oui, dans tout le département (77) : Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours, et toutes les communes rurales.'],
-                    ['q' => 'Et dans les départements voisins ?', 'a' => 'Oui : Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret. Nous intervenons aussi partout en France.'],
-                    ['q' => 'Combien coûte un spectacle en Seine-et-Marne ?', 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris.'],
-                ]],
-                site_guarantees(),
+                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Partout en France', 'title' => 'Nos zones d\'intervention', 'text' => 'Partout en France, avec un dépôt à {{depot}} au cœur du bassin parisien et de la Beauce.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
+                ['type' => 'doors', 'title' => 'Par département', 'style' => 'liens', 'items' => array_map(fn($z) => ['title' => $z[1] . ' (' . $z[2] . ')', 'text' => 'Spectacles, animations et feux d\'artifice ' . $z[3] . '.', 'href' => '/spectacles-' . $z[0] . '/', 'label' => 'Voir', 'image' => ''], site_zones())],
                 $devisCta,
             ]],
-        'spectacles-eure-et-loir' => ['title' => 'Spectacles et animations en Eure-et-Loir', 'group' => 'Spectacles et événements',
-            'description' => 'Spectacles de rue, déambulations, animations médiévales et fêtes de village en Eure-et-Loir (28) : CREANYX organise tout, devis immédiat en ligne.',
+        'guides' => ['title' => 'Guides pour les organisateurs', 'group' => 'Guides',
+            'description' => 'Guides pratiques pour les mairies, comités des fêtes et associations : organiser une fête, estimer le budget d\'un spectacle, faire les démarches.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Eure-et-Loir (28)', 'title' => 'Spectacles et animations en Eure-et-Loir', 'text' => 'Fêtes de village, 14 juillet, festivals : un spectacle clés en main, de Chartres à Châteaudun.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
-                ['type' => 'cards', 'title' => 'Pourquoi CREANYX en Eure-et-Loir', 'intro' => '', 'items' => [
-                    ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.'],
-                    ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
-                    ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
-                ]],
-                ['type' => 'offers', 'title' => 'Spectacles à programmer en Eure-et-Loir', 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
-                ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
-                    ['q' => 'Intervenez-vous partout en Eure-et-Loir ?', 'a' => 'Oui, dans tout le département (28) : Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers, et toutes les communes rurales.'],
-                    ['q' => 'Et dans les départements voisins ?', 'a' => 'Oui : Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne. Nous intervenons aussi partout en France.'],
-                    ['q' => 'Combien coûte un spectacle en Eure-et-Loir ?', 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris.'],
-                ]],
-                site_guarantees(),
+                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Guides', 'title' => 'Guides pour les organisateurs', 'text' => 'Ce qu\'il faut savoir pour organiser une fête ou un spectacle, sans mauvaise surprise.', 'image' => '', 'buttons' => []],
+                ['type' => 'doors', 'title' => '', 'style' => 'liens', 'items' => array_map(fn($slug) => ['title' => site_guides()[$slug]['title'], 'text' => site_guides()[$slug]['description'], 'href' => '/' . $slug . '/', 'label' => 'Lire le guide', 'image' => ''], array_keys(site_guides()))],
                 $devisCta,
             ]],
-
+    ] + array_combine(array_map(fn($z) => 'spectacles-' . $z[0], site_zones()), array_map(fn($z) => site_zone_page($z, $devisCta), site_zones()))
+      + site_occasion_pages($devisCta)
+      + array_map(fn($g) => $g + ['group' => 'Guides', 'blocks' => array_merge($g['blocks'], [site_guarantees(), $devisCta])], site_guides())
+      + [
         // ============================================================ RÉFÉRENCES / À PROPOS / CONTACT
         'references' => ['title' => 'Références', 'group' => 'CREANYX',
             'description' => 'Communes, associations et entreprises qui ont accueilli des spectacles produits par CREANYX.',

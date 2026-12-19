@@ -185,6 +185,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .doors.n5 > :nth-child(-n+2) .door-img { aspect-ratio: 16/9; }
 /* parcours par profil : liens en texte seul */
 .doors.paths { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 32px; }
+.doors.paths > :nth-child(n) { grid-column: auto; }
 .path { display: flex; flex-direction: column; padding: 22px 0 4px; border-top: 2px solid var(--line); color: var(--ink); text-decoration: none; transition: border-color .2s, color .2s; }
 .path:hover { border-top-color: var(--gold-3); color: var(--ink); }
 .path .door-title { color: var(--ink); overflow-wrap: break-word; min-width: 0; }

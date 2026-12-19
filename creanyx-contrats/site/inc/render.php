@@ -192,8 +192,8 @@ function nav_items(): array {
     return [
         // Un lien vide est un intertitre du sous-menu.
         ['/spectacles/', 'Spectacles', [['/spectacles/', 'Tout le catalogue'],
-            ['', 'Par format'], ['/spectacles/?theme=deambulation', 'Déambulations'], ['/spectacles/?theme=scene', 'Spectacles de scène'], ['/spectacles/?theme=jeunesse', 'Jeune public'],
-            ['', 'Par occasion'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacles/?theme=noel', 'Noël'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
+            ['', 'Par format'], ['/spectacle-de-rue/', 'Déambulations'], ['/spectacles/?theme=scene', 'Spectacles de scène'], ['/spectacles/?theme=jeunesse', 'Jeune public'],
+            ['', 'Par occasion'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacle-marche-de-noel/', 'Noël'], ['/animation-medievale/', 'Fêtes médiévales'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
         ['/production-artistes/', 'Production d\'artistes', []],
         ['/costumes/', 'Costumes', [['/costumes/location/', 'Location'], ['/costumes/creation/', 'Création sur mesure']]],
         ['/feux-artifice/', 'Feux d\'artifice', []],
@@ -298,8 +298,8 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
       <p><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> — production et diffusion de spectacles vivants, partout en France.</p>
       <p class="small">Licences d'entrepreneur de spectacles<br>L2 : <?= e($co['licence2']) ?><br>L3 : <?= e($co['licence3']) ?></p>
     </div>
-    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/location-materiel/">Location de matériel</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/spectacles-seine-et-marne/">Seine-et-Marne</a></li><li><a href="/spectacles-eure-et-loir/">Eure-et-Loir</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
-    <div><h2>Artistes et atelier</h2><ul><li><a href="/production-artistes/">Production d'artistes</a></li><li><a href="/costumes/location/">Location de costumes</a></li><li><a href="/costumes/creation/">Création sur mesure</a></li><li><a href="/references/">Références</a></li><li><a href="/a-propos/">À propos</a></li></ul></div>
+    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/location-materiel/">Location de matériel</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/zones-intervention/">Zones d'intervention</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
+    <div><h2>Artistes et atelier</h2><ul><li><a href="/production-artistes/">Production d'artistes</a></li><li><a href="/costumes/location/">Location de costumes</a></li><li><a href="/costumes/creation/">Création sur mesure</a></li><li><a href="/references/">Références</a></li><li><a href="/guides/">Guides pour les organisateurs</a></li><li><a href="/a-propos/">À propos</a></li></ul></div>
     <div><h2>Contact</h2><ul class="f-contact">
       <?php if ($c['telephone']): ?><li><a href="tel:<?= e(preg_replace('/[^\d+]/', '', $c['telephone'])) ?>"><?= icon('tel', 18) ?> <?= e($c['telephone']) ?></a></li><?php endif; ?>
       <li><a href="mailto:<?= e($c['email']) ?>"><?= icon('mail', 18) ?> <?= e($c['email']) ?></a></li>

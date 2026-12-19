@@ -123,7 +123,7 @@ for (const u of ['wp-login.php', 'wp-admin/', 'media/0000000000000000-800.jpg', 
 for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['sitemap_index.xml', '/sitemap.xml']]) { const r = await fetch(B + u, { redirect: 'manual' }); if (r.status !== 301 || !r.headers.get('location').endsWith(to)) errs.push(`/${u} : ${r.status} ${r.headers.get('location')}`); }
 { const t = await (await fetch(B + 'llms.txt')).text(); if (!t.startsWith('# CREANYX') || !t.includes('/spectacles/')) errs.push('llms.txt incomplet'); }
 // pages départementales publiées et liées au profil Google
-for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
+for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
 { const t = await (await fetch(B)).text(); if (!t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);
