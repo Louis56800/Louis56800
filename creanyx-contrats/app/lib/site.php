@@ -36,7 +36,7 @@ SQL);
 /** Réglages par défaut. Aucun montant n'est inventé : les prix et frais restent vides tant que Louis ne les a pas saisis. */
 const SITE_DEFAULTS = [
     'telephone' => '06 15 41 38 63', 'email' => '', 'emailDemandes' => '',
-    'instagram' => 'https://www.instagram.com/creanyxproduction/', 'facebook' => '', 'youtube' => '', 'linkedin' => '', 'pinterest' => 'https://fr.pinterest.com/creanyxfr/',
+    'instagram' => 'https://www.instagram.com/creanyxproduction/', 'facebook' => '', 'youtube' => '', 'linkedin' => 'https://www.linkedin.com/company/creanyx/', 'pinterest' => 'https://fr.pinterest.com/creanyxfr/',
     'googleFiche' => 'https://share.google/uTzIS1hBlJUtBrhfQ', 'googleAvis' => 'https://g.page/r/CVpCgbbL3SygEBM/review',
     'baseNom' => 'Ploërmel', 'baseLat' => 47.9317, 'baseLon' => -2.3976,   // siège (départ par défaut des trajets)
     'depotNom' => 'Angerville',                                            // dépôt des costumes
