@@ -47,7 +47,7 @@ const SITE_DEFAULTS = [
     'commissionProduction' => 10, 'costumesPrixDes' => '100', 'costumesNbReferences' => '300',
     'capitalSocial' => '100 €',
     'hebergeur' => 'Hostinger International Ltd – 61 Lordou Vironos Street, 6023 Larnaca, Chypre – www.hostinger.fr',
-    'mediateur' => '', 'noindex' => false, 'pinterestVerif' => '',
+    'mediateur' => '', 'noindex' => false, 'pinterestVerif' => 'e3805a98332f75c06c8f2064db99c510',
 ];
 
 function site_settings(): array {
