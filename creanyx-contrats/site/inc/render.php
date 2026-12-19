@@ -126,6 +126,7 @@ function icon(string $n, int $size = 24): string {
         'insta' => '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>',
         'facebook' => '<path d="M14 21v-7.5h2.6l.4-3H14V8.7c0-.9.3-1.5 1.6-1.5H17V4.5a19 19 0 0 0-2.4-.1C12.2 4.4 11 5.8 11 8.3v2.2H8.4v3H11V21"/>',
         'youtube' => '<rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><path d="M10 9v6l5-3z"/>',
+        'pinterest' => '<circle cx="12" cy="12" r="8.5"/><path d="M10.6 20.3l1.9-8.3M9.4 14.6c-1.3-.6-1.9-1.8-1.9-3.2 0-2.6 2.1-4.5 4.8-4.5 2.6 0 4.3 1.7 4.3 4 0 2.6-1.4 4.6-3.4 4.6-1 0-1.7-.6-1.5-1.6"/>',
         'linkedin' => '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M8 10.5V17M8 7.3v.2M12 17v-6.5M12 13.5c0-2 1.2-3 2.6-3 1.5 0 2.4 1 2.4 3V17"/>',
     ][$n] ?? '<circle cx="12" cy="12" r="8"/>';
     return '<svg class="ico" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
@@ -221,7 +222,7 @@ function jsonld_org(): array {
     return array_filter(['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'CREANYX', 'legalName' => trim($c['forme'] . ' ' . $c['raisonSociale']),
         'url' => site_url('/'), 'logo' => site_url('/assets/img/logo-noir.png'), 'email' => $k['email'], 'telephone' => $k['telephone'] ?: null,
         'address' => ['@type' => 'PostalAddress', 'streetAddress' => $c['adresse'], 'postalCode' => $c['cp'], 'addressLocality' => $c['ville'], 'addressCountry' => 'FR'],
-        'areaServed' => 'FR', 'sameAs' => array_values(array_filter([$S['instagram'], $S['facebook'], $S['youtube'], $S['linkedin']]))]);
+        'areaServed' => 'FR', 'sameAs' => array_values(array_filter([$S['instagram'], $S['facebook'], $S['youtube'], $S['linkedin'], $S['pinterest'], $S['googleFiche']]))]);
 }
 function jsonld_faq(array $blocks): array {
     $q = [];
@@ -245,7 +246,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
         $navHtml .= '</li>';
     }
     $social = '';
-    foreach (['instagram' => 'insta', 'facebook' => 'facebook', 'youtube' => 'youtube', 'linkedin' => 'linkedin'] as $k => $ic)
+    foreach (['instagram' => 'insta', 'facebook' => 'facebook', 'youtube' => 'youtube', 'linkedin' => 'linkedin', 'pinterest' => 'pinterest'] as $k => $ic)
         if ($S[$k]) $social .= '<a href="' . e($S[$k]) . '" rel="noopener" target="_blank" aria-label="' . ucfirst($k) . '">' . icon($ic, 20) . '</a>';
     ?><!DOCTYPE html>
 <html lang="fr">
@@ -297,12 +298,13 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
       <p><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?> — production et diffusion de spectacles vivants, partout en France.</p>
       <p class="small">Licences d'entrepreneur de spectacles<br>L2 : <?= e($co['licence2']) ?><br>L3 : <?= e($co['licence3']) ?></p>
     </div>
-    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/location-materiel/">Location de matériel</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
+    <div><h2>Organisateurs</h2><ul><li><a href="/spectacles/">Spectacles</a></li><li><a href="/fetes-ete-14-juillet/">Fêtes d'été et 14 juillet</a></li><li><a href="/feux-artifice/">Feux d'artifice</a></li><li><a href="/location-materiel/">Location de matériel</a></li><li><a href="/collectivites/">Pour les collectivités</a></li><li><a href="/spectacles-seine-et-marne/">Seine-et-Marne</a></li><li><a href="/spectacles-eure-et-loir/">Eure-et-Loir</a></li><li><a href="/devis/">Créer mon devis</a></li></ul></div>
     <div><h2>Artistes et atelier</h2><ul><li><a href="/production-artistes/">Production d'artistes</a></li><li><a href="/costumes/location/">Location de costumes</a></li><li><a href="/costumes/creation/">Création sur mesure</a></li><li><a href="/references/">Références</a></li><li><a href="/a-propos/">À propos</a></li></ul></div>
     <div><h2>Contact</h2><ul class="f-contact">
       <?php if ($c['telephone']): ?><li><a href="tel:<?= e(preg_replace('/[^\d+]/', '', $c['telephone'])) ?>"><?= icon('tel', 18) ?> <?= e($c['telephone']) ?></a></li><?php endif; ?>
       <li><a href="mailto:<?= e($c['email']) ?>"><?= icon('mail', 18) ?> <?= e($c['email']) ?></a></li>
       <li><?= icon('lieu', 18) ?> <?= e($co['ville']) ?> (<?= e(substr($co['cp'], 0, 2)) ?>), partout en France</li>
+      <?php if ($S['googleAvis']): ?><li><a href="<?= e($S['googleAvis']) ?>" rel="noopener" target="_blank"><?= icon('etoile', 18) ?> Laisser un avis Google</a></li><?php endif; ?>
     </ul><?php if ($social): ?><div class="social"><?= $social ?></div><?php endif; ?></div>
   </div>
   <div class="wrap footer-bottom">

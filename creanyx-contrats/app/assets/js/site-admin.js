@@ -410,7 +410,8 @@ function tabSettings(box) {
     <details class="card"><summary><span class="num">2</span>Coordonnées et réseaux</summary><div class="card-body"><div class="grid">
       ${txt('telephone', 'Téléphone affiché', '', 'tel')}${txt('email', 'E-mail affiché', `Vide : ${esc(OV.company.email || 'contact@creanyx.fr')}`, 'email')}
       ${txt('emailDemandes', 'E-mail qui reçoit les demandes', 'Vide : l\'e-mail de notification des réglages.', 'email')}
-      ${txt('instagram', 'Instagram', '', 'url')}${txt('facebook', 'Facebook', '', 'url')}${txt('youtube', 'YouTube', '', 'url')}${txt('linkedin', 'LinkedIn', '', 'url')}
+      ${txt('instagram', 'Instagram', '', 'url')}${txt('facebook', 'Facebook', '', 'url')}${txt('youtube', 'YouTube', '', 'url')}${txt('linkedin', 'LinkedIn', '', 'url')}${txt('pinterest', 'Pinterest', '', 'url')}
+      ${txt('googleFiche', 'Fiche Google (lien public)', 'Relie le site à la fiche Google.', 'url')}${txt('googleAvis', 'Lien « Laisser un avis Google »', 'Affiché dans le pied de page.', 'url')}
     </div></div></details>
     <details class="card"><summary><span class="num">3</span>Offres</summary><div class="card-body"><div class="grid">
       ${num('commissionProduction', 'Taux de la production d\'artistes (%)', 'Affiché sur la page Production d\'artistes.', '0.5')}

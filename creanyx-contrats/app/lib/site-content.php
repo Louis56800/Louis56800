@@ -302,6 +302,43 @@ function site_default_pages(): array {
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
             ]],
 
+        'spectacles-seine-et-marne' => ['title' => 'Spectacles et animations en Seine-et-Marne', 'group' => 'Spectacles et événements',
+            'description' => 'Spectacles de rue, déambulations, animations médiévales et fêtes de village en Seine-et-Marne (77) : CREANYX organise tout, devis immédiat en ligne.',
+            'blocks' => [
+                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Seine-et-Marne (77)', 'title' => 'Spectacles et animations en Seine-et-Marne', 'text' => 'Fêtes de village, 14 juillet, festivals : un spectacle clés en main, de Meaux à Fontainebleau.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
+                ['type' => 'cards', 'title' => 'Pourquoi CREANYX en Seine-et-Marne', 'intro' => '', 'items' => [
+                    ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.'],
+                    ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
+                    ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
+                ]],
+                ['type' => 'offers', 'title' => 'Spectacles à programmer en Seine-et-Marne', 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
+                ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
+                    ['q' => 'Intervenez-vous partout en Seine-et-Marne ?', 'a' => 'Oui, dans tout le département (77) : Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours, et toutes les communes rurales.'],
+                    ['q' => 'Et dans les départements voisins ?', 'a' => 'Oui : Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret. Nous intervenons aussi partout en France.'],
+                    ['q' => 'Combien coûte un spectacle en Seine-et-Marne ?', 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris.'],
+                ]],
+                site_guarantees(),
+                $devisCta,
+            ]],
+        'spectacles-eure-et-loir' => ['title' => 'Spectacles et animations en Eure-et-Loir', 'group' => 'Spectacles et événements',
+            'description' => 'Spectacles de rue, déambulations, animations médiévales et fêtes de village en Eure-et-Loir (28) : CREANYX organise tout, devis immédiat en ligne.',
+            'blocks' => [
+                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Eure-et-Loir (28)', 'title' => 'Spectacles et animations en Eure-et-Loir', 'text' => 'Fêtes de village, 14 juillet, festivals : un spectacle clés en main, de Chartres à Châteaudun.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
+                ['type' => 'cards', 'title' => 'Pourquoi CREANYX en Eure-et-Loir', 'intro' => '', 'items' => [
+                    ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.'],
+                    ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
+                    ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
+                ]],
+                ['type' => 'offers', 'title' => 'Spectacles à programmer en Eure-et-Loir', 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
+                ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
+                    ['q' => 'Intervenez-vous partout en Eure-et-Loir ?', 'a' => 'Oui, dans tout le département (28) : Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers, et toutes les communes rurales.'],
+                    ['q' => 'Et dans les départements voisins ?', 'a' => 'Oui : Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne. Nous intervenons aussi partout en France.'],
+                    ['q' => 'Combien coûte un spectacle en Eure-et-Loir ?', 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris.'],
+                ]],
+                site_guarantees(),
+                $devisCta,
+            ]],
+
         // ============================================================ RÉFÉRENCES / À PROPOS / CONTACT
         'references' => ['title' => 'Références', 'group' => 'CREANYX',
             'description' => 'Communes, associations et entreprises qui ont accueilli des spectacles produits par CREANYX.',

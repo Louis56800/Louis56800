@@ -36,7 +36,8 @@ SQL);
 /** Réglages par défaut. Aucun montant n'est inventé : les prix et frais restent vides tant que Louis ne les a pas saisis. */
 const SITE_DEFAULTS = [
     'telephone' => '06 15 41 38 63', 'email' => '', 'emailDemandes' => '',
-    'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => '',
+    'instagram' => 'https://www.instagram.com/creanyxproduction/', 'facebook' => '', 'youtube' => '', 'linkedin' => '', 'pinterest' => 'https://fr.pinterest.com/creanyxfr/',
+    'googleFiche' => 'https://share.google/uTzIS1hBlJUtBrhfQ', 'googleAvis' => 'https://g.page/r/CVpCgbbL3SygEBM/review',
     'baseNom' => 'Ploërmel', 'baseLat' => 47.9317, 'baseLon' => -2.3976,   // siège (départ par défaut des trajets)
     'depotNom' => 'Angerville',                                            // dépôt des costumes
     'depotCommune' => '91016',                                             // code INSEE du dépôt (départ des livraisons de matériel)
@@ -64,7 +65,7 @@ function site_settings_save(array $in): array {
         else $out[$k] = mb_substr(trim((string)$v), 0, 300);
     }
     foreach (['email', 'emailDemandes'] as $k) if ($out[$k] !== '' && !filter_var($out[$k], FILTER_VALIDATE_EMAIL)) throw new RuntimeException("Adresse e-mail invalide ($k).");
-    foreach (['instagram', 'facebook', 'youtube', 'linkedin'] as $k) if ($out[$k] !== '' && !preg_match('~^https://~', $out[$k])) throw new RuntimeException('Les liens des réseaux sociaux doivent commencer par https://');
+    foreach (['instagram', 'facebook', 'youtube', 'linkedin', 'pinterest', 'googleFiche', 'googleAvis'] as $k) if ($out[$k] !== '' && !preg_match('~^https://~', $out[$k])) throw new RuntimeException('Les liens des réseaux sociaux doivent commencer par https://');
     meta_set('site_settings', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     return $out;
 }
