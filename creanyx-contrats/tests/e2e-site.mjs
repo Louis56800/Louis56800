@@ -125,5 +125,10 @@ for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['site
 // pages départementales publiées et liées au profil Google
 for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
 { const t = await (await fetch(B)).text(); if (!t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
+// menu mobile : s'ouvre en plein écran (régression : le flou de l'en-tête l'enfermait dans la barre)
+{ const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B); await m.click('.burger');
+  const h = await m.evaluate(() => document.querySelector('#menu').getBoundingClientRect().height);
+  const sw = await m.evaluate(() => document.documentElement.scrollWidth);
+  if (h < 300) errs.push(`menu mobile trop petit : ${h}px`); if (sw > 390) errs.push(`débordement horizontal mobile : ${sw}px`); await m.close(); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);

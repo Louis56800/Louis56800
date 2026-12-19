@@ -497,6 +497,9 @@ html:not(.js) .sub { position: static; transform: none; }
 @media (max-width: 960px) {
   body { font-size: 16px; }
   .burger { display: block; }
+  /* le flou de l'en-tête ferait du header le repère du menu fixe : sans lui, le menu couvre l'écran */
+  .site-header { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--night); }
+  .header-actions { margin-left: auto; gap: 6px; }
   .main-nav { position: fixed; inset: 76px 0 0; background: var(--night); padding: 20px; overflow: auto; display: none; }
   .main-nav.open { display: block; animation: navIn .2s ease-out; }
   .main-nav > ul { flex-direction: column; gap: 0; }
@@ -507,7 +510,7 @@ html:not(.js) .sub { position: static; transform: none; }
   .sub a { font-size: 1rem; color: var(--on-dark-muted); padding: 8px 4px; }
   .nav-extra { display: flex; flex-direction: column; margin-top: 18px; }
   .nav-extra a { display: flex; gap: 8px; align-items: center; color: var(--on-dark-muted); }
-  .header-actions .btn { display: none; }
+  .header-actions .btn { padding: .55em .95em; font-size: .85rem; }
   .hero.has-media .hero-in, .split, .offer-grid, .offer-body, .devis, .contact-grid { grid-template-columns: 1fr; }
   .split.reverse .split-media { order: 0; }
   .hero-mosaic { height: 340px; }
@@ -524,6 +527,19 @@ html:not(.js) .sub { position: static; transform: none; }
   .sheet { width: auto; padding: 16px; }
   .sheet-top { grid-template-columns: 1fr; }
   .sheet-text { columns: 1; }
+  /* cartes plus basses : moins de défilement sur téléphone */
+  .card-media { aspect-ratio: 16/10; }
+  .door-img, .doors.n5 > :nth-child(-n+2) .door-img { aspect-ratio: 16/9; }
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+  .footer-grid > .f-brand, .footer-grid > :last-child { grid-column: 1 / -1; }
+  .footer-grid ul:not(.f-contact) a { display: inline-block; padding: 7px 0; }
+  .f-contact li { padding: 4px 0; }
+  .legal-links a { padding: 6px 0; }
+}
+@media (max-width: 380px) {
+  .header-in { gap: 10px; }
+  .brand img { width: 80px; }
+  .header-actions .btn { padding: .5em .8em; font-size: .8rem; }
 }
 @keyframes navIn { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
