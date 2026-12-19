@@ -202,7 +202,8 @@
         <p class="rgpd">Vos coordonnées servent uniquement à établir votre devis. <a href="/confidentialite/">En savoir plus</a>.</p>
         <button class="btn btn-gold" type="submit">Recevoir mon devis</button><p class="form-msg" role="status" aria-live="polite"></p></form></section>
       </div>
-      <aside class="estimate" aria-live="polite"><h2>Votre estimation</h2><div data-est><p class="est-empty">Choisissez un spectacle pour commencer.</p></div></aside>`;
+      <aside class="estimate" aria-live="polite"><h2>Votre estimation</h2><div data-est><p class="est-empty">Choisissez un spectacle pour commencer.</p></div></aside>
+      <button type="button" class="est-bar" data-est-bar hidden><span><small>Votre estimation</small><b data-est-bar-txt></b></span><span class="est-bar-go">Voir le détail</span></button>`;
 
     const pick = $('[data-pick]', root), chosen = $('[data-chosen]', root);
     $$('input', pick).forEach((i) => { i.checked = state.items.has(i.value); });
@@ -262,9 +263,11 @@
       clearTimeout(upT);
       upT = setTimeout(async () => {
         const p = params(), box = $('[data-est]', root);
-        if (!p.items.length) { box.innerHTML = '<p class="est-empty">Choisissez un spectacle pour commencer.</p>'; return; }
+        const bar = $('[data-est-bar]', root);
+        if (!p.items.length) { box.innerHTML = '<p class="est-empty">Choisissez un spectacle pour commencer.</p>'; bar.hidden = true; return; }
         const my = ++seq;
-        try { const j = await post('/api/estimation', p); if (my === seq) { state.est = j.estimation; box.innerHTML = renderEst(j.estimation, p); } }
+        try { const j = await post('/api/estimation', p); if (my === seq) { state.est = j.estimation; box.innerHTML = renderEst(j.estimation, p);
+          const e = j.estimation; $('[data-est-bar-txt]', bar).textContent = e.bas ? `${euros(e.bas)} – ${euros(e.haut)}` : (e.commune ? 'Estimation personnalisée' : 'Indiquez la commune'); bar.hidden = false; } }
         catch (e) { box.innerHTML = `<p class="est-empty">${esc(e.message)}</p>`; }
       }, 250);
     }
@@ -290,6 +293,7 @@
       h += '<a class="btn btn-gold btn-block" href="#recevoir" data-go-contact>Recevoir mon devis</a>';
       return h;
     }
+    root.addEventListener('click', (e) => { if (e.target.closest('[data-est-bar]')) $('.estimate', root).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     root.addEventListener('click', (e) => { if (e.target.closest('[data-go-contact]')) { e.preventDefault(); const c = $('[data-contact]', root); c.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('[name=nom]', c).focus(), 400); } });
 
     const form = $('[data-devis-form]', root);
