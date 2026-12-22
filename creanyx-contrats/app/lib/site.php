@@ -676,6 +676,14 @@ function site_offer_images(array $o): array {
     return array_values(array_unique($out));
 }
 
+/** Cadrage réglé pour une image d'une prestation (« x% y% »), vide au centre (50 % 50 %). */
+function site_img_pos(array $o, string $src): string {
+    $c = $o['extra']['cadrage'][$src] ?? null;
+    if (!is_array($c) || count($c) !== 2) return '';
+    [$px, $py] = array_map(fn($v) => max(0, min(100, (int)$v)), array_values($c));
+    return $px === 50 && $py === 50 ? '' : "$px% $py%";
+}
+
 /** Chemin de la variante réduite (160 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
 function site_media_small(string $name, int $w = 800): ?string {
     $src = site_media_dir() . "/$name"; $dst = substr($src, 0, -4) . "-$w.jpg";
@@ -731,6 +739,16 @@ function site_offer_save(string $id, array $in): array {
         else { $x['villeDepart'] = ''; $x['villeDepartCode'] = ''; $x['villeDepartLat'] = ''; $x['villeDepartLon'] = ''; }
     }
     if (isset($in['photos']) && is_array($in['photos'])) $x['photos'] = array_values(array_filter(array_slice($in['photos'], 0, 24), fn($n) => is_string($n) && preg_match('/^[a-f0-9]{16}\.jpg$/', $n)));
+    if (isset($in['cadrage']) && is_array($in['cadrage'])) { // cadrage par image : seulement les images de la fiche, valeurs 0 à 100
+        $imgs = site_offer_images(offer_row(['extra' => json_encode($x)] + $o)); $x['cadrage'] = [];
+        foreach ($in['cadrage'] as $src => $v) {
+            if (!in_array($src, $imgs, true) || !is_array($v) || count($v) !== 2) continue;
+            $v = array_values($v);
+            if (!is_numeric($v[0]) || !is_numeric($v[1])) continue;
+            $v = [max(0, min(100, (int)round($v[0]))), max(0, min(100, (int)round($v[1])))];
+            if ($v !== [50, 50]) $x['cadrage'][$src] = $v;
+        }
+    }
     $db->prepare('UPDATE offers SET extra = ?, updated_at = ? WHERE id = ?')->execute([json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), now(), $id]);
     $s->execute([$id]);
     return offer_row($s->fetch());

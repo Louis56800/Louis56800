@@ -67,6 +67,17 @@ await page.goto(ADMIN + '#/site/prestation/' + offer.id); await page.waitForTime
 await page.screenshot({ path: `${OUT}/site-presta-edit.png`, fullPage: true });
 const sv = await api('site_offer_save', { id: offer.id, fields: { prix1: 1200, personnes: 3, vehicules: 1, villeDepart: 'Ploërmel', jauge: 'Tout public' } });
 if (sv.error) errs.push('offer save ' + sv.error); else step('prestation enregistrée (prix test 1200 €)');
+// cadrage par image : enregistré pour une image de la fiche, ignoré pour une image étrangère, appliqué en object-position
+if (offer.images_site?.length) {
+  const src0 = offer.images_site[0];
+  await page.locator(`[data-cad="${src0}"] [data-cadp]`).first().selectOption('85').catch(() => errs.push('cadrage : réglage absent de la fiche'));
+  const cs = await api('site_offer_save', { id: offer.id, fields: { cadrage: { [src0]: [50, 10], '/media/0000000000000000.jpg': [0, 0] } } });
+  if (cs.error || JSON.stringify(cs.extra.cadrage) !== JSON.stringify({ [src0]: [50, 10] })) errs.push('cadrage mal enregistré : ' + JSON.stringify(cs.extra?.cadrage || cs.error));
+  const fiche = await (await fetch(B + 'spectacles/' + cs.slug + '/')).text();
+  if (!/class="offer-visual"><img [^>]*style="object-position:50% 10%"/.test(fiche)) errs.push('cadrage absent de la fiche publique');
+  else step('cadrage 50 % 10 % appliqué sur la fiche');
+  await api('site_offer_save', { id: offer.id, fields: { cadrage: {} } });
+}
 // devis public
 const pub = await ctx.newPage(); watch(pub, 'public');
 await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]');

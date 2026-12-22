@@ -273,7 +273,13 @@ async function viewOfferEditor(id) {
   const sel = (k, label, opts) => `<label class="f">${label}<select data-k="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${v}" ${(x[k] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const ta = (k, label, hint = '', rows = 4, ph = '') => `<label class="f full">${label}${hint ? `<span class="hint">${hint}</span>` : ''}<textarea data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(x[k] ?? '')}</textarea></label>`;
   const gear = o.kind === 'materiel';
-  const photos = () => (x.photos || []).map((n) => `<span class="ph-item"><img src="${esc(OV.siteUrl)}/media/${esc(n)}" alt=""><button class="btn small danger" type="button" data-rmph="${esc(n)}">✕</button></span>`).join('');
+  // Cadrage par image (object-position), rangé dans x.cadrage[src] = [horizontal %, vertical %].
+  const cadOf = (src) => (x.cadrage || {})[src] || [50, 50];
+  const cad = (src) => { const [h, v] = cadOf(src); const pre = { 15: 'Haut', 50: 'Centre', 85: 'Bas' };
+    return `<span class="ph-cad" data-cad="${esc(src)}"><label>Cadrage vertical<select data-cadp>${Object.entries(pre).map(([p, l]) => `<option value="${p}" ${+p === v ? 'selected' : ''}>${l} (${p} %)</option>`).join('')}<option value="" ${pre[v] ? '' : 'selected'}>Autre</option></select></label>
+      <label>Vertical (%)<input type="number" min="0" max="100" step="1" value="${v}" data-cadv></label><label>Horizontal (%)<input type="number" min="0" max="100" step="1" value="${h}" data-cadh></label></span>`; };
+  const pos = (src) => { const [h, v] = cadOf(src); return `object-position:${h}% ${v}%`; };
+  const photos = () => (x.photos || []).map((n) => `<span class="ph-item"><img src="${esc(OV.siteUrl)}/media/${esc(n)}" alt="" style="${pos('/media/' + n)}"><button class="btn small danger" type="button" data-rmph="${esc(n)}">✕</button>${cad('/media/' + n)}</span>`).join('');
   app.innerHTML = `<div class="toolbar"><a class="btn" href="#/site/prestations">← Prestations</a><h1 style="margin:0;flex:1">${esc(o.title)}</h1>
       ${o.kind === 'spectacle' ? `<a class="btn" href="${esc(OV.siteUrl)}/spectacles/${esc(o.slug)}/" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}${gear ? `<a class="btn" href="${esc(OV.siteUrl)}/location-materiel/#${esc(o.slug)}" target="_blank" rel="noopener">Voir sur le site ↗</a>` : ''}<button class="btn primary" id="save">Enregistrer</button></div>
     ${o.todo.length ? `<div class="alert warn">À compléter : ${esc(o.todo.join(', '))}.</div>` : ''}
@@ -317,7 +323,7 @@ async function viewOfferEditor(id) {
       ${sel('visuel', 'Type de visuels', { '': 'À préciser', photo: 'Photos réelles', illustration: 'Visuels d\'illustration (IA, graphisme) : mention discrète affichée' })}
       ${inp('video', 'Vidéo YouTube ou Vimeo', 'Chargée seulement au clic du visiteur.', 'url', 'placeholder="https://www.youtube.com/watch?v=…"')}
       <div class="f full"><span>Photos envoyées (affichées en premier)</span><div class="ph-list">${photos()}</div><div class="row"><button class="btn small" type="button" id="addPh">+ Envoyer une photo</button></div></div>
-      <div class="f full"><span>Images importées du site actuel</span><div class="ph-list">${(o.images_site || []).filter((s) => !(x.photos || []).some((n) => s.endsWith(n))).map((s) => `<span class="ph-item"><img src="${esc(abs(s))}" alt=""></span>`).join('') || '<span class="note">Aucune</span>'}</div></div>
+      <div class="f full"><span>Images importées du site actuel</span><div class="ph-list">${(o.images_site || []).filter((s) => !(x.photos || []).some((n) => s.endsWith(n))).map((s) => `<span class="ph-item"><img src="${esc(abs(s))}" alt="" style="${pos(s)}">${cad(s)}</span>`).join('') || '<span class="note">Aucune</span>'}</div></div>
     </div></div></details>`;
   const set = (k, v) => { f[k] = v; x[k] = v; app.querySelector('#save').classList.add('gold'); };
   app.querySelectorAll('[data-k]').forEach((el) => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => set(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value)));
@@ -337,6 +343,17 @@ async function viewOfferEditor(id) {
   app.querySelector('#addPh').onclick = () => uploadImage((src) => { set('photos', [...(x.photos || []), src.replace('/media/', '')]); app.querySelector('.ph-list').innerHTML = photos(); bindPh(); });
   const bindPh = () => app.querySelectorAll('[data-rmph]').forEach((b) => b.onclick = () => { set('photos', (x.photos || []).filter((n) => n !== b.dataset.rmph)); app.querySelector('.ph-list').innerHTML = photos(); bindPh(); });
   bindPh();
+  // Cadrage : un choix prédéfini remplit le champ vertical ; les champs mettent à jour l'aperçu.
+  app.addEventListener('input', (e) => {
+    const w = e.target.closest('[data-cad]'); if (!w) return;
+    const sel = w.querySelector('[data-cadp]'), vi = w.querySelector('[data-cadv]'), hi = w.querySelector('[data-cadh]');
+    if (e.target === sel && sel.value !== '') vi.value = sel.value;
+    const cl = (el) => Math.max(0, Math.min(100, Math.round(+el.value || 0)));
+    const v = vi.value === '' ? 50 : cl(vi), h = hi.value === '' ? 50 : cl(hi);
+    if (e.target !== sel) sel.value = ['15', '50', '85'].includes(String(v)) ? String(v) : '';
+    const c = { ...(x.cadrage || {}) }; if (v === 50 && h === 50) delete c[w.dataset.cad]; else c[w.dataset.cad] = [h, v];
+    set('cadrage', c); w.parentElement.querySelector('img').style.objectPosition = `${h}% ${v}%`;
+  });
   app.querySelector('#save').onclick = async () => {
     try {
       const r = await api('site_offer_save', { id, fields: f });

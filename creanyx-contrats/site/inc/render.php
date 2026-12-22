@@ -82,7 +82,7 @@ function img_src(string $ref): ?string {
     }
     return preg_match('~^(/media/[a-f0-9]{16}\.jpg|/assets/[\w./-]+|https://[^\s"]+)$~', $ref) ? $ref : null;
 }
-function img_tag(?string $src, string $alt, string $class = '', bool $lazy = true, string $sizes = ''): string {
+function img_tag(?string $src, string $alt, string $class = '', bool $lazy = true, string $sizes = '', string $pos = ''): string {
     if (!$src) return '';
     $dim = '';
     if (preg_match('~^/media/([a-f0-9]{16})\.jpg$~', $src, $m) && ($i = @getimagesize(site_media_dir() . "/$m[1].jpg"))) {
@@ -93,7 +93,7 @@ function img_tag(?string $src, string $alt, string $class = '', bool $lazy = tru
         $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"';
         if ($s = @getimagesize(SITE_PHOTOS . "/$m[1]-s.jpg")) $dim .= ' srcset="/assets/img/photos/' . $m[1] . '-s.jpg ' . $s[0] . 'w, ' . e($src) . ' ' . $i[0] . 'w" sizes="' . e($sizes ?: '(max-width: 700px) 100vw, 420px') . '"';
     }
-    return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
+    return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($pos ? ' style="object-position:' . e($pos) . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
 }
 
 /** Pictogrammes (traits simples, couleur du texte). */
@@ -182,7 +182,7 @@ function offer_is_illustration(array $o): bool { return ($o['extra']['visuel'] ?
 function offer_visual(array $o, string $class = 'card-media', bool $lazy = true): string {
     $imgs = site_offer_images($o);
     $credit = offer_is_illustration($o) ? '<span class="credit">Visuel d\'illustration</span>' : '';
-    if ($imgs) return '<div class="' . $class . '">' . img_tag($imgs[0], $o['title'], '', $lazy) . $credit . '</div>';
+    if ($imgs) return '<div class="' . $class . '">' . img_tag($imgs[0], $o['title'], '', $lazy, '', site_img_pos($o, $imgs[0])) . $credit . '</div>';
     return '<div class="' . $class . ' is-poster">' . poster_svg($o) . '<span class="credit">Visuel d\'illustration</span></div>';
 }
 

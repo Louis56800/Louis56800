@@ -257,15 +257,15 @@ function block_video(array $b): string {
 }
 
 function block_gallery(array $b): string {
-    $imgs = [];
+    $imgs = []; $pos = [];
     foreach ($b['images'] as $ref) {
-        if (str_starts_with($ref, 'offer:') && ($o = site_offer_by_slug(substr($ref, 6)))) array_push($imgs, ...site_offer_images($o));
+        if (str_starts_with($ref, 'offer:') && ($o = site_offer_by_slug(substr($ref, 6)))) foreach (site_offer_images($o) as $s) { $imgs[] = $s; $pos[$s] ??= site_img_pos($o, $s); }
         elseif ($s = img_src($ref)) $imgs[] = $s;
     }
     $imgs = array_slice(array_values(array_unique($imgs)), 0, 12);
     if (!$imgs) return '';
     $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . '<div class="gallery">';
-    foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" class="g-item" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . '">' . img_tag($s, '') . '</a>';
+    foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" class="g-item" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . '">' . img_tag($s, '', '', true, '', $pos[$s] ?? '') . '</a>';
     return $h . '</div></div></section>';
 }
 

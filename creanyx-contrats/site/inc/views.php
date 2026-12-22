@@ -32,7 +32,7 @@ function view_offer(array $o): void {
     $facts = '';
     foreach (offer_facts($o) as [$ic, $k, $v]) $facts .= '<li>' . icon($ic, 20) . '<span><small>' . e($k) . '</small>' . e($v) . '</span></li>';
     $gallery = '';
-    foreach (array_slice($imgs, 1, 8) as $s) $gallery .= '<a href="' . e($s) . '" class="g-item" data-lightbox>' . img_tag($s, $o['title']) . '</a>';
+    foreach (array_slice($imgs, 1, 8) as $s) $gallery .= '<a href="' . e($s) . '" class="g-item" data-lightbox>' . img_tag($s, $o['title'], '', true, '', site_img_pos($o, $s)) . '</a>';
     $videos = '';
     $n = 0;
     foreach ($o['videos'] as $v) {
@@ -44,7 +44,7 @@ function view_offer(array $o): void {
     $sim = implode('', array_map(fn($s) => offer_card($s), array_slice($similar, 0, 3)));
     $besoins = trim((string)($x['besoins'] ?? ''));
     $accroche = trim((string)($x['accroche'] ?? ''));
-    $mainVisual = $imgs ? '<figure class="offer-visual">' . img_tag($imgs[0], $o['title'], '', false, '(max-width: 900px) 100vw, 50vw') . ($illus ? '<figcaption class="credit">Visuel d\'illustration</figcaption>' : '') . '</figure>'
+    $mainVisual = $imgs ? '<figure class="offer-visual">' . img_tag($imgs[0], $o['title'], '', false, '(max-width: 900px) 100vw, 50vw', site_img_pos($o, $imgs[0])) . ($illus ? '<figcaption class="credit">Visuel d\'illustration</figcaption>' : '') . '</figure>'
         : '<figure class="offer-visual is-poster">' . poster_svg($o) . '<figcaption class="credit">Visuel d\'illustration</figcaption></figure>';
     $body = '<nav class="crumbs wrap" aria-label="Fil d\'Ariane"><a href="/">Accueil</a> › <a href="/spectacles/">Spectacles</a> › <span>' . e($o['title']) . '</span></nav>'
         . '<section class="offer-hero"><div class="wrap offer-grid">' . $mainVisual
