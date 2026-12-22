@@ -154,6 +154,7 @@ function block_offers(array $b): string {
             . '<select data-format aria-label="Format"><option value="">Tous les formats</option><option value="fixe">Spectacle fixe</option><option value="deambulation">Déambulation</option></select>'
             . '<select data-lieu aria-label="Lieu"><option value="">Intérieur et extérieur</option><option value="interieur">Intérieur</option><option value="exterieur">Extérieur</option></select></div>'
             . '<p class="count" data-count aria-live="polite"></p></div>';
+        $h .= why_creanyx();
     }
     $h .= '<div class="grid-offers">';
     foreach ($shows as $k => $o) $h .= offer_card($o, $k > 2);

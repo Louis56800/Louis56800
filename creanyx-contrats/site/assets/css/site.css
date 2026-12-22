@@ -359,6 +359,11 @@ html:not(.js) .sub { position: static; transform: none; }
 .offer-points .ico { color: var(--gold); flex: none; margin-top: 4px; }
 .offer-pdf a { color: var(--on-dark-muted); display: inline-flex; gap: 6px; align-items: center; margin-top: 1em; }
 .offer-pdf a:hover { color: var(--gold-2); }
+.why { border: 1px solid var(--line); border-radius: var(--r); padding: 18px 22px; margin: 1.4em 0; max-width: 62ch; }
+.why h2 { font-size: 1.2rem; margin: 0 0 .5em; }
+.why .list li { margin: .25em 0; }
+.offer-head .why { border-color: var(--line-dark); color: var(--on-dark-muted); }
+.offer-head .why h2 { color: var(--c-fff7e6); }
 .offer-body { display: grid; grid-template-columns: 1fr 360px; gap: 50px; align-items: start; }
 .offer-aside { display: grid; gap: 18px; position: sticky; top: 100px; }
 .box { background: var(--c-fff); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; }

@@ -78,6 +78,16 @@ if (offer.images_site?.length) {
   else step('cadrage 50 % 10 % appliqué sur la fiche');
   await api('site_offer_save', { id: offer.id, fields: { cadrage: {} } });
 }
+// compagnie : gardée dans l'outil, jamais publiée (fiche, fiche imprimable, catalogue)
+{
+  const cp = await api('site_offer_save', { id: offer.id, fields: { compagnie: 'Cie Secrète Test' } });
+  if (cp.error || cp.extra.compagnie !== 'Cie Secrète Test') errs.push('compagnie non enregistrée');
+  const pages = await Promise.all(['spectacles/' + cp.slug + '/', 'spectacles/' + cp.slug + '/fiche/', 'spectacles/catalogue/', 'spectacles/'].map(async (p) => [p, await (await fetch(B + p)).text()]));
+  const leak = pages.filter(([, h]) => /Secr[eè]te Test|<small>Compagnie</i.test(h)).map(([p]) => p);
+  if (leak.length) errs.push('compagnie publiée : ' + leak.join(', ')); else step('compagnie absente des pages publiques');
+  if (!pages[0][1].includes('Pourquoi passer par CREANYX') || !pages[3][1].includes('Pourquoi passer par CREANYX')) errs.push('encadré « Pourquoi passer par CREANYX ? » absent');
+  await api('site_offer_save', { id: offer.id, fields: { compagnie: '' } });
+}
 // devis public
 const pub = await ctx.newPage(); watch(pub, 'public');
 await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]');

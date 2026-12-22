@@ -263,6 +263,16 @@ function tabOffers(box) {
   };
 }
 
+/** Vidéo publique qui renverrait vers la compagnie : chaîne, page, site, ou nom de la compagnie dans l'adresse. */
+function videoWarning(url, compagnie) {
+  const u = String(url || '').trim(); if (!u) return '';
+  const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const name = fold(String(compagnie || '').replace(/^((cie|compagnie|les|le|la|l')\s*)+/i, ''));
+  if (name.length >= 4 && fold(u).includes(name)) return 'Attention : l\'adresse de la vidéo contient le nom de la compagnie, qui ne doit pas apparaître sur le site.';
+  if (/(youtube\.com\/(watch\?v=|embed\/|shorts\/)|youtu\.be\/)[\w-]{11}/.test(u) || /vimeo\.com\/(video\/)?\d+/.test(u)) return '';
+  return 'Attention : ce lien n\'est pas une vidéo YouTube ou Vimeo précise ; il semble pointer vers une chaîne ou une page (de compagnie ?). Il ne sera pas affiché et ne doit pas révéler la compagnie.';
+}
+
 async function viewOfferEditor(id) {
   await load();
   const app = document.getElementById('app');
@@ -306,7 +316,7 @@ async function viewOfferEditor(id) {
       ${sel('lieu', 'Lieu', { '': '—', interieur: 'Intérieur', exterieur: 'Extérieur', 'les-deux': 'Intérieur ou extérieur' })}
       ${inp('jauge', 'Jauge', '', 'text', 'placeholder="jusqu\'à 300 personnes"')}
       ${inp('nbArtistes', 'Artistes sur scène')}
-      ${inp('compagnie', 'Compagnie')}
+      ${inp('compagnie', 'Compagnie', 'Usage interne : jamais affiché sur le site.')}
       ${sel('production', 'Rôle de CREANYX', { '': '—', production: 'Production CREANYX', diffusion: 'Diffusion' })}
       ${ta('besoins', 'Besoins techniques', 'Espace de jeu, électricité, loge, montage…', 4)}
     </div></div></details>
@@ -355,6 +365,8 @@ async function viewOfferEditor(id) {
     set('cadrage', c); w.parentElement.querySelector('img').style.objectPosition = `${h}% ${v}%`;
   });
   app.querySelector('#save').onclick = async () => {
+    const vw = videoWarning(f.video ?? x.video, f.compagnie ?? x.compagnie);
+    if (vw && !confirm(`${vw}\n\nEnregistrer quand même ?`)) return;
     try {
       const r = await api('site_offer_save', { id, fields: f });
       Object.assign(o, r); Object.keys(f).forEach((k) => delete f[k]); OV = null; toast('Fiche enregistrée'); viewOfferEditor(id);

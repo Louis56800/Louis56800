@@ -13,8 +13,16 @@ function offer_facts(array $o): array {
     if (!empty($x['public'])) $f[] = ['public', 'Public', $x['public']];
     if (!empty($x['jauge'])) $f[] = ['groupe', 'Jauge', $x['jauge']];
     if (!empty($x['nbArtistes'])) $f[] = ['groupe', 'Artistes', is_numeric($x['nbArtistes']) ? $x['nbArtistes'] . ' artiste' . ($x['nbArtistes'] > 1 ? 's' : '') : $x['nbArtistes']];
-    if (!empty($x['compagnie'])) $f[] = ['etoile', 'Compagnie', $x['compagnie'] . (($x['production'] ?? '') === 'production' ? ', production CREANYX' : '')];
+    // La compagnie reste interne (devis, contrats) : jamais affichée en public.
     return $f;
+}
+
+/** Encadré « Pourquoi passer par CREANYX ? » (fiches spectacle et page /spectacles/). */
+function why_creanyx(): string {
+    $pts = ['Un seul interlocuteur, de la demande au jour J', 'Une seule facture, quel que soit le nombre d\'artistes',
+        'Producteur licencié (licences d\'entrepreneur de spectacles 2 et 3) : contrats, déclarations et paie des artistes pris en charge',
+        'Assurance et logistique (voyages, repas, hébergement) incluses dans le devis', 'Devis en ligne immédiat'];
+    return '<div class="why"><h2>Pourquoi passer par CREANYX ?</h2><ul class="list check">' . implode('', array_map(fn($p) => '<li>' . e($p) . '</li>', $pts)) . '</ul></div>';
 }
 
 /** Texte de la fiche : les lignes « ▸ » importées du site actuel deviennent des intertitres. */
@@ -54,6 +62,7 @@ function view_offer(array $o): void {
         . ($o['features'] ? '<ul class="offer-points">' . implode('', array_map(fn($p) => '<li>' . icon('check', 18) . e($p) . '</li>', array_slice($o['features'], 0, 4))) . '</ul>' : '')
         . '<div class="btns"><a class="btn btn-gold" href="/devis/?s=' . e($o['slug']) . '">Créer mon devis</a>'
         . '<button class="btn btn-line sel-btn sel-btn-wide" type="button" data-sel="' . e($o['slug']) . '" data-title="' . e($o['title']) . '" aria-pressed="false">' . icon('coeur', 18) . ' <span>Ajouter à ma sélection</span></button></div>'
+        . why_creanyx()
         . '<p class="small offer-pdf"><a href="/spectacles/' . e($o['slug']) . '/fiche/" rel="nofollow">' . icon('pdf', 18) . ' Fiche à imprimer ou à enregistrer en PDF</a></p></div></div></section>'
         . '<section class="sec"><div class="wrap offer-body"><div class="prose">' . offer_body_html($o) . $videos . '</div>'
         . '<aside class="offer-aside">'
