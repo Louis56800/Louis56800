@@ -21,6 +21,7 @@ import json
 import re
 import shutil
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -91,7 +92,9 @@ def ligne_envoi(d: pd.DataFrame, action: dict, labels: dict) -> pd.DataFrame:
 
 def selection(base: pd.DataFrame, segments: list[str], statuts) -> pd.DataFrame:
     d = base[base["actif"] & base["segment"].isin(segments) & base["verif_statut"].isin(statuts)]
-    d = d[(d["rang_structure"] == 1) | ((d["score_ciblage"] >= SCORE_2E_CONTACT) & (d["rang_structure"] <= 3))]
+    # 2e contact seulement s'il vise une personne ou un service précis : jamais une 2e boîte générique de la même mairie.
+    precis = ~d["type_adresse"].isin(["generique", "autre"]) & ~d["fonction"].str.startswith("Maire (destinataire")
+    d = d[(d["rang_structure"] == 1) | ((d["score_ciblage"] >= SCORE_2E_CONTACT) & (d["rang_structure"] <= 3) & precis)]
     d = d.sort_values(["org_id", "rang_structure"]).groupby("org_id").head(MAX_PAR_STRUCTURE)
     return d.sort_values(["departement", "ville", "organisation", "rang_structure"])
 
@@ -99,7 +102,7 @@ def selection(base: pd.DataFrame, segments: list[str], statuts) -> pd.DataFrame:
 CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
-def xlsx(path: Path, onglets: dict[str, pd.DataFrame]):
+def ecrire_xlsx(path: Path, onglets: dict[str, pd.DataFrame]):
     with pd.ExcelWriter(path, engine="openpyxl") as w:
         for nom, df in onglets.items():
             df = df.apply(lambda c: c.map(lambda v: CTRL.sub(" ", v) if isinstance(v, str) else v))
@@ -110,6 +113,15 @@ def xlsx(path: Path, onglets: dict[str, pd.DataFrame]):
             for col in ws.columns:
                 largeur = max([len(str(col[0].value or ""))] + [len(str(c.value or "")) for c in col[1:200]])
                 ws.column_dimensions[col[0].column_letter].width = min(45, max(9, largeur + 2))
+
+
+# L'écriture des classeurs prend l'essentiel du temps : trois à la fois.
+POOL = ProcessPoolExecutor(3)
+ECRITURES = []
+
+
+def xlsx(path: Path, onglets: dict[str, pd.DataFrame]):
+    ECRITURES.append(POOL.submit(ecrire_xlsx, path, onglets))
 
 
 def main(data_dir: str):
@@ -252,6 +264,8 @@ def main(data_dir: str):
         "Vérification": verif,
         "Archivage": archivage,
     })
+    for e in ECRITURES:
+        e.result()  # remonte l'erreur éventuelle d'un classeur
     osint = {"sites": 0, "contacts": int(base["sources"].str.contains("OSINT").sum())}
     for f in (DATA / "raw" / "osint").glob("osint_brut*.jsonl"):
         osint["sites"] += sum(1 for line in f.open() if '"statut": "ok"' in line)

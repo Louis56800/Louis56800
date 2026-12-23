@@ -193,11 +193,11 @@ def main(data_dir: str):
     # adresse générale (mairie@, accueil@, commune.x@…) : pas une personne nommée, pas un service (culture@…)
     generale = df["email"].map(lambda e: type_adresse(e) in ("generique", "autre") or "mairie" in e.split("@")[0])
     is_mairie_gen = (df["segment"] == "mairie") & (df["prenom"] == "") & (df["code_insee"].isin(mm.keys())) & generale
-    for i in df.index[is_mairie_gen]:
-        sexe, pre, nom = mm[df.at[i, "code_insee"]]
-        df.at[i, "civilite"] = "Mme" if sexe == "F" else "M."
-        df.at[i, "prenom"], df.at[i, "nom"] = pre, nom
-        df.at[i, "fonction"] = "Maire (destinataire de l'adresse générique)"
+    elu = df.loc[is_mairie_gen, "code_insee"].map(mm)
+    df.loc[is_mairie_gen, "civilite"] = elu.map(lambda m: "Mme" if m[0] == "F" else "M.")
+    df.loc[is_mairie_gen, "prenom"] = elu.str[1]
+    df.loc[is_mairie_gen, "nom"] = elu.str[2]
+    df.loc[is_mairie_gen, "fonction"] = "Maire (destinataire de l'adresse générique)"
     log(f"  maires rattachés : {int(is_mairie_gen.sum())}")
 
     # Vérification DNS

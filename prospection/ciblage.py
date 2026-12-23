@@ -71,11 +71,37 @@ LOCAL_HORS_CIBLE = re.compile(
     r"presse|press|candidat|stage|stages)\d*$"
 )
 LOCAL_CIBLE = re.compile(
-    r"(culture|culturel|fetes?|festivit|animation|anim|evenement|evenementiel|event|events|spectacle|"
-    r"programmation|prog|festival|jeunesse|enfance|loisirs|tourisme|patrimoine|vie-?associative|"
-    r"communication|com|cabinet|cse|ce|comite|mediatheque|bibliotheque|accueil-?de-?loisirs|alsh|"
-    r"centre-?de-?loisirs|direction|directeur|directrice)"
+    r"(culture|culturel|fetes?|festivit|animation|evenement|evenementiel|spectacle|programmation|festival|"
+    r"jeunesse|enfance|loisirs|tourisme|patrimoine|vie-?associative|communication|cabinet|mediatheque|"
+    r"bibliotheque|accueil-?de-?loisirs|centre-?de-?loisirs|direction|directeur|directrice)"
+    r"|(?:^|[._-])(anim|event|events|prog|com|cse|ce|comite|alsh)(?:[._-]|\d*$)"
 )
+# Services sans rapport avec un spectacle, repérés n'importe où dans l'adresse (mots entiers ou préfixes clairs).
+LOCAL_HORS_CIBLE_MOT = re.compile(
+    r"(?:^|[._-])(finances?|budget|services?-?techniques?|"
+    r"france-?services?|centre-?de-?gestion|cdg\d*)(?:[._-]|\d*$)"
+    r"|^(franceservices|servicestechniques)"
+)
+# Élu de mairie ou d'intercommunalité délégué à autre chose qu'un sujet lié aux spectacles.
+ELU_DELEGUE = re.compile(r"\b(adjointe?|conseillere? (municipale? )?deleguee?|deleguee?)\b.*(social|solidarit|ccas|logement|"
+                         r"habitat|urbanis|amenagement|travaux|batiment|voirie|reseaux|environnement|ecologi|transition|"
+                         r"developpement durable|espaces verts|cadre de vie|proprete|agricult|ruralit|economi|insertion|"
+                         r"financ|budget|ressources humaines|personnel|administration generale|securite|prevention|"
+                         r"tranquillite|sante|handicap|mobilit|transport|numerique|etat civil|cimetiere|elections|"
+                         r"intercommunalit|sport)")
+SUJET_SPECTACLE = re.compile(r"cultur|fete|festivit|animation|evenement|vie associative|jeunesse|tourisme|patrimoine|"
+                             r"loisir|communication")
+# Dans une mairie ou une intercommunalité seulement : social, petite enfance, personnes âgées,
+# bibliothèques, urbanisme
+# (ailleurs, ce sont des cibles : CCAS et EHPAD pour les fêtes des aînés, crèches).
+LOCAL_HORS_MAIRIE = re.compile(
+    r"(?:^|-)(services?-?administratifs?|administratifs?|service-?social|social|sociale|ccas|solidarites?|residences?|"
+    r"ehpad|personnes?-?agees|petite-?enfance|creche|relais|ram|rpe|urbanisme)(?:-|\d*$)"
+    r"|bibliothe|mediathe|^(servicesocial|residence|petiteenfance|relaispetiteenfance)"
+)
+# Domaines qui ne sont pas une mairie : centres de gestion, centres hospitaliers, CCAS.
+DOMAINE_PAS_MAIRIE = re.compile(r"^(cdg\d|ch-|chu-|ccas|ehpad)")
+
 LOCAL_GENERIQUE = re.compile(
     r"^(contact|info|infos|information|accueil|mairie|secretariat|secretariat-?mairie|bonjour|hello|"
     r"administration|admin|bureau|courrier|mail|email|commune|ville|siege|office|general|"
@@ -104,8 +130,8 @@ def fonction_de(titre: str) -> tuple[str, int]:
 
 def type_adresse(email: str) -> str:
     """nominative (prenom.nom@), service (culture@), generique (contact@), hors_cible (compta@)."""
-    local = email.split("@")[0]
-    if LOCAL_HORS_CIBLE.match(local):
+    local, _, dom = email.partition("@")
+    if LOCAL_HORS_CIBLE.match(local) or LOCAL_HORS_CIBLE_MOT.search(re.sub(r"[._]", "-", local)):
         return "hors_cible"
     if LOCAL_GENERIQUE.match(local):
         return "generique"
@@ -164,6 +190,12 @@ def score_contact(segment: str, email: str, titre: str, organisation: str) -> tu
     """Renvoie (score 0-100, catégorie de fonction, type d'adresse, raison d'archivage ou '')."""
     ta = type_adresse(email)
     cat, base = fonction_de(titre)
+    if segment in ("mairie", "interco"):
+        t = plain(titre)
+        if ELU_DELEGUE.search(t):
+            if not SUJET_SPECTACLE.search(t):
+                return 0, "hors_cible", ta, f"fonction hors cible : {titre}"
+            cat, base = "elu_culture_fetes", 100
     if cat == "hors_cible":
         return 0, cat, ta, f"fonction hors cible : {titre}"
     local = email.split("@")[0]
@@ -171,6 +203,10 @@ def score_contact(segment: str, email: str, titre: str, organisation: str) -> tu
         ta = "generique"  # hôtel, camping, restaurant : l'adresse de réservation est souvent la seule boîte lue
     if ta == "hors_cible":
         return 0, cat or "", ta, f"adresse de service hors cible ({local}@)"
+    if segment in ("mairie", "interco") and LOCAL_HORS_MAIRIE.search(re.sub(r"[._]", "-", local)):
+        return 0, cat or "", "hors_cible", f"adresse de service hors cible ({local}@)"
+    if segment == "mairie" and DOMAINE_PAS_MAIRIE.match(email.split("@")[-1]):
+        return 0, cat or "", ta, f"pas une mairie (@{email.split('@')[-1]})"
     if base < 0:  # pas d'intitulé : on juge l'adresse
         base = {"service": 85, "generique": 70, "nominative": 60, "autre": 55}[ta]
         if ta == "service":

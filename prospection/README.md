@@ -83,6 +83,8 @@ python3 verif_email.py fichier.csv --sortie fichier_verifie.csv --cache dns_cach
   - élu absent du Répertoire national des élus depuis mars 2026 ;
   - artistes et concurrents ;
   - activité hors cible.
+- Dans les mairies et intercommunalités, on écarte aussi les boîtes finances, technique, CCAS, urbanisme, bibliothèque…
+  et les élus délégués à un autre sujet (sport, travaux…). Contrôle des règles : `python3 test_ciblage.py`.
 
 Pour ajuster : ajoutez un mot dans la bonne liste, puis relancez `build.py` et `export.py`.
 
