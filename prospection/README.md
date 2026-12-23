@@ -41,6 +41,18 @@ python3 export.py $D
 
 `osint_sites.py` et `osint_elus.py` reprennent là où ils s'étaient arrêtés. Pour tout relire, supprimez `raw/osint/osint_brut_*.jsonl` et `raw/osint/elus_pages_*.jsonl`. Sur 4 cœurs, la lecture complète prend environ 1 h 30. Les vérifications DNS sont gardées 30 jours (`dns_cache.json`).
 
+## Envois par zone géographique (`zone.py`)
+
+Un conseil national peut compter des dizaines de milliers de contacts. `zone.py` en garde une zone : un ou plusieurs départements, plus les communes à moins de N km de leur bord, ou un rayon autour d'une commune (code INSEE). Les distances sont à vol d'oiseau, entre centres de communes (geo.api.gouv.fr, téléchargé une fois dans `raw/open/geo_communes.json`).
+
+```bash
+python3 zone.py $D --conseil pyro-14-juillet --departements 77 --rayon 40          # Seine-et-Marne + 40 km
+python3 zone.py $D --conseil mairie-ete --departements 77,91 --un-par-structure    # 1 contact par structure
+python3 zone.py $D --conseil comite-saison --commune 77284 --rayon 50              # 50 km autour d'une commune
+```
+
+Sortie dans `sortie/export/zones/` : un classeur (résumé, puis un onglet par département trié par distance, avec la colonne `distance_km`) et le CSV à importer dans l'outil d'envoi. Lancez `export.py` avant : `zone.py` part du fichier du conseil.
+
 ## Vérification des emails (`verif_email.py`)
 
 Sans envoyer de message, chaque adresse reçoit un statut :
