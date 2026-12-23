@@ -48,7 +48,7 @@ Un conseil national peut compter des dizaines de milliers de contacts. `zone.py`
 ```bash
 python3 zone.py $D --conseil pyro-14-juillet --departements 77 --rayon 40          # Seine-et-Marne + 40 km
 python3 zone.py $D --conseil mairie-ete --departements 77,91 --un-par-structure    # 1 contact par structure
-python3 zone.py $D --conseil comite-saison --commune 77284 --rayon 50              # 50 km autour d'une commune
+python3 zone.py $D --conseil comite-saison --commune 77284 --rayon 50              # 50 km autour de Meaux (code INSEE)
 ```
 
 Sortie dans `sortie/export/zones/` : un classeur (résumé, puis un onglet par département trié par distance, avec la colonne `distance_km`) et le CSV à importer dans l'outil d'envoi. Lancez `export.py` avant : `zone.py` part du fichier du conseil.

@@ -7,7 +7,7 @@ et le CSV prêt à importer dans l'outil d'envoi.
 
   python3 zone.py $D --conseil pyro-14-juillet --departements 77 --rayon 30
   python3 zone.py $D --conseil mairie-ete --departements 77,91 --rayon 0 --un-par-structure
-  python3 zone.py $D --conseil comite-saison --commune 77288 --rayon 50     # autour de Meaux (code INSEE)
+  python3 zone.py $D --conseil comite-saison --commune 77288 --rayon 50     # autour de Melun (code INSEE)
 """
 import argparse
 import json
