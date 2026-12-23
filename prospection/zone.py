@@ -2,7 +2,7 @@
 
 Garde les contacts situés dans un ou plusieurs départements, plus ceux à moins de N km
 de leur bord (distance à la commune la plus proche de ces départements), ou à moins de N km d'une commune.
-Sortie : un classeur Excel (un onglet « Résumé » puis un onglet par département, trié par distance)
+Sortie : un classeur Excel (un onglet « Tous les contacts » à importer, un « Résumé », puis un onglet par département, trié par distance)
 et le CSV prêt à importer dans l'outil d'envoi.
 
   python3 zone.py $D --conseil pyro-14-juillet --departements 77 --rayon 30
@@ -91,12 +91,15 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     resume.loc[len(resume)] = ["Total", len(z), z["structure_id"].nunique(), z["distance_km"].max()]
     note = pd.DataFrame({"Zone": [titre], "Rayon autour (km)": [rayon], "Conseil": [conseil],
                          "Contacts du conseil (France)": [len(d)], "Non localisés (exclus)": [int((~loc).sum())]})
+    tous = z.sort_values("distance_km", kind="stable")[cols]
     with pd.ExcelWriter(out / f"{nom}.xlsx") as w:
+        # 1er onglet : tous les contacts, en-têtes en ligne 1 (les outils de mailing ne lisent que celui-là)
+        tous.to_excel(w, sheet_name="Tous les contacts", index=False)
         note.to_excel(w, sheet_name="Résumé", index=False)
         resume.to_excel(w, sheet_name="Résumé", index=False, startrow=3)
         for dep, x in z.groupby("dep"):
             x[cols].to_excel(w, sheet_name=str(dep)[:31], index=False)
-    z[cols].to_csv(out / f"{nom}.csv", index=False, encoding="utf-8")
+    tous.to_csv(out / f"{nom}.csv", index=False, encoding="utf-8")
     print(resume.to_string(index=False))
     return out / f"{nom}.xlsx"
 

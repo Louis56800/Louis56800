@@ -51,7 +51,7 @@ python3 zone.py $D --conseil mairie-ete --departements 77,91 --un-par-structure 
 python3 zone.py $D --conseil comite-saison --commune 77284 --rayon 50              # 50 km autour de Meaux (code INSEE)
 ```
 
-Sortie dans `sortie/export/zones/` : un classeur (résumé, puis un onglet par département trié par distance, avec la colonne `distance_km`) et le CSV à importer dans l'outil d'envoi. Lancez `export.py` avant : `zone.py` part du fichier du conseil.
+Sortie dans `sortie/export/zones/` : un classeur (1er onglet « Tous les contacts » à importer, résumé, puis un onglet par département trié par distance, avec la colonne `distance_km`) et le CSV à importer dans l'outil d'envoi. Lancez `export.py` avant : `zone.py` part du fichier du conseil.
 
 ## Vérification des emails (`verif_email.py`)
 
