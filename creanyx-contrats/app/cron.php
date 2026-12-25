@@ -22,7 +22,9 @@ if (PHP_SAPI !== 'cli') {
     if (!$key || !is_string($_GET['k'] ?? null) || !hash_equals($key, $_GET['k'])) { usleep(300000); http_response_code(404); exit('Introuvable.'); }
 }
 meta_set('last_cron', now());
-$r = run_reminders(true);
+// Pas d'e-mail aux clients la nuit : une relance due à 23 h part à 8 h.
+$h = (int)(new DateTime('now', new DateTimeZone('Europe/Paris')))->format('G');
+$r = $h >= 8 && $h < 20 ? run_reminders(true) : ['sent' => 0, 'failed' => 0];
 echo 'Relances envoyées : ' . $r['sent'] . ($r['failed'] ? " (échecs : {$r['failed']})" : '') . "\n";
 if (meta_get('last_archive_run') !== gmdate('Y-m-d') && class_exists('ZipArchive')) {
     try { echo 'Contrats archivés : ' . archive_run() . "\n"; } catch (Throwable $e) { echo 'Archivage : ' . $e->getMessage() . "\n"; }
