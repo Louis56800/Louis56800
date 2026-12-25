@@ -249,7 +249,8 @@ function conseils_segments(): array {
  * 'evt' : mois de l'événement visé ({annee} = année de cet événement). 'tags' : catégories du catalogue à mettre en avant (catégories du site, ou « pyrotechnie » / « costumes »).
  */
 function conseils_actions(): array {
-    $sig = "\n\nBien cordialement,\n{signature}";
+    // Origine de l'adresse : obligatoire au premier message (RGPD, article 14). Le détail est dans la colonne « origine » des listes.
+    $sig = "\n\nBien cordialement,\n{signature}\n\nVotre adresse vient d'un annuaire public, de votre site ou d'un fichier professionnel. Répondez-moi pour savoir lequel.";
     return [
         ['id' => 'mairie-noel', 'evt' => 12, 'mois' => [1, 2, 3], 'segments' => ['mairie', 'interco'], 'evenement' => 'les fêtes de Noël',
             'titre' => 'Mailing Noël auprès des mairies', 'conf' => 'source', 'sources' => ['cgct'],
@@ -282,7 +283,7 @@ function conseils_actions(): array {
             'prestations' => ['Feu d\'artifice, avec une date de report écrite au contrat', 'Spectacle sans flamme, qui a lieu même si le feu est interdit', 'Feu d\'hiver tiré à 18 h'],
             'tags' => ['pyrotechnie', 'Déambulation', 'Cirque', 'Musique'],
             'objet' => '14 juillet {annee} : et si le feu est interdit ?',
-            'corps' => "Bonjour,\n\nEn juillet 2026, la Seine-et-Marne et l’Essonne ont interdit tous les feux du 14 juillet. En Seine-et-Marne, la décision est tombée quatre jours avant la fête.\n\nPour {annee}, vous pouvez prévoir la suite dès maintenant :\n- un spectacle sans flamme, qui a lieu même si le feu est interdit ;\n- un feu d’artifice dont la date de report est déjà écrite au contrat ;\n- un feu d’hiver tiré à 18 h, quand les enfants sont encore là.\n\nAucun acompte. La facture arrive après la fête, sur Chorus Pro.\n\nLes trois solutions : https://creanyx.fr/feu-artifice-interdit/?c=14-juillet\n\nDonnez-moi votre date et votre budget : je vous réponds sous 48 h, avant le vote du budget.$sig\n\nVotre adresse vient de l’annuaire officiel ou du site de votre commune.",
+            'corps' => "Bonjour,\n\nEn juillet 2026, la Seine-et-Marne et l’Essonne ont interdit tous les feux du 14 juillet. En Seine-et-Marne, la décision est tombée quatre jours avant la fête.\n\nPour {annee}, vous pouvez prévoir la suite dès maintenant :\n- un spectacle sans flamme, qui a lieu même si le feu est interdit ;\n- un feu d’artifice dont la date de report est déjà écrite au contrat ;\n- un feu d’hiver tiré à 18 h, quand les enfants sont encore là.\n\nAucun acompte. La facture arrive après la fête, sur Chorus Pro.\n\nLes trois solutions : https://creanyx.fr/feu-artifice-interdit/?c=14-juillet\n\nDonnez-moi votre date et votre budget : je vous réponds sous 48 h, avant le vote du budget.$sig",
             'relance' => ['jours' => 10, 'objet' => 'Re : 14 juillet {annee}', 'corps' => "Bonjour,\n\nVotre budget se vote avant le 15 avril. Si le 14 juillet {annee} est encore ouvert, je peux vous chiffrer deux versions : un feu d’artifice avec date de report, et un spectacle sans flamme pour la même soirée.\n\nIl me faut seulement la date, le lieu et une idée de budget. Réponse sous 48 h.\n\nhttps://creanyx.fr/feu-artifice-interdit/?c=14-juillet$sig"]],
         ['id' => 'comite-saison', 'evt' => 7, 'mois' => [10, 11, 12], 'segments' => ['comite_fetes', 'assoc_historique'], 'evenement' => 'vos fêtes {annee}',
             'titre' => 'Comités des fêtes : avant l\'assemblée générale', 'conf' => 'estimation', 'sources' => [],
@@ -537,30 +538,30 @@ function conseils_calendrier(): array {
     $anciennes = 'Une partie de ces adresses vient d\'un fichier de 2021 : lancez d\'abord la vérification des adresses dans CyberMailer. Envoyez 100 messages, puis arrêtez si plus de 3 reviennent en erreur.';
     $C = fn(string $action, string $du, string $au, string $liste, int $n, string $note = '') => compact('action', 'du', 'au', 'liste', 'n', 'note');
     return [
-        $C('pyro-14-juillet', '01-05', '01-22', '14 juillet', 2325, 'Mairies et comités des fêtes, Seine-et-Marne et 40 km autour. Écrivez d\'abord, une par une, aux 20 communes dont le feu a été annulé en 2026.'),
-        $C('parc-saison', '01-25', '01-29', 'Parcs de loisirs', 190),
+        $C('pyro-14-juillet', '01-05', '01-22', '14 juillet', 2318, 'Mairies et comités des fêtes, Seine-et-Marne et 40 km autour. Écrivez d\'abord, une par une, aux 20 communes dont le feu a été annulé en 2026.'),
+        $C('parc-saison', '01-25', '01-29', 'Parcs de loisirs', 118),
         $C('camping-saison', '01-25', '01-29', 'Campings', 86),
         $C('comite-saison', '01-25', '01-29', 'Comités des fêtes', 97, 'Les autres comités ont déjà reçu le message du 14 juillet.'),
-        $C('agences-catalogue', '01-25', '01-29', 'Agences événementielles', 285, $anciennes),
+        $C('agences-catalogue', '01-25', '01-29', 'Agences événementielles', 135, $anciennes),
         $C('mairie-ete', '02-01', '02-09', 'Mairies, reste de la zone', 1101, 'Les mairies et intercommunalités qui n\'ont pas reçu le message du 14 juillet.'),
-        $C('chateau-saison', '02-10', '02-12', 'Châteaux et fêtes historiques', 106),
-        $C('patrimoine-nuit-musees', '02-10', '02-12', 'Musées', 68),
-        $C('audiovisuel', '02-15', '02-26', 'Productions audiovisuelles', 1235, $anciennes),
-        $C('family-day', '03-01', '03-05', 'Organisateurs de séminaires', 144),
-        $C('sport', '03-01', '03-05', 'Événements sportifs', 411, $anciennes),
+        $C('chateau-saison', '02-10', '02-12', 'Châteaux et fêtes historiques', 101),
+        $C('patrimoine-nuit-musees', '02-10', '02-12', 'Musées', 61),
+        $C('audiovisuel', '02-15', '02-26', 'Productions audiovisuelles', 620, $anciennes),
+        $C('family-day', '03-01', '03-05', 'Organisateurs de séminaires', 71),
+        $C('sport', '03-01', '03-05', 'Événements sportifs', 292, $anciennes),
         $C('mairie-noel', '03-08', '03-16', 'Noël, mairies écrites en janvier', 1187, 'Les mairies des 11 départements qui ont reçu le message du 14 juillet, avant le vote du budget.'),
         $C('mairie-noel', '03-17', '03-24', 'Noël, autres mairies', 1016, 'Les autres mairies des 11 départements, avant le vote du budget.'),
-        $C('halloween', '04-26', '04-28', 'Halloween, parcs de loisirs', 190),
-        $C('patrimoine-jep', '05-10', '05-12', 'Journées du patrimoine', 142, 'Châteaux, musées et offices de tourisme.'),
+        $C('halloween', '04-26', '04-28', 'Halloween, parcs de loisirs', 118),
+        $C('patrimoine-jep', '05-10', '05-12', 'Journées du patrimoine', 130, 'Châteaux, musées et offices de tourisme.'),
         $C('cc-noel', '05-10', '05-12', 'Centres commerciaux et commerçants', 18),
-        $C('ete-reperage', '06-07', '06-11', 'Festivals et théâtres', 744),
+        $C('ete-reperage', '06-07', '06-11', 'Festivals et théâtres', 665),
         $C('mairie-noel-reliquat', '09-01', '09-21', 'Noël, communes sans programme', 2457),
-        $C('fin-annee-entreprise', '09-22', '09-29', 'Hôtels, agences et séminaires', 1003, $anciennes),
-        $C('festivals', '10-04', '10-08', 'Festivals et salons', 846),
-        $C('theatres', '10-11', '10-13', 'Théâtres', 265),
-        $C('parc-saison', '11-08', '11-10', 'Parcs de loisirs', 190),
+        $C('fin-annee-entreprise', '09-22', '09-29', 'Hôtels, agences et séminaires', 764, $anciennes),
+        $C('festivals', '10-04', '10-08', 'Festivals et salons', 643),
+        $C('theatres', '10-11', '10-13', 'Théâtres', 186),
+        $C('parc-saison', '11-08', '11-10', 'Parcs de loisirs', 118),
         $C('camping-saison', '11-08', '11-10', 'Campings', 86),
-        $C('comite-saison', '11-08', '11-10', 'Comités des fêtes', 227),
+        $C('comite-saison', '11-08', '11-10', 'Comités des fêtes', 221),
         $C('voeux', '11-29', '12-08', 'Vœux du maire', 1101),
     ];
 }

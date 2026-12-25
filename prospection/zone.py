@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ciblage import score_contact
+from ciblage import plain, score_contact, type_adresse
 from export import REF, salutation
 
 GEO_URL = ("https://geo.api.gouv.fr/communes?fields=code,nom,codesPostaux,centre,population,codeDepartement"
@@ -60,6 +60,27 @@ def propre(d: pd.DataFrame) -> pd.DataFrame:
     return d[~mairie | d["company"].str.match(r"(?i)(mairie|commune|ville)\b") | d["email"].str.match(r"[^@]*(cultur|fete|evenement)")]
 
 
+# Fichiers du Drive dont l'origine est inconnue. Le RGPD oblige à dire d'où vient l'adresse d'une personne :
+# sans cette origine, on n'écrit qu'aux adresses de société. À retirer d'ici dès qu'elle est connue.
+SANS_ORIGINE = re.compile(r"Drive : (export-34265|organisation de séminaires|théâtres|BDD (Parc|cinéma|bar))")
+
+
+def sans_origine(sources: str) -> bool:
+    return all(SANS_ORIGINE.match(x) for x in sources.split(" + "))
+
+
+def origine_inconnue(d: pd.DataFrame) -> pd.Series:
+    """Vrai pour une adresse de personne connue seulement par ces fichiers (ni contact@, ni service, ni nom de la société)."""
+    def a_part(email, societe, dirigeant, sources):
+        if not sans_origine(sources) or type_adresse(email) in ("generique", "service"):
+            return False
+        if "34265" in sources and not dirigeant:  # « société » sans dirigeant : c'est une personne (« ALDO MOREAU »)
+            return True
+        local, nom = (re.sub(r"[^a-z0-9]", "", plain(x)) for x in (email.split("@")[0], societe))
+        return min(len(local), len(nom)) < 4 or not (local in nom or nom in local)
+    return pd.Series([a_part(*x) for x in zip(d["email"], d["company"], d["firstName"] + d["lastName"], d["sources"])], index=d.index)
+
+
 def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, un_par_structure: bool,
          segments: list[str] = (), sans: list[str] = (), avec: list[str] = (), nom: str = "") -> Path:
     src = data / "sortie" / "export" / "conseils" / "csv" / f"{conseil}.csv"
@@ -71,8 +92,12 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
         d = d[~d["structure_id"].isin(x["structure_id"]) & ~d["email"].isin(x["email"])]
     for f in avec:  # seulement les structures d'une autre liste
         d = d[d["structure_id"].isin(pd.read_csv(f, dtype=str)["structure_id"])]
-    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure"])
-    d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": ""})
+    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure", "sources"])
+    d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": "", "sources": ""})
+    d["a_part"] = origine_inconnue(d)
+    # Pas de nom de personne non plus : ce sont souvent des dirigeants de 2021.
+    d.loc[d["sources"].map(sans_origine), ["civilite", "firstName", "lastName", "salutation"]] = ["", "", "", "Madame, Monsieur"]
+    d["origine"] = d["sources"].str.replace("OSINT : site ", "site ", regex=False).str.replace("Drive : ", "votre fichier ", regex=False)
     c = communes(data)
     # Localisation : code INSEE, sinon code postal + ville, sinon code postal seul
     pos = c.drop_duplicates("insee").set_index("insee")[["lat", "lon", "dep"]]
@@ -100,11 +125,12 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     if not commune:
         d.loc[d["dep"].isin(deps), "distance_km"] = 0
     z = d[d["distance_km"] <= rayon].copy()
+    a_part, z = z[z["a_part"]], z[~z["a_part"]].copy()
     if un_par_structure:
         z = z.sort_values("rang_structure").drop_duplicates("structure_id")
     z["department"] = z["dep"]
     z = z.sort_values(["dep", "distance_km", "city", "structure_id"])
-    cols = [k for k in pd.read_csv(src, nrows=0).columns] + ["distance_km"]
+    cols = [k for k in pd.read_csv(src, nrows=0).columns] + ["distance_km", "origine"]
 
     nom = nom or f"{conseil} – {titre} – {int(rayon)} km" + (" – 1 par structure" if un_par_structure else "")
     out = data / "sortie" / "export" / "zones"
@@ -114,13 +140,16 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
         .rename(columns={"dep": "Département"})
     resume.loc[len(resume)] = ["Total", len(z), z["structure_id"].nunique(), z["distance_km"].max()]
     note = pd.DataFrame({"Zone": [titre], "Rayon autour (km)": [rayon], "Conseil": [conseil],
-                         "Contacts du conseil (France)": [len(d)], "Non localisés (exclus)": [int((~loc).sum())]})
+                         "Contacts du conseil (France)": [len(d)], "Non localisés (exclus)": [int((~loc).sum())],
+                         "À part : origine de l'adresse inconnue": [len(a_part)]})
     tous = z.sort_values("distance_km", kind="stable")[cols]
     with pd.ExcelWriter(out / f"{nom}.xlsx") as w:
         # 1er onglet : tous les contacts, en-têtes en ligne 1 (les outils de mailing ne lisent que celui-là)
         tous.to_excel(w, sheet_name="Tous les contacts", index=False)
         note.to_excel(w, sheet_name="Résumé", index=False)
         resume.to_excel(w, sheet_name="Résumé", index=False, startrow=3)
+        if len(a_part):
+            a_part[cols].to_excel(w, sheet_name="À part (ne pas envoyer)", index=False)
         for dep, x in z.groupby("dep"):
             x[cols].to_excel(w, sheet_name=str(dep)[:31], index=False)
     tous.to_csv(out / f"{nom}.csv", index=False, encoding="utf-8")

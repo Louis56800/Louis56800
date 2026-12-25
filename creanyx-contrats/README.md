@@ -214,6 +214,8 @@ Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients),
 
 `conseils_calendrier()` dans `app/lib/conseils.php` : quoi envoyer, à qui, quand (étapes de l'onglet « Cette semaine »). Les listes correspondantes sont fabriquées par `prospection/plan_envoi.sh` et rangées dans le Drive privé ; à refaire avant chaque semestre, en mettant à jour le nombre de contacts de chaque étape.
 
+Chaque liste a une colonne `origine` : le RGPD oblige à pouvoir dire d'où vient une adresse. Les adresses de personnes connues seulement par un fichier du Drive dont l'origine est inconnue (`SANS_ORIGINE` dans `prospection/zone.py`) vont dans l'onglet « À part (ne pas envoyer) ».
+
 ### Dates limites
 
 Chaque conseil indique « ⏰ À envoyer avant le … » : `conseils_limites()` dans `app/lib/conseils.php` (mois et jour, ou fin du mois d'envoi), avec la raison, la fiabilité et les sources. À revoir chaque année (dates de la Nuit des musées, des Journées du patrimoine, des Nuits de la lecture).

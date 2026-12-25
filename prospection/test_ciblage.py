@@ -3,7 +3,7 @@ import pandas as pd
 
 from ciblage import score_contact
 from export import salutation
-from zone import propre
+from zone import origine_inconnue, propre
 
 CAS = [  # segment, email, intitulé, gardé ?
     ("mairie", "mairie@ville.fr", "", True), ("mairie", "fetes@ville.fr", "", True),
@@ -38,4 +38,14 @@ for *x, attendu in SALUTATIONS:
 d = propre(pd.DataFrame([{"segment": "Mairie", "email": e, "title": "", "civilite": "", "firstName": "", "lastName": "", "company": c, "city": "VILLE TEST"}
                          for e, c in (("a@ville.fr", "MAIRIE"), ("b@ville.fr", "Mairie de Ville Test"), ("c@ville.fr", "CABINET MEDICAL"), ("police.municipale@ville.fr", "MAIRIE"))]))
 assert list(d["company"]) == ["Mairie - Ville Test", "Mairie de Ville Test"], list(d["company"])
-print("ok", len(CAS) + len(SALUTATIONS) + 1, "cas")
+PARC, F2021, ANNUAIRE = "Drive : BDD Parc attraction, zoo, animation", "Drive : export-34265 (fichier entreprises 2021)", "Annuaire de l'administration (service-public.fr)"
+ORIGINES = [  # email, société, dirigeant, sources, à part ?
+    ("contact@film.fr", "ALDO MOREAU", "", F2021, False), ("chayafilms@film.fr", "CHAYA FILMS", "Durand", F2021, False),
+    ("julien@film.fr", "VELOURS", "Durand", F2021, True), ("aldo.moreau@film.fr", "ALDO MOREAU", "", F2021, True),
+    ("julie.durand@parc.fr", "PARC TEST", "", f"{F2021} + {PARC}", True), ("parctest@parc.fr", "PARC TEST", "", PARC, False),
+    ("julie.durand@parc.fr", "PARC TEST", "", f"{PARC} + OSINT : site parc.fr", False), ("julie.durand@ville.fr", "Mairie", "", ANNUAIRE, False),
+    ("julie.durand@ville.fr", "Mairie", "", "", False),
+]
+r = list(origine_inconnue(pd.DataFrame([{"email": e, "company": c, "firstName": "", "lastName": n, "sources": s} for e, c, n, s, _ in ORIGINES])))
+assert r == [x[-1] for x in ORIGINES], r
+print("ok", len(CAS) + len(SALUTATIONS) + 1 + len(ORIGINES), "cas")

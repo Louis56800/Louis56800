@@ -19,7 +19,7 @@ const step = (s) => console.log('•', s);
 process.on('exit', () => { if (errors.length) console.log('ERREURS NAVIGATEUR:\n' + errors.join('\n')); });
 
 /** Exécute du PHP avec les fichiers de l'outil ; renvoie la valeur de l'expression. */
-const php = (expr) => new Promise((ok, ko) => execFile('php', ['-r', `require '${DIST}/contrat/lib/db.php'; require '${DIST}/contrat/lib/mailer.php'; require '${DIST}/contrat/lib/radar.php'; echo json_encode(${expr});`],
+const php = (expr) => new Promise((ok, ko) => execFile('php', ['-r', `require '${DIST}/contrat/lib/db.php'; require '${DIST}/contrat/lib/mailer.php'; require '${DIST}/contrat/lib/radar.php'; require_once '${DIST}/contrat/lib/conseils.php'; echo json_encode(${expr});`],
   (e, out, err) => { if (e || err) ko(new Error(`${err || e} ${out}`)); else ok(JSON.parse(out)); }));
 const jour = (n, m = 0, a = 0) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() + a, d.getUTCMonth() + m, d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -187,6 +187,7 @@ for (const [g, m] of Object.entries(M)) for (const t of [m.objet, m.corps, m.rel
   assert.ok(!/\[\[|\]\]|\|/.test(t) && !/feu\b.*spectacle de feu/i.test(t), `${g} : caractère réservé`);
 }
 for (const m of Object.values(M)) assert.ok(m.corps.includes('{{nom}}') && m.corps.includes('{signature}') && /V(os coordonnées viennent|otre adresse vient)/.test(m.corps), 'phrase personnelle, signature et origine de l\'adresse');
+for (const a of await php('conseils_actions()')) for (const t of [a.corps, a.relance.corps]) assert.equal(t.split('Votre adresse vient').length, 2, `${a.id} : origine de l'adresse`);
 const csv = (x) => x.csv.replace(/^\uFEFF/, '').trim().split('\n').map((l) => [...l.matchAll(/("(?:[^"]|"")*"|[^;]*)(?:;|$)/g)].map((m2) => m2[1].replace(/^"|"$/g, '').replace(/""/g, '"')));
 const longue = (d) => { const x = new Date(`${d}T12:00:00Z`); return `${x.getUTCDate() === 1 ? '1er' : x.getUTCDate()} ${x.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })} ${x.getUTCFullYear()}`; };
 let X = await php("radar_export('licence')");
@@ -272,7 +273,7 @@ step('écran « Qui contacter » : registres relus, adresses cherchées, corrig�
 await ecran.goto(`${ADMIN}#/commercial`);
 await ecran.waitForSelector('h3:has-text("14 juillet")');
 const etape = ecran.locator('.card', { has: ecran.locator('h3:has-text("14 juillet")') });
-for (const t of ['2 325 contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.ok((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' ').includes(t), `étape sans « ${t} »`);
+for (const t of ['2 318 contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.ok((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' ').includes(t), `étape sans « ${t} »`);
 assert.ok(await ecran.locator('.card h3:has-text("Communes qui refont une fête")').count(), 'groupe du radar absent de la semaine');
 await photo('radar-4-semaine');
 await etape.locator('[data-prep]').click(); await ecran.waitForSelector('#mBody');
