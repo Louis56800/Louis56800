@@ -169,7 +169,8 @@ function nomPresta(d) { return d.presta.titre.trim() || '[titre de la prestation
 function leSpectacle(d) { return d.presta.nature === 'animation' ? "l'animation" : 'le spectacle'; }
 function duSpectacle(d) { return d.presta.nature === 'animation' ? "de l'animation" : 'du spectacle'; }
 
-function listeDates(c) {
+/** « mardi 14 juillet 2027 et mercredi 15 juillet 2027 » */
+export function listeDates(c) {
   if (!c.dates.length) return '[date à préciser]';
   const ds = c.dates.map((x) => dateLongue(x));
   return ds.length === 1 ? ds[0] : `${ds.slice(0, -1).join(', ')} et ${ds[ds.length - 1]}`;
@@ -206,6 +207,32 @@ export function orgAdresse(o) {
   return [o.adresse, [o.cp, o.ville].filter(Boolean).join(' ')].map((s) => (s || '').trim()).filter(Boolean).join(', ');
 }
 
+/** Identité de CREANYX, en tête du contrat et du devis. */
+export function sellerLines(s) {
+  return [
+    `${s.forme} ${s.raisonSociale}`,
+    s.activite,
+    `${s.adresse}, ${s.cp} ${s.ville}`,
+    `SIRET : ${s.siret} – RCS ${s.rcs} – APE : ${s.ape}`,
+    `Licences d'entrepreneur de spectacles vivants : cat. 2 n° ${s.licence2} – cat. 3 n° ${s.licence3}`,
+    [s.email, s.telephone].filter(Boolean).join(' – '),
+    `Représentée par ${s.president}, en qualité de ${s.qualite}`,
+  ].filter(Boolean);
+}
+
+export function buyerLines(o) {
+  return [
+    o.nom || '[nom de l\'organisateur]',
+    ORG_TYPES[o.type],
+    orgAdresse(o),
+    o.siret ? `SIRET : ${o.siret}` : '',
+    o.licence ? `Licence d'entrepreneur de spectacles : ${o.licence}` : '',
+    o.representant ? `Représenté(e) par ${o.representant}${o.qualite ? `, en qualité de ${o.qualite}` : ''}` : '',
+    [o.email, o.telephone].filter(Boolean).join(' – '),
+  ].filter(Boolean);
+}
+export const pageFooter = (s) => `${s.forme} ${s.raisonSociale} – ${s.adresse}, ${s.cp} ${s.ville} – SIRET ${s.siret} – Licences ${s.licence2} / ${s.licence3}`;
+
 /**
  * Construit le contrat. Renvoie { title, ref, seller, buyer, recap, intro, articles, signature }.
  * Les paragraphes acceptent **gras**.
@@ -221,25 +248,9 @@ export function buildContract(d, s, meta = {}) {
     ? `par ${d.presta.intervenants.trim()}, sous la responsabilité de CREANYX`
     : 'par les artistes de CREANYX';
 
-  const seller = [
-    `${s.forme} ${s.raisonSociale}`,
-    s.activite,
-    `${s.adresse}, ${s.cp} ${s.ville}`,
-    `SIRET : ${s.siret} – RCS ${s.rcs} – APE : ${s.ape}`,
-    `Licences d'entrepreneur de spectacles vivants : cat. 2 n° ${s.licence2} – cat. 3 n° ${s.licence3}`,
-    [s.email, s.telephone].filter(Boolean).join(' – '),
-    `Représentée par ${s.president}, en qualité de ${s.qualite}`,
-  ].filter(Boolean);
+  const seller = sellerLines(s);
 
-  const buyer = [
-    o.nom || '[nom de l\'organisateur]',
-    ORG_TYPES[o.type],
-    orgAdresse(o),
-    o.siret ? `SIRET : ${o.siret}` : '',
-    o.licence ? `Licence d'entrepreneur de spectacles : ${o.licence}` : '',
-    o.representant ? `Représenté(e) par ${o.representant}${o.qualite ? `, en qualité de ${o.qualite}` : ''}` : '',
-    [o.email, o.telephone].filter(Boolean).join(' – '),
-  ].filter(Boolean);
+  const buyer = buyerLines(o);
 
   const recap = [
     ['Spectacle / prestation', nomPresta(d)],
@@ -407,7 +418,7 @@ export function buildContract(d, s, meta = {}) {
     sellerSign: { company: `${s.forme} ${s.raisonSociale}`, name: s.president, qualite: s.qualite },
     buyerSign: { company: o.nom || "L'ORGANISATEUR", name: o.representant || '', qualite: o.qualite || '' },
     signers: signersOf(d),
-    footer: `${s.forme} ${s.raisonSociale} – ${s.adresse}, ${s.cp} ${s.ville} – SIRET ${s.siret} – Licences ${s.licence2} / ${s.licence3}`,
+    footer: pageFooter(s),
   };
 }
 

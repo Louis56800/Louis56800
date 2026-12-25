@@ -96,7 +96,9 @@ function devis_lignes($lignes): array {
     }
     return $out;
 }
-function devis_total(array $lignes): float { return round(array_sum(array_map(fn($l) => round($l['qte'] * $l['pu'], 2), $lignes)), 2); }
+/** Montant d'une ligne, calculé en centimes entiers : même arrondi que montantLigne() dans devis.js. */
+function devis_montant(array $l): float { return floor(round($l['qte'] * 100) * round($l['pu'] * 100) / 100 + 0.5) / 100; }
+function devis_total(array $lignes): float { return round(array_sum(array_map('devis_montant', $lignes)), 2); }
 
 /** Crée ou enregistre un brouillon. Le total est recalculé ici : celui de l'écran n'est jamais cru. */
 function devis_save(array $in): array {
@@ -195,10 +197,11 @@ function devis_delete(string $id): void {
 
 /** Ce que voit le client : jamais la compagnie, l'origine de la demande ni les relances. */
 function devis_client(array $q): array {
+    require_once __DIR__ . '/site.php';
     $d = json_decode($q['data'], true); $pick = fn($k, $f) => array_intersect_key((array)($d[$k] ?? []), array_flip($f));
     $open = in_array($q['status'], ['envoye', 'accepte', 'refuse'], true);
     return ['number' => $q['number'], 'version' => (int)$q['version'], 'status' => devis_status($q),
-        'company' => array_intersect_key(settings_data(), array_flip(['forme', 'raisonSociale', 'activite', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'ape', 'licence2', 'licence3', 'president', 'qualite', 'email', 'telephone', 'site', 'mentionTVA', 'logo'])),
+        'company' => array_intersect_key(array_filter(settings_data()) + site_contact(), array_flip(['forme', 'raisonSociale', 'activite', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'ape', 'licence2', 'licence3', 'president', 'qualite', 'email', 'telephone', 'site', 'mentionTVA', 'logo'])),
     ] + ($open ? ['total' => (float)$q['total'], 'sent_at' => $q['sent_at'], 'closed_at' => $q['closed_at'], 'signer' => $q['status'] === 'accepte' ? ['name' => $q['signer_name'], 'quality' => $q['signer_quality']] : null,
         'data' => ['org' => $pick('org', ['type', 'nom', 'adresse', 'cp', 'ville', 'siret', 'representant', 'qualite', 'email', 'telephone']), 'presta' => $pick('presta', ['titre', 'nature', 'genre', 'description']),
             'repr' => $pick('repr', ['lieuNom', 'lieuAdresse', 'dates', 'nbRepresentations', 'horaires', 'duree', 'sono', 'lumiere']), 'vhr' => $pick('vhr', ['transport', 'repas', 'hebergement', 'precisions']),

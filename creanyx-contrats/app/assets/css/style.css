@@ -1,9 +1,13 @@
+@font-face { font-family: 'Schibsted Grotesk'; src: url('../fonts/schibsted-grotesk.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
 :root {
-  --ink: #141414;
-  --muted: #6b6b6b;
-  --line: #e4e2dd;
-  --bg: #f5f4f1;
-  --card: #ffffff;
+  --ink: #1e1711;
+  --muted: #5a5049;
+  --line: #d8d3cc;
+  --bg: #f3f0eb;
+  --card: #fcfbf8;
+  --night: #19120e;
+  --sun: #e7b64a; /* action principale, avec --sun-ink dessus (9,5:1) ; --gold reste pour les filets et les contours */
+  --sun-ink: #211608;
   --gold: #a8844f;
   --gold-soft: #f3ece1;
   --ok: #2f7d4f;
@@ -16,7 +20,7 @@
   --info-soft: #e5eefa;
   --radius: 12px;
   --safe-b: env(safe-area-inset-bottom, 0px);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
 }
@@ -53,7 +57,7 @@ h2.section { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; 
 }
 .btn:hover { border-color: #c9c5bd; }
 .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn.gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+.btn.gold { background: var(--sun); color: var(--sun-ink); border-color: var(--sun); }
 .btn.danger { color: var(--err); }
 .btn.small { min-height: 34px; padding: 6px 10px; font-size: 13px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -249,9 +253,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .rows { display: flex; flex-direction: column; }
 .rows > a, .rows div.r { display: flex; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); text-decoration: none; font-size: 14px; align-items: baseline; }
 .rows > :first-child { border-top: 0; }
-.rows .when { min-width: 92px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rows .when { min-width: 92px; color: var(--muted); }
 .rows .grow { flex: 1; min-width: 0; }
-.rows .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rows .amt { white-space: nowrap; }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; height: 200px; overflow: visible; }
 .chart .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -100%); margin-top: -8px; }
@@ -259,7 +263,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chart-head .note { margin-left: auto; white-space: nowrap; }
 table.plain { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 table.plain th, table.plain td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
-table.plain td.n, table.plain th.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.plain td.n, table.plain th.n { text-align: right; }
 .rows .arow { flex-wrap: wrap; }
 .rows .arow .grow { min-width: 180px; }
 .rows .arow .acts { margin-left: auto; flex-wrap: nowrap; }
@@ -363,7 +367,6 @@ label.btn input[type=file] { display: none; }
 #mObj, #rObj { font-family: inherit; font-size: 15px; }
 
 /* Chances de réussite */
-.badge.chance { font-variant-numeric: tabular-nums; }
 .chance-detail { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line, #e4e4e0); border-radius: 10px; background: #fafaf8; }
 .chance-detail > summary { cursor: pointer; }
 .chance-detail table { margin: 6px 0; }
@@ -486,3 +489,38 @@ table.sim { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.sim td, table.sim th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
 table.sim td:last-child, table.sim th:last-child { text-align: right; white-space: nowrap; }
 .lead-est { background: var(--gold-soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 8px 0; }
+
+/* ------------------------------------------------------------ devis (aperçu et page du client) */
+.dv { background: var(--card); border-radius: 8px; padding: 21px; font-size: 16px; line-height: 1.5; }
+.dv header { display: flex; justify-content: space-between; align-items: flex-start; gap: 13px; margin-bottom: 21px; }
+.dv header img { height: 34px; width: auto; }
+.dv header p { margin: 0; text-align: right; font-size: 14px; color: var(--muted); }
+.dv h1 { font-size: clamp(29px, 8vw, 44px); line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin: 0 0 8px; overflow-wrap: break-word; text-wrap: balance; }
+.dv-quand { margin: 0; font-size: 18px; line-height: 1.35; }
+.dv-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 21px; margin: 21px 0; padding: 13px 16px; border-radius: 8px; background: var(--night); color: var(--card); }
+.dv-total b { font-size: 34px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; white-space: nowrap; }
+.dv section { border-top: 1px solid var(--line); padding: 16px 0; }
+.dv section:last-child { padding-bottom: 0; }
+.dv h2 { font-size: 18px; margin: 0 0 8px; }
+.dv table { width: 100%; border-collapse: collapse; }
+.dv th { text-align: left; font-weight: 600; }
+.dv thead th { font-size: 14px; font-weight: 400; color: var(--muted); padding: 0 0 5px; }
+.dv tbody :is(th, td), .dv tfoot :is(th, td) { padding: 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.dv tbody th span { display: block; font-weight: 400; font-size: 15px; color: var(--muted); }
+.dv td, .dv thead th:last-child { text-align: right; white-space: nowrap; padding-left: 13px; }
+.dv tfoot :is(th, td) { font-weight: 800; font-size: 18px; border-top: 2px solid var(--ink); }
+.dv dl { margin: 0; }
+.dv dl > div { display: flex; justify-content: space-between; gap: 13px; padding: 5px 0; }
+.dv dt { color: var(--muted); }
+.dv dd { margin: 0; text-align: right; font-weight: 600; }
+.dv-texte { margin: 0 0 8px; white-space: pre-line; max-width: 66ch; }
+.dv dl + .dv-texte { margin-top: 8px; }
+.dv .note { margin: 8px 0 0; }
+.dv-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 21px; }
+.dv-parties p { margin: 0; font-size: 15px; color: var(--muted); }
+.dv-parties p:first-of-type { color: var(--ink); font-size: 16px; }
+.dv-suite { display: flex; flex-wrap: wrap; gap: 8px; margin: 13px 0 calc(80px + var(--safe-b)); }
+.dv-form { display: grid; gap: 13px; }
+.dv-form label.check { align-items: flex-start; line-height: 1.4; }
+.dv-form label.check input { flex: none; }
+@media (min-width: 700px) { .dv { padding: 34px; } }

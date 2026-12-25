@@ -94,6 +94,33 @@ export function contractHTML(doc, img, signed = null) {
 
 // ------------------------------------------------------------------ PDF
 
+/** Page, polices et styles communs au contrat et au devis. */
+export const PDF_BASE = {
+  pageSize: 'A4',
+  pageMargins: [50, 45, 50, 55],
+  defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.25, color: '#1a1a1a' },
+  styles: {
+    title: { fontSize: 13, bold: true, alignment: 'center', characterSpacing: 0.5 },
+    intro: { fontSize: 10, bold: true },
+    h2: { fontSize: 10.5, bold: true, color: '#000000' },
+    body: { fontSize: 9.5, alignment: 'justify' },
+    party: { fontSize: 10.5, bold: true, margin: [0, 2, 0, 1] },
+    tiny: { fontSize: 8.5, color: '#333333' },
+    recapKey: { fontSize: 8.5, bold: true },
+    recapVal: { fontSize: 9 },
+    foot: { fontSize: 7, color: '#777777' },
+  },
+};
+export const PDF_LIGNES = {
+  hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => '#cccccc',
+  fillColor: (i) => (i % 2 === 0 ? '#f6f6f4' : null),
+  paddingTop: () => 3, paddingBottom: () => 3,
+};
+export const pdfFooter = (text, ref) => (page, count) => ({
+  margin: [50, 15, 50, 0],
+  columns: [{ text, style: 'foot', width: '*' }, { text: `${ref ? `${ref} – ` : ''}${page}/${count}`, style: 'foot', alignment: 'right', width: 90 }],
+});
+
 function richPDF(text) { return rich(text).map((s) => (s.bold ? { text: s.text, bold: true } : s.text)); }
 
 function blockPDF(b) {
@@ -143,11 +170,7 @@ export function contractPDF(doc, img, signed = null) {
       widths: [150, '*'],
       body: doc.recap.map(([k, v]) => [{ text: k, style: 'recapKey' }, { text: v, style: 'recapVal' }]),
     },
-    layout: {
-      hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => '#cccccc',
-      fillColor: (i) => (i % 2 === 0 ? '#f6f6f4' : null),
-      paddingTop: () => 3, paddingBottom: () => 3,
-    },
+    layout: PDF_LIGNES,
     margin: [0, 4, 0, 14],
   });
   (doc.afterRecap || []).forEach((b) => content.push(blockPDF(b)));
@@ -221,29 +244,10 @@ export function contractPDF(doc, img, signed = null) {
 
   return {
     watermark: doc.test ? { text: 'SPÉCIMEN – TEST', color: '#b3261e', opacity: 0.12, bold: true, angle: -45 } : undefined,
-    pageSize: 'A4',
-    pageMargins: [50, 45, 50, 55],
+    ...PDF_BASE,
     info: { title: `${doc.title} – ${doc.displayRef || doc.ref}`, author: 'CREANYX', subject: doc.buyerSign.company },
     content,
-    footer: (page, count) => ({
-      margin: [50, 15, 50, 0],
-      columns: [
-        { text: doc.footer, style: 'foot', width: '*' },
-        { text: `${doc.kind === 'avenant' ? `${doc.displayRef} – ` : (doc.ref ? `${doc.ref} v${doc.version} – ` : '')}${page}/${count}`, style: 'foot', alignment: 'right', width: 90 },
-      ],
-    }),
-    defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.25, color: '#1a1a1a' },
-    styles: {
-      title: { fontSize: 13, bold: true, alignment: 'center', characterSpacing: 0.5 },
-      intro: { fontSize: 10, bold: true },
-      h2: { fontSize: 10.5, bold: true, color: '#000000' },
-      body: { fontSize: 9.5, alignment: 'justify' },
-      party: { fontSize: 10.5, bold: true, margin: [0, 2, 0, 1] },
-      tiny: { fontSize: 8.5, color: '#333333' },
-      recapKey: { fontSize: 8.5, bold: true },
-      recapVal: { fontSize: 9 },
-      foot: { fontSize: 7, color: '#777777' },
-    },
+    footer: pdfFooter(doc.footer, doc.kind === 'avenant' ? doc.displayRef : (doc.ref ? `${doc.ref} v${doc.version}` : '')),
     pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
   };
 }
@@ -341,7 +345,9 @@ export async function pdfBlob(def) {
   return new Promise((resolve) => pdfMake.createPdf(def).getBlob(resolve));
 }
 
+/** Texte sans accent ni caractère spécial, pour un nom de fichier. */
+export const safeName = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
 export function fileName(doc, suffix = '') {
-  const safe = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  return `${doc.test ? 'TEST_' : ''}${doc.kind === 'avenant' ? `Avenant${doc.number}` : 'Contrat'}_${safe(doc.ref || 'CREANYX')}_${safe(doc.buyerSign.company)}${suffix}.pdf`;
+  return `${doc.test ? 'TEST_' : ''}${doc.kind === 'avenant' ? `Avenant${doc.number}` : 'Contrat'}_${safeName(doc.ref || 'CREANYX')}_${safeName(doc.buyerSign.company)}${suffix}.pdf`;
 }

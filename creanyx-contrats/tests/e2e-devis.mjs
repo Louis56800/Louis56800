@@ -24,6 +24,7 @@ const php = (expr) => new Promise((ok, ko) => { execFile('php', ['-r', `foreach 
   (e, out, err) => { if (e || err) ko(new Error(`${err || e} ${out}`)); else ok(JSON.parse(out)); }); });
 const jour = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const plat = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
+const pdfText = (f) => plat(execFileSync('pdftotext', ['-layout', f, '-']).toString());
 
 // ------------------------------------------------------------------ faux serveur SMTP
 const mails = []; let boitePleine = false;
@@ -189,6 +190,36 @@ const q3 = await api('quote_save', { data: donnees() }); assert.equal(q3.number,
 const envois = await Promise.all([1, 2].map(() => appel(page, 'quote_send', { id: q3.id, email: true }))); assert.equal(envois.filter((r) => r.ok).length, 1, 'un double clic envoie un seul e-mail');
 await api('quote_mark', { id: q3.id, what: 'annule' }); await refus(/plus disponible/, 'devis_question', { token: jeton(q3), message: 'Bonjour ?' }, client); await api('quote_delete', { id: q3.id });
 step('question, nouvelle version, acceptation figée avec preuve, refus');
+
+// ------------------------------------------------------------------ page du client, sur téléphone
+const tel = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true }); const mob = await tel.newPage(); watch(mob, 'téléphone');
+const envoye = async (x = {}) => { const q = await api('quote_save', { data: donnees(x) }); return api('quote_send', { id: q.id, email: false }); };
+const ouvre = async (q, params = '') => { await mob.goto('about:blank'); await mob.goto(q.url.replace('#', `${params}#`)); await mob.waitForSelector('.dv, .sign-card'); };
+const large = () => mob.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const q4 = await envoye();
+await ouvre(q4);
+let vu = plat(await mob.innerText('main'));
+for (const t of ['Les Lanternes du Test', 'Place du marché, Testville', '1 400,25 €', '2 × 100,00 €', '-50,25 €', 'Compris dans le prix', 'À votre charge', 'TVA non applicable', 'Mairie de Testville', 'Prévoir une prise 16 A.']) assert.ok(vu.includes(t), `page du client : ${t}`);
+assert.ok(!/Secrète/.test(await mob.content()), 'la compagnie ne figure nulle part'); assert.ok(await large() <= 0);
+assert.ok(!(await mob.evaluate(() => performance.getEntriesByType('resource').some((r) => /pdfmake|vfs_fonts/.test(r.name)))), "l'outil de PDF ne se charge qu'à la demande");
+await mob.screenshot({ path: `${OUT}/client-devis.png`, fullPage: true });
+const [dl] = await Promise.all([mob.waitForEvent('download'), mob.click('[data-act=pdf]')]); await dl.saveAs(`${OUT}/devis.pdf`);
+assert.match(dl.suggestedFilename(), /^Devis_D_\d{4}_\d{3}_Mairie_de_Testville\.pdf$/);
+const pdf = pdfText(`${OUT}/devis.pdf`); for (const t of ['Bon pour accord', '1 400,25 €', q4.number, 'Prévoir une prise 16 A.']) assert.ok(pdf.includes(t), `PDF : ${t}`); assert.ok(!/Secrète/.test(pdf));
+await mob.click('[data-act=oui]'); assert.equal(await mob.inputValue('[name=name]'), 'Camille Durand');
+await mob.keyboard.press('Escape'); assert.equal(await mob.locator('.modal').count(), 0); assert.equal(await mob.evaluate(() => document.activeElement.dataset.act), 'oui', 'le clavier revient au bouton');
+await mob.click('[data-act=question]'); await mob.fill('[name=message]', 'Avez-vous une solution en cas de pluie ?'); await mob.click('.modal [type=submit]'); await mob.waitForSelector('text=Votre question est envoyée');
+await mob.click('[data-act=oui]'); await mob.click('.modal [type=submit]'); assert.equal((await api('quote_get', { id: q4.id })).status, 'envoye', 'sans la case cochée, rien ne part');
+await mob.check('[name=agree]'); await mob.screenshot({ path: `${OUT}/client-accord.png` }); await mob.click('.modal [type=submit]'); await mob.waitForSelector('text=Votre accord est enregistré');
+assert.equal(await mob.locator('[data-act=oui], [data-act=non]').count(), 0); assert.match(plat(await mob.innerText('.dv-total')), /Accepté en ligne le .* par Camille Durand, Adjointe/);
+const q5 = await envoye(); await ouvre(q5, '?apercu'); await mob.click('[data-act=oui]'); await mob.check('[name=agree]'); await mob.click('.modal [type=submit]'); await mob.waitForSelector('.toast');
+assert.deepEqual([(await api('quote_get', { id: q5.id })).status, (await api('quote_get', { id: q5.id })).views], ['envoye', 0], "l'aperçu ne répond pas à la place du client");
+await ouvre(q5); await mob.click('[data-act=non]'); await mob.fill('[name=reason]', 'Projet reporté'); await mob.click('.modal [type=submit]'); await mob.waitForSelector("text=Vous n'avez pas donné suite"); assert.equal((await api('quote_get', { id: q5.id })).reason, 'Projet reporté');
+const q6 = await envoye(); sql(`UPDATE quotes SET expires_on = '${jour(-2)}' WHERE id = '${q6.id}'`); await ouvre(q6); await mob.waitForSelector("text=Ce devis était valable jusqu'au"); assert.equal(await mob.locator('[data-act=oui]').count(), 0); assert.equal(await mob.locator('[data-act=question]').count(), 1);
+await api('quote_reopen', { id: q6.id }); await ouvre(q6); await mob.waitForSelector('text=en cours de modification');
+await ouvre({ url: `${ROOT}devis/#abc` }); await mob.waitForSelector('text=Lien incomplet'); await ouvre({ url: `${ROOT}devis/#${'x'.repeat(32)}` }); await mob.waitForSelector('text=Devis introuvable');
+for (const q of [q5, q6]) await api('quote_delete', { id: q.id });
+step('page du client : lire, télécharger, demander, accepter, refuser');
 
 await browser.close(); smtp.close();
 assert.deepEqual(errors, []);

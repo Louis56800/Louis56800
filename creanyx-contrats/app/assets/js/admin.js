@@ -4,14 +4,16 @@ import {
   store, api, registerPasskey, loginWithPasskey, passkeysSupported, deviceName,
 } from './store.js?v=dev';
 import {
-  DEFAULT_SETTINGS, ORG_TYPES, PARTIES, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
+  DEFAULT_SETTINGS, ORG_TYPES, PARTIES, CHARGE, VHR, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
 } from './contract.js?v=dev';
 import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest, toPdfImage } from './render.js?v=dev';
 import {
-  esc, euros, dateCourte, dateLongue, parseISO, getPath, setPath, debounce, deepClone, canonicalJSON, sha256Hex,
+  esc, euros, dateCourte, dateLongue, parseISO, debounce, deepClone, canonicalJSON, sha256Hex,
   urlToDataURL, uuid,
 } from './util.js?v=dev';
-import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
+import {
+  toast, modal, confirmBox, copyText, opt, field, select, check, section, bindForm, bindDates,
+} from './ui.js?v=dev';
 import {
   viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, cronRetard, CRON_ALERTE, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
@@ -237,26 +239,7 @@ function buildCSV(D, year, onlySigned) {
 
 // ------------------------------------------------------------ éditeur
 
-const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
-const CHARGE_OPTS = { creanyx: 'À la charge de CREANYX', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
 const PLAN_B_OPTS = { '': 'Rien de prévu (force majeure)', report: 'Report à une autre date', spectacle: 'Autre spectacle, même date' };
-const VHR_OPTS = { inclus: 'Inclus dans le prix', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
-
-function field(path, label, { type = 'text', hint = '', full = false, ph = '', attrs = '' } = {}) {
-  return `<label class="f ${full ? 'full' : ''}">${esc(label)}${hint ? ` <span class="hint">${esc(hint)}</span>` : ''}
-    ${type === 'textarea'
-    ? `<textarea data-path="${path}" placeholder="${esc(ph)}" ${attrs}></textarea>`
-    : `<input type="${type}" data-path="${path}" placeholder="${esc(ph)}" ${attrs}>`}</label>`;
-}
-function select(path, label, options, { full = false } = {}) {
-  return `<label class="f ${full ? 'full' : ''}">${esc(label)}<select data-path="${path}">${opt(options)}</select></label>`;
-}
-function check(path, label) {
-  return `<label class="check"><input type="checkbox" data-path="${path}"> ${esc(label)}</label>`;
-}
-function section(n, title, body, open = false) {
-  return `<details class="card" ${open ? 'open' : ''}><summary><span class="num">${n}</span>${esc(title)}</summary><div class="card-body">${body}</div></details>`;
-}
 
 async function viewEditor(id) {
   let contract = await store.getContract(id);
@@ -368,8 +351,8 @@ async function viewEditor(id) {
               ${field('repr.duree', 'Durée', { ph: 'Environ 1 heure' })}
               ${field('repr.arrivee', 'Arrivée / mise à disposition du lieu', { ph: '1 heure avant, 16h…' })}
               ${field('repr.repetition', 'Répétition', { ph: 'Le jour même, sans objet…' })}
-              ${select('repr.sono', 'Sonorisation', CHARGE_OPTS)}
-              ${select('repr.lumiere', 'Lumière', CHARGE_OPTS)}
+              ${select('repr.sono', 'Sonorisation', CHARGE)}
+              ${select('repr.lumiere', 'Lumière', CHARGE)}
               <div class="full">${check('repr.pleinAir', 'Représentation en plein air')}${check('repr.loges', 'Loge à fournir par l\'organisateur')}${check('repr.parking', 'Stationnement à proximité')}${check('repr.ficheTechnique', 'Fiche technique annexée')}</div>
             </div>`)}
           ${section(4, 'Prix et paiement', `
@@ -382,9 +365,9 @@ async function viewEditor(id) {
             </div>`)}
           ${section(5, 'Défraiements (transport, repas, hébergement)', `
             <div class="grid">
-              ${select('vhr.transport', 'Transport', VHR_OPTS)}
-              ${select('vhr.repas', 'Repas', VHR_OPTS)}
-              ${select('vhr.hebergement', 'Hébergement', VHR_OPTS)}
+              ${select('vhr.transport', 'Transport', VHR)}
+              ${select('vhr.repas', 'Repas', VHR)}
+              ${select('vhr.hebergement', 'Hébergement', VHR)}
               ${field('vhr.precisions', 'Précisions', { type: 'textarea', full: true, ph: 'Nombre de repas, régimes, nombre de chambres…' })}
             </div>`)}
           ${section(6, 'Annulation et interdiction', `
@@ -431,18 +414,20 @@ async function viewEditor(id) {
     </div>`;
 
   const form = app.querySelector('#form');
-  form.addEventListener('submit', (e) => e.preventDefault());
 
   // --- liaison formulaire <-> modèle
-  function fillForm() {
-    form.querySelectorAll('[data-path]').forEach((el) => {
-      const v = getPath(d, el.dataset.path);
-      if (el.type === 'checkbox') el.checked = Boolean(v);
-      else if (el.type === 'radio') el.checked = el.value === v;
-      else el.value = v ?? '';
-    });
-    renderDates();
-  }
+  const fillFields = bindForm(form, d, (path, v) => {
+    if (path === 'org.nom') {
+      const known = pastOrgs.find((o) => o.nom === v);
+      if (known) { d.org = { ...deepClone(known) }; fillForm(); toast('Coordonnées du client reprises'); } else if (!d.org.segment) {
+        const g = guessSegment(v);
+        if (g && segments[g]) { d.org.segment = g; const sel = form.querySelector('[data-path="org.segment"]'); if (sel) sel.value = g; }
+      }
+    }
+    changed();
+  });
+  const renderDates = bindDates(app.querySelector('#dates'), app.querySelector('#addDate'), d, () => changed());
+  function fillForm() { fillFields(); renderDates(); }
 
   function renderSignataires() {
     const box = app.querySelector('#signataires');
@@ -461,15 +446,6 @@ async function viewEditor(id) {
         <div class="full"><button type="button" class="btn small danger" data-rmsig="${i}">Retirer ce signataire</button></div>
       </div></div>`).join('');
     box.querySelectorAll('[data-rmsig]').forEach((b) => b.addEventListener('click', () => { d.signataires.splice(+b.dataset.rmsig, 1); renderSignataires(); fillForm(); changed(); }));
-  }
-
-  function renderDates() {
-    const box = app.querySelector('#dates');
-    if (!d.repr.dates.length) d.repr.dates = [''];
-    box.innerHTML = d.repr.dates.map((x, i) => `<div class="d"><input type="date" value="${esc(x)}" data-di="${i}">
-      ${d.repr.dates.length > 1 ? `<button type="button" class="btn small" data-rm="${i}" aria-label="Retirer">✕</button>` : ''}</div>`).join('');
-    box.querySelectorAll('[data-di]').forEach((el) => el.addEventListener('change', () => { d.repr.dates[+el.dataset.di] = el.value; changed(); }));
-    box.querySelectorAll('[data-rm]').forEach((el) => el.addEventListener('click', () => { d.repr.dates.splice(+el.dataset.rm, 1); renderDates(); changed(); }));
   }
 
   function updateConditional() {
@@ -523,37 +499,10 @@ async function viewEditor(id) {
     save();
   }
 
-  const onField = (e) => {
-    const el = e.target; if (!el.dataset.path) return;
-    if (e.type === 'change' && !(el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT')) return;
-    let v;
-    if (el.type === 'checkbox') v = el.checked;
-    else if (el.type === 'radio') { if (!el.checked) return; v = el.value; } else if (el.type === 'number') v = el.value === '' ? '' : Number(el.value);
-    else v = el.value;
-    setPath(d, el.dataset.path, v);
-    if (el.dataset.path === 'org.nom') {
-      const known = pastOrgs.find((o) => o.nom === v);
-      if (known) { d.org = { ...deepClone(known) }; fillForm(); toast('Coordonnées du client reprises'); } else if (!d.org.segment) {
-        const g = guessSegment(v);
-        if (g && segments[g]) { d.org.segment = g; const sel = form.querySelector('[data-path="org.segment"]'); if (sel) sel.value = g; }
-      }
-    }
-    changed();
-  };
-  form.addEventListener('input', onField);
-  form.addEventListener('change', onField);
-
   app.querySelector('#addSigner')?.addEventListener('click', () => {
     if (d.signataires.length >= 8) { toast('8 signataires supplémentaires au maximum'); return; }
     d.signataires.push({ nom: '', qualite: '', email: '', partie: 'organisateur', organisme: '', adresse: '', siret: '', role: '' });
     renderSignataires(); fillForm(); changed();
-  });
-
-  app.querySelector('#addDate')?.addEventListener('click', () => {
-    const last = d.repr.dates[d.repr.dates.length - 1];
-    let next = '';
-    if (last) { const dt = parseISO(last); dt.setDate(dt.getDate() + 1); next = dt.toISOString().slice(0, 10); }
-    d.repr.dates.push(next); renderDates(); changed();
   });
 
   app.querySelector('#fromCatalogue')?.addEventListener('change', (e) => {
@@ -1075,8 +1024,8 @@ async function viewCatalogue(box = app) {
         <label class="f">Genre<input data-k="genre" value="${esc(p.genre)}"></label>
         <label class="f">Interprété par<input data-k="intervenants" value="${esc(p.intervenants)}"></label>
         <label class="f">Durée<input data-k="duree" value="${esc(p.duree)}"></label>
-        <label class="f">Sonorisation<select data-k="sono">${opt(CHARGE_OPTS, p.sono)}</select></label>
-        <label class="f">Lumière<select data-k="lumiere">${opt(CHARGE_OPTS, p.lumiere)}</select></label>
+        <label class="f">Sonorisation<select data-k="sono">${opt(CHARGE, p.sono)}</select></label>
+        <label class="f">Lumière<select data-k="lumiere">${opt(CHARGE, p.lumiere)}</select></label>
         <label class="f">Prix indicatif (€)<input type="number" data-k="prix" value="${esc(p.prix)}" inputmode="decimal"></label>
         <label class="f full">Description<textarea data-k="description">${esc(p.description)}</textarea></label>
         <div class="full"><button class="btn danger small" data-del="${i}">Supprimer</button></div>
