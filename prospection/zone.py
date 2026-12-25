@@ -117,8 +117,8 @@ def une_par_structure(z: pd.DataFrame) -> pd.DataFrame:
     return z[partage | ~domaine.duplicated()]
 
 
-# Fichiers du Drive dont l'origine est inconnue. Le RGPD oblige à dire d'où vient l'adresse d'une personne :
-# sans cette origine, on n'écrit qu'aux adresses de société. À retirer d'ici dès qu'elle est connue.
+# Fichiers achetés à des vendeurs de bases entre 2021 et 2024. L'adresse d'une société (contact@…) reste utilisable.
+# L'adresse d'une personne, non : la CNIL limite à 3 ans les données d'un prospect et demande de nommer le vendeur dès le premier message.
 SANS_ORIGINE = re.compile(r"Drive : (export-34265|organisation de séminaires|théâtres|BDD (Parc|cinéma|bar))")
 
 
@@ -217,7 +217,7 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     resume.loc[len(resume)] = ["Total", len(z), z["structure_id"].nunique(), z["distance_km"].max()]
     note = pd.DataFrame({"Zone": [titre], "Rayon autour (km)": [rayon], "Conseil": [conseil],
                          "Contacts du conseil (France)": [len(d)], "Non localisés (exclus)": [int((~loc).sum())],
-                         "À part : origine de l'adresse inconnue": [len(a_part)]})
+                         "À part : adresse d'une personne, fichier acheté": [len(a_part)]})
     tous = z.sort_values("distance_km", kind="stable")[cols]
     with pd.ExcelWriter(out / f"{nom}.xlsx") as w:
         # 1er onglet : tous les contacts, en-têtes en ligne 1 (les outils de mailing ne lisent que celui-là)
