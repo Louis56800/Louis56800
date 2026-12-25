@@ -304,6 +304,10 @@ function run_reminders(bool $force = false): array {
     if (function_exists('esign_reminders')) {
         try { foreach (esign_reminders($cfg) as $k => $n) $done[$k] += $n; } catch (Throwable $e) { error_log('[crx] relances signatures: ' . $e->getMessage()); }
     }
+    // Devis : à 3 puis 10 jours, arrêtées dès que le client répond.
+    if (function_exists('devis_reminders')) {
+        try { foreach (devis_reminders() as $k => $n) $done[$k] += $n; } catch (Throwable $e) { error_log('[crx] relances devis: ' . $e->getMessage()); }
+    }
     return $done;
 }
 

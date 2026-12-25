@@ -251,6 +251,12 @@ SQL);
         site_depart_v14($db);
         $db->exec('PRAGMA user_version = 14');
     }
+    if ($v < 15) {
+        // Suivi des ventes : devis acceptés en ligne (lib/devis.php).
+        require_once __DIR__ . '/devis.php';
+        devis_schema($db);
+        $db->exec('PRAGMA user_version = 15');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

@@ -16,6 +16,7 @@ require __DIR__ . '/lib/vault.php';
 require __DIR__ . '/lib/conseils.php';
 require __DIR__ . '/lib/chances.php';
 require __DIR__ . '/lib/esign.php';
+require __DIR__ . '/lib/devis.php';
 require __DIR__ . '/lib/tarifs.php';
 require __DIR__ . '/lib/veille.php';
 require __DIR__ . '/lib/radar.php';
@@ -211,6 +212,13 @@ try {
         out(esign_public($action, $token, $in));
     }
 
+    // ================================================ PUBLIC : devis à accepter en ligne
+    if (str_starts_with($action, 'devis_')) {
+        $token = (string)($in['token'] ?? '');
+        if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
+        out(devis_public($action, $token, $in));
+    }
+
     // ================================================ PUBLIC : espace programmateur
     if (str_starts_with($action, 'prog_')) {
         $token = (string)($in['token'] ?? '');
@@ -387,6 +395,8 @@ try {
             'changes' => array_map(fn($r) => array_merge($r, ['handled' => (bool)$r['handled']]), $db->query('SELECT * FROM change_requests')->fetchAll()),
         ];
     };
+    /** Cartes reportées (« Plus tard ») et le jour où elles reviennent. */
+    $snoozes = fn(): array => array_filter(json_decode(meta_get('snooze') ?? '{}', true) ?: [], fn($d) => $d > devis_today());
     $pendingSigner = function (string $id) use ($db): array {
         $s = $db->prepare("SELECT s.*, r.snapshot, r.contract_id, r.status AS rstatus, r.expires_at FROM signers s JOIN sign_requests r ON r.id = s.request_id WHERE s.id = ?");
         $s->execute([$id]); $sg = $s->fetch();
@@ -430,6 +440,7 @@ try {
             out($contract($id));
         case 'contract_delete':
             $db->prepare('DELETE FROM contracts WHERE id = ?')->execute([(string)($in['id'] ?? '')]);
+            $db->prepare('UPDATE quotes SET contract_id = NULL WHERE contract_id = ?')->execute([(string)($in['id'] ?? '')]); // son devis accepté attend de nouveau un contrat
             out(true);
 
         case 'requests_list':
@@ -554,6 +565,7 @@ try {
                 'changes' => $db->query('SELECT * FROM change_requests')->fetchAll(),
                 'offers' => offers_all(), 'documents' => docs_all(), 'showcases' => $db->query('SELECT * FROM showcases')->fetchAll(),
                 'leads' => $db->query('SELECT * FROM leads')->fetchAll(),
+                'quotes' => $db->query('SELECT * FROM quotes')->fetchAll(), 'quoteMessages' => $db->query('SELECT * FROM quote_messages')->fetchAll(),
                 'settings' => json_decode($db->query('SELECT data FROM settings WHERE id = 1')->fetchColumn() ?: '{}'),
             ]);
 
@@ -572,7 +584,8 @@ try {
                 'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
                 'docAlerts' => docs_alerts(),
                 'leadDelay' => (int)(site_settings()['relanceDemandesH'] ?? 48),
-                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC LIMIT 10')->fetchAll(),
+                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, l.event_date, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC')->fetchAll(),
+                'quotes' => devis_list(true), 'snooze' => (object)$snoozes(),
                 'archives' => class_exists('ZipArchive') ? archive_list() : [],
             ]);
 
@@ -744,6 +757,28 @@ try {
             $db->prepare('UPDATE leads SET handled = ? WHERE id = ?')->execute([!empty($in['handled']) ? 1 : 0, (string)($in['id'] ?? '')]); out(true);
         case 'lead_delete':
             $db->prepare('DELETE FROM leads WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
+        case 'lead_add': // contact saisi à la main : appel, e-mail reçu, réponse à une campagne
+            $f = fn($k, $n = 200) => mb_substr(trim((string)($in[$k] ?? '')), 0, $n);
+            if ($f('org') === '' && $f('name') === '') throw new ApiError('Indiquez le nom de la structure ou de la personne.');
+            if ($f('email') !== '' && !filter_var($f('email'), FILTER_VALIDATE_EMAIL)) throw new ApiError('Adresse e-mail invalide.');
+            $id = uuid4();
+            $db->prepare("INSERT INTO leads(id, org, name, email, phone, event_date, place, message, created_at, ip, source, campaign) VALUES(?,?,?,?,?,?,?,?,?,'','manuel',?)")
+                ->execute([$id, $f('org'), $f('name'), $f('email'), $f('phone', 40), $f('event_date', 60), $f('place'), $f('message', 4000), now(), $f('campaign', 40) ?: null]);
+            out(['id' => $id]);
+        case 'snooze': // « Plus tard » : la carte de l'écran Aujourd'hui revient dans quelques jours
+            $key = (string)($in['key'] ?? ''); $days = (int)($in['days'] ?? 0);
+            if (!preg_match('/^[\w:.-]{2,80}$/', $key) || $days < 1 || $days > 90) throw new ApiError('Report invalide.');
+            meta_set('snooze', json_encode([$key => gmdate('Y-m-d', strtotime(devis_today() . " +$days days"))] + $snoozes())); out(true);
+
+        // --- devis
+        case 'quotes_list': out(devis_list());
+        case 'quote_get': public_base(true); out(devis_get((string)($in['id'] ?? '')));
+        case 'quote_save': public_base(true); out(devis_save($in));
+        case 'quote_send': out(devis_send($in));
+        case 'quote_reopen': out(devis_reopen((string)($in['id'] ?? '')));
+        case 'quote_mark': out(devis_mark((string)($in['id'] ?? ''), (string)($in['what'] ?? '')));
+        case 'quote_contract': devis_contract((string)($in['id'] ?? ''), (string)($in['contractId'] ?? '')); out(true);
+        case 'quote_delete': devis_delete((string)($in['id'] ?? '')); out(true);
 
         // --- calendrier commercial
         case 'advice_get':
