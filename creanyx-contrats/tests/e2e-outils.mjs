@@ -145,6 +145,9 @@ step('tarifs minimum : grille IDCC 3090 annexe 4, journée technicien 8 h, cache
 sql("INSERT OR REPLACE INTO meta(k, v) VALUES('veille_api', 'http://127.0.0.1:8799/records')");
 await page.goto(`${ADMIN}#/outils/marches`);
 await page.waitForSelector('#vrun');
+if ((await page.inputValue('#vdep')) !== '28, 45, 56, 75, 77, 78, 91, 92, 93, 94, 95') throw new Error('veille : départements surveillés par défaut');
+await page.locator('details.card summary').click();
+await page.fill('#vdep', '56'); await page.click('#vsave'); await page.waitForSelector('text=Réglages enregistrés');
 await page.click('#vrun');
 await page.waitForFunction(() => document.querySelectorAll('#vlist .card').length === 2);
 txt = await page.textContent('#vlist');

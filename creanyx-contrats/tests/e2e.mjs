@@ -661,7 +661,7 @@ step('coffre-fort : alertes (manquant, expiré), faux PDF et SVG refusés, assur
 // conseils du mois → mailing, relance et espace programmateur
 await dp.goto(`${ADMIN}#/`);
 await dp.waitForSelector('.kpis');
-await dp.waitForSelector('h2:has-text("💡 Conseils de")');
+await dp.waitForSelector('h2:has-text("Qui contacter cette semaine")');
 await dp.goto(`${ADMIN}#/commercial/calendrier`);
 await dp.waitForSelector('.month-grid .mact');
 const nCal = await dp.locator('.month-grid .mact').count();

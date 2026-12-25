@@ -18,6 +18,7 @@ require __DIR__ . '/lib/chances.php';
 require __DIR__ . '/lib/esign.php';
 require __DIR__ . '/lib/tarifs.php';
 require __DIR__ . '/lib/veille.php';
+require __DIR__ . '/lib/radar.php';
 require __DIR__ . '/lib/pyro.php';
 require __DIR__ . '/lib/site.php';
 
@@ -746,7 +747,10 @@ try {
 
         // --- calendrier commercial
         case 'advice_get':
-            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => array_map(fn($x) => $x + ['limite' => conseils_limites()[$x['id']] ?? null], conseils_actions()), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
+            out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => array_map(fn($x) => $x + ['limite' => conseils_limites()[$x['id']] ?? null], conseils_actions()), 'calendrier' => conseils_calendrier(), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
+        case 'semaine': // tout ce que l'écran « Cette semaine » ajoute aux conseils et aux contrats
+            out(['radar' => radar_list(), 'avis' => veille_list()['avis'], 'veille' => meta_get('veille_last_run'), 'cron' => meta_get('last_cron'),
+                'campagnes' => $db->query('SELECT * FROM campaigns ORDER BY sent_on DESC')->fetchAll()]);
         case 'campaigns_list':
             out($db->query('SELECT * FROM campaigns ORDER BY sent_on DESC, created_at DESC')->fetchAll());
         case 'campaign_save':
@@ -764,9 +768,9 @@ try {
             if ($num['reponses'] > $num['envoyes'] || $num['devis'] > $num['reponses'] || $num['contrats'] > $num['devis'])
                 throw new ApiError('Chaque étape doit être inférieure ou égale à la précédente (contactées ≥ réponses ≥ devis ≥ contrats).');
             $id = (string)($in['id'] ?? '');
-            $vals = [$aid, $date, ...array_values($num), mb_substr(trim((string)($in['note'] ?? '')), 0, 500)];
-            if ($id === '') { $id = uuid4(); $db->prepare('INSERT INTO campaigns(id, action_id, sent_on, envoyes, reponses, devis, contrats, note, created_at) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$id, ...$vals, now()]); }
-            else $db->prepare('UPDATE campaigns SET action_id = ?, sent_on = ?, envoyes = ?, reponses = ?, devis = ?, contrats = ?, note = ? WHERE id = ?')->execute([...$vals, $id]);
+            $vals = [$aid, $date, ...array_values($num), mb_substr(trim((string)($in['note'] ?? '')), 0, 500), (int)!empty($in['attente'])];
+            if ($id === '') { $id = uuid4(); $db->prepare('INSERT INTO campaigns(id, action_id, sent_on, envoyes, reponses, devis, contrats, note, attente, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')->execute([$id, ...$vals, now()]); }
+            else $db->prepare('UPDATE campaigns SET action_id = ?, sent_on = ?, envoyes = ?, reponses = ?, devis = ?, contrats = ?, note = ?, attente = ? WHERE id = ?')->execute([...$vals, $id]);
             out(['id' => $id]);
         case 'campaign_delete':
             $db->prepare('DELETE FROM campaigns WHERE id = ?')->execute([(string)($in['id'] ?? '')]); out(true);
@@ -775,6 +779,12 @@ try {
         // --- outils : tarifs minimum, veille des marchés publics, pyrotechnie
         case 'tarifs_get': out(['grille' => tarifs_grille(), 'coefs' => tarifs_coefs()]);
         case 'tarifs_coefs_save': out(tarifs_coefs_save($in));
+        // --- qui contacter (registres publics) ; les lectures longues rendent la session pour ne pas bloquer les autres onglets
+        case 'radar_list': out(radar_list((string)($in['groupe'] ?? ''), (string)($in['vue'] ?? 'pret')));
+        case 'radar_run': session_write_close(); radar_run(true); out(radar_list());
+        case 'radar_chercher': session_write_close(); out(radar_chercher(15));
+        case 'radar_save': session_write_close(); out(radar_save($in));
+        case 'radar_export': out(radar_export((string)($in['groupe'] ?? ''), !empty($in['refaire'])));
         case 'veille_list': out(veille_list());
         case 'veille_config_save': out(veille_config_save($in));
         case 'veille_run': out(veille_run(true) + veille_list());

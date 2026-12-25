@@ -59,7 +59,10 @@ Date : 5 décembre 2026. Version auditée : contrats v5 (chances de réussite, e
 
 ## Onglet Outils
 
-- **Veille des marchés publics** : seule connexion sortante de l'outil, vers l'API publique du BOAMP (lecture seule, aucune donnée envoyée hormis les mots-clés). Réservée à la session de gestion et à la tâche planifiée.
+- **Veille des marchés publics** : lecture de l'API publique du BOAMP (aucune donnée envoyée hormis les mots-clés). Réservée à la session de gestion et à la tâche planifiée.
+- **Qui contacter** (`lib/radar.php`) : lecture de registres publics (licences, entreprises, annuaire des mairies, agenda des fêtes), puis des pages contact et mentions légales des sites trouvés. Rien d'autre que le nom ou le numéro cherché n'est envoyé.
+  - Lecture d'un site : http ou https, port habituel, adresse IP publique seulement (contrôlée puis imposée à la connexion, à chaque redirection), 1,5 Mo et 8 s au plus. Les règles `robots.txt` du site sont respectées.
+  - Données personnelles : uniquement des adresses professionnelles publiées, avec leur page d'origine. Les structures opposées à la prospection au répertoire de l'État sont écartées. « Ne plus contacter » efface l'adresse ; tout est effacé 3 ans après le dernier fichier.
 - **Pyrotechnie** : le Cerfa est rempli dans le navigateur à partir du formulaire officiel stocké avec l'outil ; les dossiers restent dans la base, accessibles seulement depuis la gestion.
 
 ## Rejouer les tests

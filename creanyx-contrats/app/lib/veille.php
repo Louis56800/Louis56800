@@ -4,9 +4,13 @@
 declare(strict_types=1);
 
 const VEILLE_API = 'https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records';
+const VEILLE_UA = 'Mozilla/5.0 (compatible; lecture-donnees-publiques/1.0)';
 const VEILLE_MOTS = ["feu d'artifice", "feux d'artifice", 'pyrotechni', 'spectacle', 'son et lumière', 'arts de la rue',
     'déambulation', 'parade', 'carnaval', 'festivités', 'fête nationale', '14 juillet', 'animations de rue', 'animation de rue',
     'animations estivales', 'marché de noël', 'illuminations festives', 'costumes'];
+/** Départements suivis (choix de Louis, décembre 2026). Clé : numéro ; valeur : nom écrit dans les registres publics. */
+const VEILLE_DEPS = [28 => 'Eure-et-Loir', 45 => 'Loiret', 56 => 'Morbihan', 75 => 'Paris', 77 => 'Seine-et-Marne', 78 => 'Yvelines',
+    91 => 'Essonne', 92 => 'Hauts-de-Seine', 93 => 'Seine-Saint-Denis', 94 => 'Val-de-Marne', 95 => "Val-d'Oise"];
 const VEILLE_EXCLUS = ['artificiel', 'travaux', "maîtrise d'oeuvre", "maîtrise d'œuvre", 'maitrise d', 'salle de spectacle', 'construction',
     'rénovation', 'restructuration', 'nettoyage', 'formation', 'film d\'animation', 'suivi-animation', 'désamiantage'];
 
@@ -27,17 +31,8 @@ function veille_norm(string $s): string {
 
 function veille_config(): array {
     $c = json_decode((string)meta_get('veille_cfg'), true);
-    $cp = (string)(settings_data()['cp'] ?? '56800');
-    $def = ['actif' => true, 'departements' => [veille_dept_of($cp) ?: '56'], 'mots' => VEILLE_MOTS, 'exclus' => VEILLE_EXCLUS, 'email' => true];
+    $def = ['actif' => true, 'departements' => array_map('strval', array_keys(VEILLE_DEPS)), 'mots' => VEILLE_MOTS, 'exclus' => VEILLE_EXCLUS, 'email' => true];
     return is_array($c) ? $c + $def : $def;
-}
-
-function veille_dept_of(string $cp): string {
-    $cp = preg_replace('/\D/', '', $cp);
-    if (strlen($cp) !== 5) return '';
-    if (str_starts_with($cp, '97')) return substr($cp, 0, 3);
-    if (str_starts_with($cp, '20')) return (int)$cp < 20200 ? '2A' : '2B';
-    return (string)(int)substr($cp, 0, 2); // le BOAMP écrit « 6 » pour les Alpes-Maritimes
 }
 
 function veille_config_save(array $in): array {
@@ -50,6 +45,7 @@ function veille_config_save(array $in): array {
     $cfg = ['actif' => !empty($in['actif']), 'departements' => array_values(array_filter($deps)), 'mots' => $list($in['mots'] ?? [], 60),
         'exclus' => $list($in['exclus'] ?? [], 60), 'email' => !empty($in['email'])];
     if (!$cfg['mots']) throw new RuntimeException('Indiquez au moins un mot-clé.');
+    if (array_diff($cfg['departements'], veille_config()['departements'])) meta_set('veille_last_run', null); // nouveau département : on relit 45 jours
     meta_set('veille_cfg', json_encode($cfg, JSON_UNESCAPED_UNICODE));
     return $cfg;
 }
@@ -69,10 +65,10 @@ function veille_fragments(array $mots): array {
 function veille_http(string $url): ?array {
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => 'CREANYX-veille/1.0']);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => VEILLE_UA]);
         $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     } else {
-        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 30, 'header' => "User-Agent: CREANYX-veille/1.0\r\n"]]));
+        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 30, 'header' => "User-Agent: " . VEILLE_UA . "\r\n"]]));
         $code = $body === false ? 0 : 200;
     }
     if (!is_string($body) || $code !== 200) return null;

@@ -57,6 +57,8 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 
 - **Conseils du mois** (Accueil et **Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (38 types : mairies, collèges et lycées, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
   - Chaque conseil indique sa fiabilité : **sourcé** (texte officiel ou étude citée), **usage du secteur**, **estimation à confirmer**.
+  - **Cette semaine** (premier onglet) : clients de l'an dernier à rappeler, marchés publics qui se terminent, envois prévus au calendrier avec leur liste et leur date limite, structures prêtes à contacter. « C'est envoyé » note l'envoi ; les résultats se complètent plus tard dans Chances.
+  - **Qui contacter** : compagnies dont la licence se termine, est refusée ou en attente, nouveaux organisateurs, communes qui refont une fête. L'outil relit les registres publics, trouve l'adresse e-mail publiée par chaque structure, dit à quel point elle est sûre, puis prépare le message et le fichier pour CyberMailer (code dans `app/lib/radar.php`).
   - « Préparer le mailing et la relance » : texte du mailing et de la relance (J+N) prêts à copier dans votre outil d'envoi (Cybermailer), avec le lien d'un espace programmateur créé en un clic.
   - **Calendrier** sur 12 mois et fiches **Types de clients** (qui décide, budget, délai, temps forts, quoi proposer).
   - **Vos chiffres par type de client** : délai médian signature → représentation, hors contrats de dernière minute (indicatif : certaines mairies signent tard même quand elles décident tôt).
@@ -117,7 +119,7 @@ Prérequis : l'archive `creanyx-contrat.zip` et le **code d'installation** (four
 6. Sur l'iPad (s'il n'est pas sur le même compte iCloud) et sur le PC, connectez-vous puis allez dans **Réglages → Sécurité → Ajouter cet appareil**.
 7. Dans **Réglages**, vérifiez l'adresse de CREANYX et indiquez un **e-mail de notification**.
 8. **Réglages → E-mails et relances** : adresse @creanyx.fr et mot de passe de la boîte (serveur `smtp.hostinger.com`, port 465, SSL), puis « Envoyer un e-mail de test ».
-9. **Tâche planifiée** (pour les relances même sans ouvrir l'outil) : hPanel → Avancé → **Tâches Cron** → toutes les heures, avec la commande affichée dans Réglages (`/usr/bin/php …/contrat/cron.php`, ou `wget` sur l'adresse secrète).
+9. **Tâche planifiée** (relances, marchés publics, structures à contacter et leurs adresses) : hPanel → Avancé → **Tâches Cron** → type **Personnalisé**, toutes les heures, avec la commande affichée dans Réglages (`/usr/bin/php …/contrat/cron.php`, ou `wget` sur l'adresse secrète). Le type « PHP » ajoute lui-même `/usr/bin/php` et le dossier du compte : la commande complète y serait fausse.
 10. **Réglages → Agenda** : « S'abonner sur cet appareil » sur l'iPhone.
 
 WordPress n'est pas modifié : un dossier réel dans `public_html` est servi directement, avant WordPress.
@@ -178,6 +180,7 @@ app/                        → devient public_html/contrat
   lib/vault.php             coffre-fort : types de documents, échéances, partage
   lib/tarifs.php            TARIFS MINIMUM (grille IDCC 3090 annexe 4, à mettre à jour chaque année)
   lib/veille.php            veille des marchés publics (BOAMP)
+  lib/radar.php             QUI CONTACTER : registres publics, recherche des adresses, messages et fichier pour CyberMailer
   lib/pyro.php              dossiers de tir pyrotechnique : échéancier, alertes
   assets/js/outils.js       onglet Outils (tarifs, marchés, pyrotechnie, remplissage du Cerfa)
   assets/cerfa/             Cerfa 14098*02 officiel (formulaire remplissable)
@@ -194,6 +197,7 @@ tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans nav
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)
+tests/e2e-radar.mjs         test de « Qui contacter » et « Cette semaine » (faux registres, faux sites)
 tests/pentest.mjs           test d'intrusion (69 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
@@ -205,6 +209,10 @@ Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract
 ## Mettre à jour la base de conseils
 
 Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
+
+### Calendrier d'envoi
+
+`conseils_calendrier()` dans `app/lib/conseils.php` : quoi envoyer, à qui, quand (étapes de l'onglet « Cette semaine »). Les listes correspondantes sont fabriquées par `prospection/plan_envoi.sh` et rangées dans le Drive privé ; à refaire avant chaque semestre, en mettant à jour le nombre de contacts de chaque étape.
 
 ### Dates limites
 

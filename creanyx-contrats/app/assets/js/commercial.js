@@ -1,8 +1,8 @@
-// Outils commerciaux : calendrier de conseils, mailings, espaces programmateurs, demandes reçues,
+// Outils commerciaux : qui contacter cette semaine, calendrier de conseils, mailings, espaces programmateurs, demandes reçues,
 // prestations importées du site et coffre-fort administratif.
 
 import { api } from './store.js?v=dev';
-import { esc, euros, dateCourte, capitalize, MOIS } from './util.js?v=dev';
+import { esc, euros, dateCourte, capitalize, parseISO, todayISO, MOIS } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 
 const app = () => document.getElementById('app');
@@ -165,30 +165,246 @@ function toRecontact(contracts, requests, computeDates) {
   return out.sort((a, b) => a.anniv - b.anniv);
 }
 
-// ------------------------------------------------------------ vue d'ensemble : conseils du mois
+// ------------------------------------------------------------ cette semaine : quoi envoyer, à qui, quand
 
-export async function adviceBoxHTML() {
+const nb = (n) => Number(n || 0).toLocaleString('fr-FR');
+/** Première année du calendrier d'envoi : aucune étape n'est « en retard » avant. */
+const CALENDRIER_DEPUIS = 2027;
+
+/**
+ * Calendrier d'envoi daté. Une étape en retard reste affichée jusqu'à la date limite du conseil ou, s'il n'en a pas, pendant un mois.
+ * Elle est faite quand un envoi de la même liste (ou du même conseil, s'il a été noté à la main) a eu lieu, au plus tôt 100 jours avant.
+ */
+export function etapes(A, campagnes, now = new Date()) {
+  const listeDe = (c) => /^\d{4}-\d\d-\d\d – (.+)$/.exec(c.note || '')?.[1];
+  const toutes = A.calendrier.map((e) => {
+    const a = A.actions.find((x) => x.id === e.action); const L = a.limite;
+    for (let y = Math.max(now.getFullYear() - 1, CALENDRIER_DEPUIS); ; y += 1) {
+      const du = parseISO(`${y}-${e.du}`); const au = parseISO(`${y}-${e.au}`);
+      const limite = L?.m ? new Date(L.m < du.getMonth() + 1 ? y + 1 : y, L.m - 1, L.j, 12) : new Date(+au + 30 * DAY);
+      const fin = limite > au ? limite : au;
+      if (fin >= now - DAY / 2) {
+        const fait = campagnes.find((c) => c.action_id === e.action && (listeDe(c) ?? e.liste) === e.liste && parseISO(c.sent_on) > du - 100 * DAY && parseISO(c.sent_on) <= fin);
+        return { ...e, a, du, au, fin, fait, fichier: `${y}-${e.du} – ${e.liste}` };
+      }
+    }
+  }).sort((x, y) => x.du - y.du);
+  const cours = toutes.filter((e) => !e.fait && e.du - now < 3 * DAY);
+  return {
+    toutes, suite: toutes.filter((e) => !e.fait && e.du - now >= 3 * DAY),
+    // Parcs, campings et comités sont prévus deux fois par an : une seule fois à l'écran.
+    cours: cours.filter((e) => !cours.some((o) => o.liste === e.liste && o.du > e.du)),
+  };
+}
+
+/** Marchés publics encore ouverts, à décider dans les trois semaines. */
+const marchesOuverts = (avis) => avis.filter((a) => a.status !== 'ignore' && a.date_limite).map((a) => ({ ...a, j: daysLeft(new Date(a.date_limite)) }))
+  .filter((a) => a.j >= 0 && a.j <= 21).sort((x, y) => x.j - y.j);
+const groupesPrets = (R) => Object.entries(R.groupes).map(([k, g]) => ({ ...g, k, ...(R.n[k]?.pret || { n: 0 }) })).filter((g) => g.n);
+const prete = (n) => `${nb(n)} ${n > 1 ? 'adresses prêtes' : 'adresse prête'}`;
+const jours = (n) => (n <= 0 ? 'aujourd\'hui' : `dans ${n} jour${n > 1 ? 's' : ''}`);
+
+/** Encadré de la vue d'ensemble. `dash` : promesse des contrats, déjà demandés par la page. */
+export async function adviceBoxHTML(dash, computeDates) {
   try {
-    const A = await advice();
-    const m = new Date().getMonth() + 1;
-    const acts = A.actions.filter((a) => a.mois.includes(m));
-    if (!acts.length) return '';
-    return `<section class="panel" style="margin-bottom:16px"><h2>💡 Conseils de ${MOIS[m - 1]}</h2><div class="rows">
-      ${acts.slice(0, 6).map((a) => { const d = limitDate(a, m); return `<a href="#/commercial/mois/${a.id}"><span class="grow"><b>${esc(a.titre)}</b><br><span class="note">${d ? `⏰ avant le ${fmtShort(d)} · ` : ''}${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(' · ')}</span></span>${chanceBadge(A.chances?.actions?.[a.id])}</a>`; }).join('')}
-      </div>${acts.length > 6 ? `<p class="note"><a href="#/commercial">+ ${acts.length - 6} autre(s) conseil(s)</a></p>` : ''}</section>`;
+    const [A, W, D] = await Promise.all([advice(), api('semaine'), dash]);
+    const { cours, suite } = etapes(A, W.campagnes);
+    const L = [
+      ...toRecontact(D.contracts, D.requests, computeDates).map((r) => [`#/c/${r.c.id}`, r.c.data.org.nom, `Client de l'an dernier, date anniversaire le ${fmtShort(r.anniv)}`]),
+      ...marchesOuverts(W.avis).map((a) => ['#/outils/marches', a.objet, `Marché public, réponse ${jours(a.j)}`]),
+      ...cours.map((e) => ['#/commercial/semaine', e.liste, `${nb(e.n)} contacts${e.a.limite?.m ? `, avant le ${fmtShort(e.fin)}` : ''}`]),
+      ...groupesPrets(W.radar).map((g) => [`#/commercial/contacts/${g.k}`, g.titre, prete(g.n)]),
+    ];
+    const s = suite[0];
+    return `<section class="panel" style="margin-bottom:16px"><h2>Qui contacter cette semaine</h2><div class="rows">
+      ${L.slice(0, 6).map(([h, t, d]) => `<a href="${h}"><span class="grow"><b>${esc(t)}</b><br><span class="note">${esc(d)}</span></span></a>`).join('')}
+      ${s ? `<a href="#/commercial/semaine"><span class="grow">Prochain envoi : ${esc(s.liste)}<br><span class="note">${nb(s.n)} contacts, à partir du ${fmtLong(s.du)}</span></span></a>` : ''}
+      </div>${L.length > 6 ? `<p class="note"><a href="#/commercial/semaine">Voir les ${L.length - 6} autres</a></p>` : ''}</section>`;
   } catch { return ''; }
 }
 
+async function tabSemaine(box, ctx) {
+  const [A, W, O, S, D] = await Promise.all([advice(), api('semaine'), api('offers_list'), api('showcases_list'), api('overview')]);
+  const now = new Date();
+  const { cours, suite, toutes } = etapes(A, W.campagnes, now);
+  const clients = toRecontact(D.contracts, D.requests, ctx.computeDates); const marches = marchesOuverts(W.avis);
+  const E = W.radar.etat; const lu = (t) => (t ? fmtDT(t) : 'jamais');
+  const periode = (e) => (e.au >= now - DAY / 2 ? ['envoye', `Du ${fmtShort(e.du)} au ${fmtShort(e.au)}`] : ['a_renvoyer', `En retard${e.a.limite?.m ? `, encore utile jusqu'au ${fmtShort(e.fin)}` : ''}`]);
+  const cible = (e) => e.note || e.a.segments.map((s) => A.segments[s]?.label || s).join(', ');
+  const ligne = (e) => `<div class="r"><span class="when">${fmtShort(e.du)}</span><span class="grow">${esc(e.liste)}<br><span class="note">${nb(e.n)} contacts · ${esc(e.a.titre)}</span></span>${e.fait ? '<span class="badge signe">Envoyé</span>' : ''}</div>`;
+  const carte = (e) => { const [cl, t] = periode(e); return `<section class="card"><div class="card-body">
+      <h3 class="sub">${esc(e.liste)} <span class="badge ${cl}">${t}</span></h3>
+      <dl class="kv"><dt>À qui</dt><dd><b>${nb(e.n)} contacts.</b> ${esc(cible(e))}</dd>
+        <dt>Message</dt><dd>${esc(fill(e.a.objet, { annee: eventYear(e.a, moisDe(e, now)) }))}</dd>
+        <dt>Pourquoi maintenant</dt><dd>${esc(e.a.pourquoi)}</dd>
+        ${e.a.limite?.m ? `<dt>Dernier jour utile</dt><dd>${fmtLong(e.fin)}</dd>` : ''}
+        <dt>Fichier à importer</dt><dd>« ${esc(e.fichier)} », dans votre Drive</dd></dl>
+      <div class="row"><button class="btn primary" data-prep="${toutes.indexOf(e)}">Préparer l'envoi</button><button class="btn" data-fait="${toutes.indexOf(e)}">C'est envoyé</button></div></div></section>`; };
+  const carteGroupe = (g) => `<section class="card"><div class="card-body">
+      <h3 class="sub">${esc(g.titre)} <span class="badge signe">${prete(g.n)}</span></h3>
+      <dl class="kv"><dt>Message</dt><dd>${esc(g.objet)}</dd><dt>Pourquoi maintenant</dt><dd>${esc(g.pourquoi)}</dd>
+        ${g.prochaine ? `<dt>Première échéance</dt><dd>${fmtLong(parseISO(g.prochaine))}</dd>` : ''}</dl>
+      <div class="row"><a class="btn primary" href="#/commercial/contacts/${g.k}">Voir et préparer l'envoi</a></div></div></section>`;
+  const attente = W.campagnes.filter((c) => +c.attente && now - parseISO(c.sent_on) > 14 * DAY);
+  box.innerHTML = `
+    ${cronRetard(W.cron) ? `<div class="alert warn">${CRON_ALERTE} <a href="#/parametres">Ouvrir les réglages</a></div>` : ''}
+    <div class="dash"><div>
+      ${clients.length || marches.length ? `<section class="panel" style="margin-bottom:16px"><h2>À traiter en premier</h2><div class="rows">
+        ${clients.map((r) => `<a href="#/c/${r.c.id}"><span class="when">${fmtShort(r.anniv)}</span><span class="grow"><b>${esc(r.c.data.org.nom)}</b><br><span class="note">Client de l'an dernier (${esc(r.c.data.presta?.titre || '')}) : appelez-le avant qu'il choisisse un autre spectacle.</span></span></a>`).join('')}
+        ${marches.map((a) => `<a href="#/outils/marches"><span class="when">${jours(a.j)}</span><span class="grow"><b>${esc(a.objet)}</b><br><span class="note">Marché public · ${esc(a.acheteur)}</span></span></a>`).join('')}</div></section>` : ''}
+      ${cours.map(carte).join('')}${groupesPrets(W.radar).map(carteGroupe).join('')}
+      ${cours.length || groupesPrets(W.radar).length ? '' : '<div class="empty">Aucun envoi prévu cette semaine. Profitez-en pour rappeler les personnes qui ont répondu.</div>'}
+    </div><div>
+      <section class="panel"><h2>Prochains envois</h2><div class="rows">${suite.slice(0, 4).map(ligne).join('')}</div>
+        <details><summary class="note">Voir les ${toutes.length} envois de l'année</summary><div class="rows">${toutes.map(ligne).join('')}</div></details></section>
+      ${attente.length ? `<section class="panel" style="margin-top:16px"><h2>Résultats à noter</h2><div class="rows">${attente.map((c) => `<a href="#/commercial/chances"><span class="when">${fmtShort(parseISO(c.sent_on))}</span>
+        <span class="grow">${esc(c.note || A.actions.find((a) => a.id === c.action_id)?.titre || '')}<br><span class="note">${nb(c.envoyes)} contacts : combien de réponses, de devis, de contrats ?</span></span></a>`).join('')}</div></section>` : ''}
+      <section class="panel" style="margin-top:16px"><h2>D'où viennent ces conseils</h2>
+        <p class="note">${cronRetard(W.cron) ? '' : 'Tout se met à jour seul. '}Registre des licences : chaque jour (dernière lecture : ${lu(E.compagnies.ok)}). Fêtes des communes : chaque semaine (${lu(E.fetes.ok)}). Marchés publics : chaque jour (${lu(W.veille)}). Adresses e-mail : chaque heure.</p>
+        ${[E.compagnies, E.fetes].filter((x) => x.erreur).map((x) => `<div class="alert warn">${esc(x.erreur)}</div>`).join('')}
+        <a class="btn small" href="#/commercial/contacts">Voir toutes les structures suivies</a></section>
+    </div></div>`;
+  box.querySelectorAll('[data-prep]').forEach((b) => { b.onclick = () => { const e = toutes[b.dataset.prep]; mailingDialog(e.a, A, O.offers, S, moisDe(e, now), ctx, null, e.fichier); }; });
+  box.querySelectorAll('[data-fait]').forEach((b) => { b.onclick = () => envoiDialog(toutes[b.dataset.fait], () => tabSemaine(box, ctx)); });
+}
+/** Mois à retenir pour les dates d'un message : celui de l'envoi prévu ou, si l'étape a commencé, le mois en cours. */
+const moisDe = (e, now) => (e.du > now ? e.du : now).getMonth() + 1;
+
+function envoiDialog(e, done) {
+  modal(`<h3>Noter l'envoi : ${esc(e.liste)}</h3><p class="note">L'étape sera marquée comme faite. Vous noterez les réponses, les devis et les contrats plus tard, dans l'onglet Chances.</p>
+    <form><div class="grid"><label class="f">Date du premier envoi<input type="date" name="sent_on" required value="${todayISO()}"></label>
+      <label class="f">Contacts<input type="number" name="envoyes" min="1" max="100000" required value="${e.n}"></label></div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`, (m, close) => {
+    m.querySelector('form').onsubmit = async (ev) => {
+      ev.preventDefault();
+      try { await api('campaign_save', { ...Object.fromEntries(new FormData(ev.target)), action_id: e.action, note: e.fichier, attente: 1 }); close(); toast('Envoi noté'); done(); } catch (err) { toast(err.message); }
+    };
+  });
+}
+
+// ------------------------------------------------------------ qui contacter : structures trouvées dans les registres publics
+
+const VUES = { pret: 'Prêtes', verifier: 'À vérifier', sans: 'Sans adresse', attente: 'Recherche à venir', prepare: 'Déjà préparées', ignore: 'À ne pas contacter' };
+const PREUVES = { siren: 'Adresse certaine : le site affiche leur numéro SIREN', nom_ville: 'Adresse très probable : nom, activité et ville sur le site', nom: 'À vérifier : seul le nom correspond',
+  officiel: 'Adresse de l\'annuaire officiel des mairies', annonce: 'Adresse publiée dans l\'annonce de la fête', saisie: 'Adresse vérifiée par vous' };
+const RAISONS = { vous: 'Vous avez choisi de ne plus lui écrire', fermee: 'Structure fermée' };
+const lien = (u, t) => (/^https?:\/\//.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '');
+
+async function tabContacts(box, k, ctx) {
+  let vue = 'pret'; let R = await api('radar_list', { groupe: k || '', vue });
+  const total = (g) => Object.values(R.n[g] || {}).reduce((a, x) => a + x.n, 0);
+  const n = (g, v) => R.n[g]?.[v]?.n || 0;
+  const reste = () => Object.keys(R.groupes).reduce((a, g) => a + n(g, 'attente'), 0);
+  const recharge = async () => { R = await api('radar_list', { groupe: k || '', vue }); render(); };
+  const agir = async (body, msg) => { try { await api('radar_save', body); toast(msg); await recharge(); return true; } catch (e) { toast(e.message); return false; } };
+
+  const ligne = (r) => {
+    const b = (act, t) => `<button class="btn small" data-act="${act}" data-id="${esc(r.id)}">${t}</button>`;
+    const web = lien(`https://www.google.com/search?q=${encodeURIComponent(`${r.nom} ${r.ville} contact`)}`, 'Chercher sur Internet');
+    const acts = { pret: b('corriger', 'Corriger') + b('ignore', 'Ne plus contacter'), verifier: b('confirme', 'C\'est la bonne') + b('corriger', 'Corriger') + b('ignore', 'Ne plus contacter'),
+      sans: b('corriger', 'Ajouter l\'adresse') + b('ignore', 'Ne plus contacter'), prepare: b('a_ecrire', 'Remettre dans la liste') + b('ignore', 'Ne plus contacter'), ignore: r.info.raison === 'vous' ? b('a_ecrire', 'Remettre dans la liste') : '' };
+    acts.attente = acts.sans;
+    return `<div class="r arow"><span class="grow"><b>${esc(r.nom)}</b> <span class="note">${esc([r.cp, r.ville].filter(Boolean).join(' '))}</span><br>${esc(r.phrase)}
+      <br><span class="note">${r.email ? `<b>${esc(r.email)}</b> · ${PREUVES[r.preuve] || ''}. ${lien(r.source || r.site, 'Voir la page')}` : ''}
+      ${vue === 'ignore' ? RAISONS[r.info.raison] || 'Refuse la prospection : la loi interdit de lui écrire' : ''}${vue === 'prepare' ? `Fichier préparé le ${fmtD(r.prepare_at)}` : ''}
+      ${['sans', 'attente', 'verifier'].includes(vue) ? [r.info.adresse, r.info.tel, web].filter(Boolean).map((x) => (x === web ? x : esc(x))).join(' · ') : ''}</span></span><span class="row acts" style="flex-wrap:wrap">${acts[vue]}</span></div>`;
+  };
+  const render = () => {
+    const g = R.groupes[k];
+    const barre = `<div class="row" style="margin-bottom:12px"><span class="note" id="rEtat" role="status">${reste() ? `${nb(reste())} structures attendent la recherche de leur adresse.` : 'Toutes les adresses ont été cherchées.'}</span><span class="spacer"></span>
+      ${reste() ? '<button class="btn small" id="rCherche">Chercher maintenant</button>' : ''}<button class="btn small" id="rMaj">Relire les registres</button></div>`;
+    box.innerHTML = g ? `<p><a href="#/commercial/contacts">‹ Tous les groupes</a></p><h2 style="margin:0 0 6px">${esc(g.titre)}</h2><p class="note">${esc(g.pourquoi)}</p>
+      <div class="row" style="margin:12px 0"><button class="btn primary" id="rPrep" ${n(k, 'pret') || n(k, 'prepare') ? '' : 'disabled'}>Préparer l'envoi (${nb(n(k, 'pret'))})</button></div>
+      <div class="row" style="margin-bottom:12px">${Object.entries(VUES).map(([v, t]) => `<button class="btn small ${v === vue ? 'primary' : ''}" data-vue="${v}" aria-pressed="${v === vue}">${t} (${nb(n(k, v))})</button>`).join('')}</div>
+      ${R.lignes.length ? `<section class="panel"><div class="rows">${R.lignes.map(ligne).join('')}</div>${n(k, vue) > R.lignes.length ? `<p class="note">Les ${R.lignes.length} plus urgentes sur ${nb(n(k, vue))}.</p>` : ''}</section>` : '<div class="empty">Personne dans cette liste.</div>'}`
+      : `${barre}${Object.entries(R.groupes).map(([id, x]) => `<section class="card"><div class="card-body"><h3 class="sub">${esc(x.titre)}</h3><p class="note">${esc(x.pourquoi)}</p>
+        <div class="row"><b>${prete(n(id, 'pret'))}</b><span class="note">${['verifier', 'sans', 'attente', 'prepare'].filter((v) => n(id, v)).map((v) => `${VUES[v]} : ${nb(n(id, v))}`).join(' · ')}</span><span class="spacer"></span>
+        ${total(id) ? `<a class="btn" href="#/commercial/contacts/${id}">Ouvrir la liste (${nb(total(id))})</a>` : '<span class="note">Personne pour l\'instant</span>'}</div></div></section>`).join('')}`;
+    box.querySelectorAll('[data-vue]').forEach((b) => { b.onclick = () => { vue = b.dataset.vue; recharge(); }; });
+    box.querySelectorAll('[data-act]').forEach((b) => { b.onclick = async () => {
+      const { id, act } = b.dataset; const r = R.lignes.find((x) => x.id === id);
+      if (act === 'corriger') adresseDialog(r, agir);
+      else if (act === 'confirme') agir({ id, confirme: 1 }, 'Adresse confirmée');
+      else if (act === 'a_ecrire') agir({ id, etat: act }, 'Remise dans la liste');
+      else if (await confirmBox(`Ne plus contacter ${esc(r.nom)} ? Son adresse sera effacée.`, 'Ne plus contacter')) agir({ id, etat: act }, 'Ne sera plus conseillée');
+    }; });
+    box.querySelector('#rPrep')?.addEventListener('click', () => radarDialog(k, g, R, n(k, 'pret'), vue === 'pret' ? R.lignes[0] : null, ctx, recharge));
+    const long = (sel, f) => { const b = box.querySelector(sel); if (b) b.onclick = async () => {
+      box.querySelectorAll('#rCherche, #rMaj').forEach((x) => { x.disabled = true; });
+      try { await f(box.querySelector('#rEtat')); } catch (e) { toast(e.message); }
+      if (b.isConnected) recharge();
+    }; };
+    long('#rMaj', async (t) => { t.textContent = 'Lecture des registres publics en cours : gardez cette page ouverte…'; const E = (await api('radar_run')).etat; const x = [E.compagnies, E.fetes].find((y) => y.erreur); toast(x ? x.erreur : 'Registres relus'); });
+    long('#rCherche', async (t) => {
+      for (let vus = 0, ok = 0; t.isConnected;) { // s'arrête si l'on quitte la page ; reprend où elle en était
+        t.textContent = vus ? `${nb(vus)} structures cherchées, ${nb(ok)} adresses trouvées. Gardez cette page ouverte…` : 'Recherche en cours : gardez cette page ouverte…';
+        const x = await api('radar_chercher'); vus += x.cherches; ok += x.trouves;
+        if (!x.reste || !x.cherches) { toast(`${plural(ok, 'adresse')} trouvée${ok > 1 ? 's' : ''}`); return; }
+      }
+    });
+  };
+  render();
+}
+
+function adresseDialog(r, agir) {
+  modal(`<h3>${esc(r.nom)}</h3><form><label class="f">Adresse e-mail, ou site Internet de la structure<input name="v" required autocapitalize="off" autocomplete="off" value="${esc(r.email || '')}" placeholder="contact@… ou www…">
+      <span class="hint">Avec un site, l'outil lit la page de contact et retient l'adresse qui y est publiée.</span></label>
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div></form>`, (m, close) => {
+    m.querySelector('input').focus();
+    m.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault(); const v = e.target.v.value.trim(); const b = e.submitter; b.disabled = true;
+      if (await agir({ id: r.id, [v.includes('@') ? 'email' : 'site']: v }, 'Adresse enregistrée')) close(); else b.disabled = false;
+    };
+  });
+}
+
+/** Message, relance et fichier d'un groupe. Le fichier porte une phrase personnelle par structure, dans la colonne « phrase ». */
+function radarDialog(k, g, R, n, exemple, ctx, done) {
+  const t = (s) => fill(s, { signature: signature(ctx.settings) });
+  modal(`<h3>${esc(g.titre)}</h3>
+    <div class="mail-box"><h3 class="sub">1. Fichier à importer dans CyberMailer</h3>
+      <div class="row">${n ? `<button class="btn primary" id="rFic">Télécharger le fichier (${plural(n, 'adresse')})</button>` : ''}${R.n[k]?.prepare ? '<button class="btn" id="rRefaire">Reprendre le dernier fichier</button>' : ''}</div>
+      <p class="note">${IMPORT({ phrase: 'Nom', entreprise: 'Entreprise' })} La colonne « phrase » est propre à chaque structure : c'est elle qui personnalise le message. Une fois le fichier téléchargé, ces structures passent dans « Déjà préparées ».</p></div>
+    ${boiteMessage('2. Message', 'g', t(g.objet), t(g.corps))}
+    ${exemple ? `<details><summary class="note">Ce que recevra ${esc(exemple.nom)}</summary><textarea readonly rows="12" aria-label="Exemple de message">${esc(t(g.corps).replaceAll('{{nom}}', () => exemple.phrase))}</textarea></details>` : ''}
+    ${boiteMessage(`3. Relance, ${g.relance.jours} jours plus tard, aux structures sans réponse`, 'q', t(g.relance.objet), t(g.relance.corps))}
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-close>Fermer</button></div>`, (m, close) => {
+    m.classList.add('wide'); brancheCopie(m);
+    const fichier = async (refaire) => {
+      try {
+        const f = await api('radar_export', { groupe: k, refaire }); const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([f.csv], { type: 'text/csv;charset=utf-8' })); a.download = f.nom; a.click();
+        toast(`${plural(f.n, 'adresse')} dans le fichier`); done(); if (!refaire) m.querySelector('#rFic').disabled = true;
+      } catch (e) { toast(e.message); }
+    };
+    m.querySelector('#rFic')?.addEventListener('click', () => fichier(false));
+    m.querySelector('#rRefaire')?.addEventListener('click', () => fichier(true));
+  });
+}
+
+/** Colonnes du fichier → champs demandés par CyberMailer à l'import. */
+const IMPORT = (cols) => `À l'import : ${Object.entries({ email: 'E-mail', ...cols }).map(([c, v]) => `colonne <b>${c}</b> → ${v}`).join(', ')}.`;
+const boiteMessage = (titre, id, objet, corps) => `<div class="mail-box"><h3 class="sub">${titre}</h3>
+      <label class="f">Objet<div class="linkbox"><input id="${id}Obj" value="${esc(objet)}"><button class="btn small" data-cp="${id}Obj">Copier</button></div></label>
+      <label class="f">Message<textarea id="${id}Body" rows="12">${esc(corps)}</textarea></label><button class="btn small" data-cp="${id}Body">Copier le message</button></div>`;
+const brancheCopie = (m) => m.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => copyText(m.querySelector(`#${b.dataset.cp}`).value)));
+
+/** La tâche automatique passe chaque heure ; sans elle, rien ne se met à jour. */
+export const cronRetard = (last) => !last || Date.now() - new Date(last) > 3 * 36e5;
+export const CRON_ALERTE = 'La tâche automatique de l\'hébergement ne tourne pas : marchés publics, registres et adresses ne se mettent plus à jour seuls.';
+
 // ------------------------------------------------------------ page Commercial
 
-const TABS = { mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
+const TABS = { semaine: 'Cette semaine', contacts: 'Qui contacter', mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
 
 export async function viewCommercial(sub, arg, ctx) {
-  const tab = TABS[sub] ? sub : 'mois';
+  const tab = TABS[sub] ? sub : 'semaine';
   app().innerHTML = `<div class="toolbar"><h1 style="margin:0;flex:1">Commercial</h1></div>
     <nav class="tabs">${Object.entries(TABS).map(([k, v]) => `<a href="#/commercial/${k}" class="${k === tab ? 'active' : ''}">${v}</a>`).join('')}</nav>
     <div id="tab"><p class="note">Chargement…</p></div>`;
   const box = app().querySelector('#tab');
+  if (tab === 'semaine') return tabSemaine(box, ctx);
+  if (tab === 'contacts') return tabContacts(box, arg, ctx);
   if (tab === 'mois') return tabMonth(box, arg, ctx);
   if (tab === 'calendrier') return tabCalendar(box, ctx);
   if (tab === 'clients') return tabSegments(box);
@@ -258,7 +474,7 @@ function showcaseTitle(a, annee) {
   return `${t} – nos propositions`;
 }
 
-function mailingDialog(a, A, offers, S, month, ctx, onChange) {
+function mailingDialog(a, A, offers, S, month, ctx, onChange, fichier) {
   if (!a) return;
   const annee = eventYear(a, month);
   let sc = S.find((s) => s.advice_id === a.id && !s.revoked);
@@ -266,7 +482,8 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange) {
   const vars = () => ({ annee, signature: signature(ctx.settings), lien: sc ? sc.url : '[lien de votre espace programmateur]' });
   const relDate = new Date(Date.now() + (a.relance?.jours || 10) * DAY);
   modal(`<h3>${esc(a.titre)}</h3>
-    <p class="note">Destinataires : ${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(', ')}. Copiez le texte dans Cybermailer ; vous pouvez le modifier ici avant de copier.</p>
+    <p class="note">Destinataires : ${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(', ')}. Copiez le texte dans CyberMailer ; vous pouvez le modifier ici avant de copier.
+      <br>${fichier ? `Fichier : « ${esc(fichier)} », dans votre Drive. ` : ''}${IMPORT({ salutation: 'Prénom', company: 'Entreprise' })} Chacun est alors salué par son nom ou sa fonction : « Madame la Maire, ».</p>
     <div class="mail-box"><h3 class="sub">1. Espace programmateur (lien inclus dans le mailing)</h3><div id="scBox"></div></div>
     <div class="mail-box"><h3 class="sub">2. Mailing</h3>
       <label class="f">Objet<div class="linkbox"><input id="mObj"><button class="btn small" data-cp="mObj">Copier</button></div></label>
@@ -279,8 +496,9 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange) {
     m.classList.add('wide');
     const setTexts = () => {
       const v = vars();
-      m.querySelector('#mObj').value = fill(a.objet, v); m.querySelector('#mBody').value = fill(a.corps, v);
-      m.querySelector('#rObj').value = fill(a.relance?.objet, v); m.querySelector('#rBody').value = fill(a.relance?.corps, v);
+      const corps = (t) => fill(t, v).replace(/^Bonjour,/, '{{prenom|Bonjour}},'); // variable de CyberMailer
+      m.querySelector('#mObj').value = fill(a.objet, v); m.querySelector('#mBody').value = corps(a.corps);
+      m.querySelector('#rObj').value = fill(a.relance?.objet, v); m.querySelector('#rBody').value = corps(a.relance?.corps);
     };
     const drawSc = () => {
       const box = m.querySelector('#scBox');
@@ -318,7 +536,7 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange) {
       };
     };
     drawSc(); setTexts();
-    m.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => copyText(m.querySelector(`#${b.dataset.cp}`).value)));
+    brancheCopie(m);
   });
 }
 
@@ -377,15 +595,15 @@ async function tabChances(box) {
         <label class="f" style="margin:0">Structures contactées par mailing <input id="chN" type="number" min="1" max="99999" value="${n}" style="width:110px"></label>
         <span class="spacer"></span>
         <label class="f" style="margin:0">Trier par <select id="chSort"><option value="chance" ${sort === 'chance' ? 'selected' : ''}>chances de réussite</option><option value="ca" ${sort === 'ca' ? 'selected' : ''}>chiffre d'affaires espéré</option></select></label></div>
-      <table class="plain chances"><tr><th>Conseil</th><th>Mois</th><th class="n">Au moins 1 contrat</th><th class="n">Par structure</th><th class="n">CA espéré</th><th>Données</th></tr>
+      <div style="overflow-x:auto"><table class="plain chances"><tr><th>Conseil</th><th>Mois</th><th class="n">Au moins 1 contrat</th><th class="n">Par structure</th><th class="n">CA espéré</th><th>Données</th></tr>
         ${rows.map(({ a, c, x, ca }) => `<tr><td><a href="#/commercial/mois/${a.id}">${esc(a.titre)}</a></td><td class="note">${a.mois.map((m) => MOIS[m - 1].slice(0, 4)).join(', ')}</td>
           <td class="n"><span class="badge chance ${niveau(x)}">${pct(x)}</span></td><td class="n">${pct(c.p, 2)}</td><td class="n">${euros(Math.round(ca))}</td>
-          <td class="note">${c.obs ? `vos résultats (${c.obs.envoyes} envois)` : 'modèle'}</td></tr>`).join('')}</table>
+          <td class="note">${c.obs ? `vos résultats (${c.obs.envoyes} envois)` : 'modèle'}</td></tr>`).join('')}</table></div>
 
       <section class="panel" style="margin-top:16px"><h2>Vos résultats de mailing</h2>
-        <p class="note">Après chaque campagne Cybermailer, notez combien de structures vous avez contactées, combien ont répondu, demandé un devis et signé. Les chances se recalent automatiquement : plus vous avez de données, moins le modèle pèse.
+        <p class="note">Après chaque campagne CyberMailer, notez combien de structures vous avez contactées, combien ont répondu, demandé un devis et signé. Les chances se recalent automatiquement : plus vous avez de données, moins le modèle pèse.
           ${cal.length ? `<br>Recalage global d'après vos campagnes : ${cal.map(([k, v]) => `${esc(ETAPES[k])} ×${String(v).replace('.', ',')}`).join(' · ')}.` : ''}</p>
-        <form id="cpForm" class="grid2">
+        <form id="cpForm" class="grid2"><input type="hidden" name="id">
           <label class="f">Conseil<select name="action_id" required><option value="">—</option>${A.actions.map((a) => `<option value="${esc(a.id)}">${esc(a.titre)}</option>`).join('')}</select></label>
           <label class="f">Date d'envoi<input type="date" name="sent_on" required value="${new Date().toISOString().slice(0, 10)}"></label>
           <label class="f">Structures contactées<input type="number" name="envoyes" min="1" required></label>
@@ -394,10 +612,10 @@ async function tabChances(box) {
           <label class="f">Contrats signés<input type="number" name="contrats" min="0" value="0"></label>
           <label class="f" style="grid-column:1/-1">Note (facultatif)<input name="note" maxlength="500"></label>
           <div><button class="btn primary small">Enregistrer la campagne</button></div></form>
-        ${C.length ? `<table class="plain"><tr><th>Date</th><th>Conseil</th><th class="n">Contactés</th><th class="n">Réponses</th><th class="n">Devis</th><th class="n">Contrats</th><th></th></tr>
+        ${C.length ? `<div style="overflow-x:auto"><table class="plain"><tr><th>Date</th><th>Conseil</th><th class="n">Contactés</th><th class="n">Réponses</th><th class="n">Devis</th><th class="n">Contrats</th><th></th></tr>
           ${C.map((r) => `<tr><td>${dateCourte(new Date(`${r.sent_on}T12:00:00`))}</td><td>${esc(titre[r.action_id] || r.action_id)}${r.note ? `<br><span class="note">${esc(r.note)}</span>` : ''}</td>
-            <td class="n">${r.envoyes}</td><td class="n">${r.reponses}</td><td class="n">${r.devis}</td><td class="n">${r.contrats}</td>
-            <td><button class="btn small" data-cpdel="${esc(r.id)}" aria-label="Supprimer">✕</button></td></tr>`).join('')}</table>` : '<p class="note">Aucune campagne saisie pour l\'instant.</p>'}
+            <td class="n">${r.envoyes}</td>${+r.attente ? '<td class="n note" colspan="3">Résultats à noter</td>' : `<td class="n">${r.reponses}</td><td class="n">${r.devis}</td><td class="n">${r.contrats}</td>`}
+            <td class="n"><button class="btn small" data-cped="${esc(r.id)}">Noter</button> <button class="btn small" data-cpdel="${esc(r.id)}" aria-label="Supprimer">✕</button></td></tr>`).join('')}</table></div>` : '<p class="note">Aucune campagne saisie pour l\'instant.</p>'}
       </section>
 
       <section class="panel" style="margin-top:16px"><h2>Comment le pourcentage est calculé</h2>
@@ -419,6 +637,11 @@ async function tabChances(box) {
       const d = Object.fromEntries(new FormData(e.target));
       try { await api('campaign_save', d); toast('Campagne enregistrée, chances recalculées'); tabChances(box); } catch (err) { toast(err.message); }
     };
+    box.querySelectorAll('[data-cped]').forEach((b) => { b.onclick = () => {
+      const f = box.querySelector('#cpForm'); const r = C.find((x) => x.id === b.dataset.cped);
+      ['id', 'action_id', 'sent_on', 'envoyes', 'reponses', 'devis', 'contrats', 'note'].forEach((k) => { f.elements[k].value = r[k]; });
+      f.scrollIntoView({ block: 'center' }); f.elements.reponses.select();
+    }; });
     box.querySelectorAll('[data-cpdel]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmBox('Supprimer ces résultats de campagne ?', 'Supprimer'))) return;
       await api('campaign_delete', { id: b.dataset.cpdel }); tabChances(box);

@@ -137,7 +137,7 @@ async function tabMarches(box) {
           <label class="check full"><input type="checkbox" id="vmail" ${cfg.email ? 'checked' : ''}> M'envoyer un e-mail quand il y a de nouveaux avis</label>
           <label class="f full">Départements (numéros séparés par des virgules ; vide = toute la France)<input id="vdep" value="${esc(cfg.departements.join(', '))}" placeholder="56, 35, 22, 29, 44"></label>
           <div class="row full" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="note">Raccourcis :</span>
-            ${[['Morbihan', '56'], ['Bretagne', '22, 29, 35, 56'], ['Bretagne + Pays de la Loire', '22, 29, 35, 56, 44, 49, 53, 72, 85'], ['Grand Ouest', '22, 29, 35, 56, 44, 49, 53, 72, 85, 14, 50, 61, 27, 76'], ['France entière', '']]
+            ${[['Vos 11 départements', '28, 45, 56, 75, 77, 78, 91, 92, 93, 94, 95'], ['Morbihan', '56'], ['Bretagne', '22, 29, 35, 56'], ['Bretagne + Pays de la Loire', '22, 29, 35, 56, 44, 49, 53, 72, 85'], ['Grand Ouest', '22, 29, 35, 56, 44, 49, 53, 72, 85, 14, 50, 61, 27, 76'], ['France entière', '']]
     .map(([t, v]) => `<button type="button" class="btn small" data-dep="${v}">${t}</button>`).join('')}</div>
           <label class="f">Mots-clés (un par ligne)<textarea id="vmots" rows="9">${esc(cfg.mots.join('\n'))}</textarea></label>
           <label class="f">Mots à exclure (un par ligne)<textarea id="vexcl" rows="9">${esc(cfg.exclus.join('\n'))}</textarea></label>

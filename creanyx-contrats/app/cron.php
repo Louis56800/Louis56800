@@ -1,8 +1,9 @@
 <?php
-// Tâche planifiée : relances automatiques des signataires et archivage annuel.
-// Hostinger (hPanel → Avancé → Tâches Cron), toutes les heures :
-//   commande PHP :  /usr/bin/php <chemin>/public_html/contrat/cron.php
-//   ou par URL   :  https://creanyx.fr/contrat/cron.php?k=<clé>   (clé dans Réglages → E-mails)
+// Tâche planifiée : relances automatiques des signataires, archivage annuel, marchés publics et structures à contacter.
+// Hostinger (hPanel → Avancé → Tâches Cron), toutes les heures. Le type « PHP » ajoute lui-même /usr/bin/php et le dossier du compte :
+//   type « PHP »            :  domains/creanyx.fr/public_html/contrat/cron.php
+//   type « Personnalisé »   :  /usr/bin/php <chemin complet>/public_html/contrat/cron.php
+//   ou par URL              :  https://creanyx.fr/contrat/cron.php?k=<clé>   (clé dans Réglages → E-mails)
 
 declare(strict_types=1);
 ini_set('display_errors', '0');
@@ -11,6 +12,7 @@ require __DIR__ . '/lib/archive.php';
 require __DIR__ . '/lib/mailer.php';
 require __DIR__ . '/lib/esign.php';
 require __DIR__ . '/lib/veille.php';
+require __DIR__ . '/lib/radar.php';
 require __DIR__ . '/lib/pyro.php';
 
 header('Content-Type: text/plain; charset=utf-8');
@@ -34,3 +36,8 @@ try {
     $db->prepare("UPDATE leads SET ip = '' WHERE ip != '' AND created_at < ?")->execute([gmdate('Y-m-d\TH:i:s\Z', strtotime('-30 days'))]);
     if ($n->rowCount()) echo 'Demandes de plus de 3 ans supprimées : ' . $n->rowCount() . "\n";
 } catch (Throwable $e) { echo 'Purge des demandes : ' . $e->getMessage() . "\n"; }
+// En dernier, car plus long : registres publics, puis adresses e-mail (4 minutes par heure, les plus urgentes d'abord).
+try {
+    foreach (radar_run() as $k => $n) echo "À contacter ($k) : $n\n";
+    $r = radar_chercher(240); if ($r['cherches']) echo "Adresses cherchées : {$r['cherches']}, trouvées : {$r['trouves']}, restantes : {$r['reste']}\n";
+} catch (Throwable $e) { echo 'À contacter : ' . $e->getMessage() . "\n"; }

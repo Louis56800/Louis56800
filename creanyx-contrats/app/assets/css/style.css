@@ -232,8 +232,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .kpi .l { font-size: 13px; color: var(--muted); }
 .kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; }
 .kpi .s { font-size: 13px; color: var(--muted); }
-.dash { display: grid; gap: 16px; grid-template-columns: 1fr; }
-@media (min-width: 1000px) { .dash { grid-template-columns: 1.15fr 1fr; } }
+.dash { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) { .dash { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .panel h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
 .panel h2 .count { background: var(--ink); color: #fff; border-radius: 999px; font-size: 12px; padding: 1px 8px; }
@@ -247,7 +247,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .alert-row.info { background: var(--info-soft); }
 .alert-row.good { background: var(--ok-soft); }
 .rows { display: flex; flex-direction: column; }
-.rows a, .rows div.r { display: flex; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); text-decoration: none; font-size: 14px; align-items: baseline; }
+.rows > a, .rows div.r { display: flex; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); text-decoration: none; font-size: 14px; align-items: baseline; }
 .rows > :first-child { border-top: 0; }
 .rows .when { min-width: 92px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rows .grow { flex: 1; min-width: 0; }
@@ -291,9 +291,10 @@ h3.sub { font-size: 14px; margin: 20px 0 6px; }
 
 /* --- commercial */
 .advice summary .badge { margin-left: 6px; vertical-align: middle; }
+@media (max-width: 480px) { .advice > summary { flex-wrap: wrap; } }
 .mail-box { border: 1px solid var(--line, #e3e3e8); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
 .mail-box h3.sub { margin-top: 0; }
-.mail-box textarea { width: 100%; font: inherit; font-size: 14px; }
+.mail-box textarea, .mail-box .linkbox input { font-family: inherit; font-size: 16px; font-weight: 400; }
 .modal.wide { max-width: 760px; width: 100%; }
 .offer-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; max-height: 260px; overflow: auto; margin: 6px 0 10px; }
 .month-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }

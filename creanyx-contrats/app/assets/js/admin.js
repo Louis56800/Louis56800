@@ -13,7 +13,7 @@ import {
 } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 import {
-  viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, offerToPresta, guessSegment,
+  viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, cronRetard, CRON_ALERTE, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
 import { viewSite } from './site-admin.js?v=dev';
@@ -801,7 +801,8 @@ const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 async function viewDashboard() {
-  const [D, adviceHTML] = await Promise.all([api('dashboard'), adviceBoxHTML()]);
+  const dash = api('dashboard');
+  const [D, adviceHTML] = await Promise.all([dash, adviceBoxHTML(dash, computeDates)]);
   if (D.archived) toast(`${plural(D.archived, 'contrat')} de plus d'un an archivé(s) automatiquement`);
   const today = startOfToday();
   const real = D.contracts.filter((c) => !c.is_test).map((c) => ({ ...c, cd: computeDates(c.data), montant: Number(c.data.prix?.montant) || 0 }));
@@ -859,6 +860,7 @@ async function viewDashboard() {
     const src = l.source === 'devis' ? 'Demande de devis (site)' : l.source?.startsWith('contact') ? 'Message du site' : 'Espace programmateur';
     alerts.push({ lvl: late ? 'critical' : 'warning', ic: '📩', t: `${late ? 'Sans réponse depuis plus de ' + (D.leadDelay || 48) + ' h' : 'Nouvelle demande'} : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || src)} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: late ? 3 : 19 });
   });
+  if (cronRetard(D.lastCron)) alerts.push({ lvl: 'warning', ic: '⚠', t: 'Tâche automatique arrêtée', d: `${CRON_ALERTE} Réglages → E-mails et relances`, href: '#/parametres', k: 26 });
   if (D.veilleNew) alerts.push({ lvl: 'warning', ic: '📢', t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils → Marchés publics', href: '#/outils/marches', k: 24 });
   (D.pyroAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '🎆', t: esc(a.t), d: esc(a.d), href: `#/outils/pyro/${a.id}`, k: a.lvl === 'critical' ? 2 : 18 }));
   if (D.tarifsAlert) alerts.push({ lvl: D.tarifsAlert.lvl, ic: '€', t: esc(D.tarifsAlert.t), d: esc(D.tarifsAlert.d), href: '#/outils/tarifs', k: 50 });
@@ -1148,8 +1150,8 @@ async function viewSettings() {
         <label class="f">Puis tous les (jours)<input data-r="intervalle" type="number" min="1" max="30" value="${rm.intervalle}"></label>
         <label class="f">Nombre maximum de relances<input data-r="max" type="number" min="0" max="5" value="${rm.max}"></label>
       </div>
-      <h3 class="sub">Tâche planifiée (recommandée)</h3>
-      <p class="note">Les relances partent aussi à chaque ouverture de la vue d'ensemble. Pour qu'elles partent même quand vous n'ouvrez pas l'outil, créez une tâche dans <b>hPanel → Avancé → Tâches Cron</b>, toutes les heures, avec <b>l'une</b> de ces commandes :</p>
+      <h3 class="sub">Tâche planifiée (nécessaire)</h3>
+      <p class="note">Chaque heure, elle envoie les relances, lit les marchés publics et les registres, et cherche les adresses des structures à contacter. Créez-la dans <b>hPanel → Avancé → Tâches Cron</b>, type <b>Personnalisé</b> (le type « PHP » ajoute déjà le début de la commande et la rend fausse), toutes les heures, avec <b>l'une</b> de ces commandes :</p>
       <div class="linkbox"><input readonly value="${esc(mail.cron.command)}"><button class="btn small" data-copy="${esc(mail.cron.command)}">Copier</button></div>
       <div class="linkbox"><input readonly value="${esc(`wget -q -O /dev/null "${mail.cron.url}"`)}"><button class="btn small" data-copy="${esc(`wget -q -O /dev/null "${mail.cron.url}"`)}">Copier</button></div>
       <p class="note">${mail.cron.last ? `Dernière exécution : ${fmtDT(mail.cron.last)}.` : 'La tâche n\'a encore jamais été exécutée.'} <a href="#" data-renew="cron">Changer la clé</a></p>

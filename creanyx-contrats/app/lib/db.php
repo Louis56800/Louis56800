@@ -234,6 +234,17 @@ SQL);
         site_ankou_v12($db);
         $db->exec('PRAGMA user_version = 12');
     }
+    if ($v < 13) {
+        // Qui contacter, et quand (lib/radar.php). La veille des marchés passe aux 11 départements suivis : elle relit les 45 derniers jours.
+        require_once __DIR__ . '/radar.php';
+        radar_schema($db);
+        // Envoi noté sans attendre les réponses : il ne compte dans les chances qu'une fois les résultats saisis.
+        $db->exec('ALTER TABLE campaigns ADD COLUMN attente INTEGER NOT NULL DEFAULT 0');
+        $c = json_decode((string)$db->query("SELECT v FROM meta WHERE k = 'veille_cfg'")->fetchColumn(), true);
+        if ($c) $db->prepare("UPDATE meta SET v = ? WHERE k = 'veille_cfg'")->execute([json_encode(['departements' => array_map('strval', array_keys(VEILLE_DEPS))] + $c, JSON_UNESCAPED_UNICODE)]);
+        $db->exec("DELETE FROM meta WHERE k = 'veille_last_run'");
+        $db->exec('PRAGMA user_version = 13');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

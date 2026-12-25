@@ -157,7 +157,7 @@ function chances_calc(array $segments, ?string $actionId, array $calib = [], arr
 function chances_all(PDO $db): array {
     $actions = conseils_actions();
     $rows = $db->query('SELECT action_id, SUM(envoyes) envoyes, SUM(reponses) reponses, SUM(devis) devis, SUM(contrats) contrats, COUNT(*) campagnes
-        FROM campaigns GROUP BY action_id')->fetchAll();
+        FROM campaigns WHERE attente = 0 GROUP BY action_id')->fetchAll();
     $obs = [];
     foreach ($rows as $r) $obs[$r['action_id']] = array_map('intval', $r);
     // Recalage global : rapport (observé + 2) / (prévu + 2) par étape, borné entre 0,25 et 4.
