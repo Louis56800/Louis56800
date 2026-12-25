@@ -32,6 +32,7 @@ const SITE_REDIRECTS = [
     'accueil' => '/', 'pyrotechnie' => '/feux-artifice/', 'accueil/costumes' => '/costumes/',
     'accueil/costumes/location-costumes' => '/costumes/location/', 'accueil/costumes/creation-costumes' => '/costumes/creation/',
     'creanyx-production' => '/spectacles/', 'creanyx-production/spectacles' => '/spectacles/', 'creanyx-production/evenements' => '/creation-evenements/',
+    'anjou-lexperience' => '/spectacles/ankou-lexperience/', 'spectacles/anjou-lexperience' => '/spectacles/ankou-lexperience/', 'spectacles/anjou-lexperience/fiche' => '/spectacles/ankou-lexperience/fiche/',
     'cgu' => '/cgv/', 'privacy-policy' => '/confidentialite/', 'modifications-en-cours' => '/',
     'console-t-mix-8-entree-2-sorties' => '/location-materiel/#console-t-mix-8-entree-2-sorties', 'enceinte-colonne-elokance-line-pro-2' => '/location-materiel/#enceinte-colonne-elokance-line-pro-2',
     'location-son' => '/location-materiel/', 'lapocalypse-selon-st-patrick' => '/spectacles/',
@@ -100,6 +101,7 @@ try {
     // Anciennes adresses du site WordPress : redirections permanentes.
     $r = strtolower($route);
     if (isset(SITE_REDIRECTS[$r])) site_redirect(SITE_REDIRECTS[$r]);
+    if (($_GET['s'] ?? '') === 'anjou-lexperience') site_redirect('/devis/?s=ankou-lexperience'); // lien imprimé sur les fiches déjà envoyées
     if (preg_match('~^category/(?:[a-z0-9-]+/)*([a-z0-9-]+)$~', $r, $m)) site_redirect('/spectacles/?theme=' . $m[1]);
     if (preg_match('~^(wp-admin|wp-login\.php|xmlrpc\.php|wp-json|feed)~', $r)) site_404();
 

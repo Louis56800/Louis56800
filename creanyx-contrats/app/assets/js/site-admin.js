@@ -410,6 +410,7 @@ async function tabStats(box, days = 30) {
       <select id="days">${[30, 90, 365].map((d) => `<option value="${d}" ${d === days ? 'selected' : ''}>${d} derniers jours</option>`).join('')}</select></div>
     <div class="kpis"><div><b>${S.total}</b><span>pages vues</span></div><div><b>${S.demandes}</b><span>demandes reçues par le site</span></div><div><b>${S.total ? (100 * S.demandes / S.total).toFixed(1).replace('.', ',') : '0'} %</b><span>demandes / pages vues</span></div></div>
     <div class="card"><div class="card-body" style="padding-top:14px"><div class="bars">${all.map((d) => `<span title="${d} : ${byDay[d] || 0}" style="height:${Math.round(100 * (byDay[d] || 0) / max)}%"></span>`).join('')}</div></div></div>
+    <div class="card"><div class="card-body" style="padding-top:14px"><h3>Créateur de devis</h3>${tbl(S.devis, 'etape')}<p class="note">Du devis ouvert à la demande envoyée. L'étape où le nombre chute est celle à améliorer.</p></div></div>
     <div class="grid"><div class="card"><div class="card-body" style="padding-top:14px"><h3>Pages les plus vues</h3>${tbl(S.pages, 'path')}</div></div>
     <div class="card"><div class="card-body" style="padding-top:14px"><h3>D'où viennent les visiteurs</h3>${tbl(S.sources, 'ref') || '<p class="note">Accès direct uniquement pour l\'instant.</p>'}<p class="note">« campagne:… » : visites arrivées par un lien de mailing marqué ?c=…</p></div></div></div>
     <p class="note">Pour les mots-clés tapés dans Google, utilisez Google Search Console (gratuit).</p>`;

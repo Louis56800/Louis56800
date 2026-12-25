@@ -42,6 +42,7 @@ h2 { font-size: clamp(1.9rem, 3.4vw, 2.8rem); }
 h3 { font-size: 1.45rem; }
 p { margin: 0 0 1em; }
 button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { font-size: max(16px, 1em); } /* en dessous de 16 px, l'iPhone zoome sur la page */
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 .wrap { width: min(100% - 40px, var(--wrap)); margin-inline: auto; }
 .narrow { max-width: 820px; }
@@ -196,6 +197,8 @@ html:not(.js) .sub { position: static; transform: none; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 32px; margin: 0; }
 .figures dt { font: 700 clamp(2.6rem, 5vw, 4rem)/1 var(--serif); color: var(--gold-ink); }
 .figures dd { margin: .45em 0 0; color: var(--muted); }
+.part .field { max-width: 320px; margin-bottom: 28px; }
+.part .figures { margin-bottom: 20px; }
 
 /* points forts */
 .cards { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
@@ -439,7 +442,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .social { display: flex; gap: 10px; margin-top: 16px; }
 .social a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-dark); }
 .footer-bottom .credits { flex-basis: 100%; }
-.credits a { color: inherit; }
+.credits a { color: inherit; text-decoration: underline; }
 .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; border-top: 1px solid var(--line-dark); margin-top: 44px; padding-top: 20px; font-size: .82rem; }
 .footer-bottom p { margin: 0; }
 .footer-bottom a { color: var(--on-dark-muted); }
@@ -454,7 +457,8 @@ html:not(.js) .sub { position: static; transform: none; }
 .theme-dark .feature, .theme-dark .price-card, .theme-dark .form, .theme-dark .box, .theme-dark .clients li { background: var(--night-3); border-color: var(--line-dark); }
 .theme-dark .sec-alt .feature { background: var(--night-3); }
 .theme-dark .f-ico { background: var(--c-a-207-169-94-14); }
-.theme-dark .price { color: var(--gold-2); }
+.theme-dark .price, .theme-dark .figures dt { color: var(--gold-2); }
+.theme-dark .figures dd { color: var(--on-dark-muted); }
 .theme-dark .faq details { border-color: var(--line-dark); }
 .theme-dark a { color: var(--gold-2); }
 .theme-dark .btn-gold, .theme-dark .btn-gold:hover { color: var(--c-1d1405); }
@@ -534,6 +538,9 @@ html:not(.js) .sub { position: static; transform: none; }
 }
 @media (max-width: 620px) {
   .wrap { width: min(100% - 32px, var(--wrap)); }
+  /* libellé long : il passe sur deux lignes, sans écraser le logo ni le menu */
+  .brand, .sel-link, .burger { flex-shrink: 0; }
+  .header-actions .btn { min-height: 44px; white-space: normal; text-wrap: balance; text-align: center; }
   .doors.n4, .doors.n5, .doors.paths, .fields, .grid2 { grid-template-columns: 1fr; }
   /* mosaïque rangée : une grande photo à gauche, deux petites à droite, sans chevauchement */
   .hero-mosaic { height: 300px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -65,6 +65,7 @@ function site_api(string $action): void {
         $q = site_gear_quote((string)($in['commune'] ?? ''), !empty($in['technicien']));
         api_out($q ? ['ok' => true, 'livraison' => $q] : ['ok' => false, 'error' => 'Commune introuvable.'], $q ? 200 : 400);
     }
+    if ($action === 'etape') api_out(...(site_devis_step(txt($in['etape'] ?? '', 20)) ? [['ok' => true]] : [['ok' => false, 'error' => 'Étape inconnue.'], 400]));
     if ($action === 'estimation') api_out(['ok' => true, 'estimation' => site_estimate($in)]);
 
     if ($action === 'demande') {

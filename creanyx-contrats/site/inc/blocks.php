@@ -276,6 +276,16 @@ function block_pricing(array $b): string {
     return $h . '</div></div></section>';
 }
 
+/** Part de l'artiste : prix facturé moins la commission réglée dans l'outil. L'exemple s'affiche aussi sans JavaScript. */
+function block_part(array $b): string {
+    $taux = (float)site_settings()['commissionProduction']; $ex = 2000; $nous = round($ex * $taux / 100);
+    return '<section class="sec" id="ma-part"><div class="wrap narrow">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
+        . '<div class="part" data-part="' . $taux . '"><label class="field"><span>Prix facturé à l\'organisateur, en euros</span><input type="number" inputmode="numeric" min="0" step="50" value="' . $ex . '"></label>'
+        . '<dl class="figures" aria-live="polite"><div><dt data-nous>' . euros($nous) . '</dt><dd>pour CREANYX (' . $taux . ' %)</dd></div><div><dt data-vous>' . euros($ex - $nous) . '</dt><dd>pour vous et vos artistes</dd></div></dl>'
+        . '<p>Votre part règle les salaires, les cotisations et les frais. Le reste revient à votre compagnie.</p>'
+        . buttons([['label' => 'Confier ma production', 'href' => '#confier']]) . '</div></div></section>';
+}
+
 function block_devis(array $b): string {
     $list = [];
     foreach (site_shows() as $o) {
@@ -338,14 +348,14 @@ function legal_mentions(): string {
 }
 
 // Date de la dernière modification du texte ci-dessous : à changer à chaque modification.
-const PRIVACY_UPDATED = '2026-12-09';
+const PRIVACY_UPDATED = '2026-12-25';
 function legal_privacy(): string {
     $c = site_company(); $k = site_contact();
     return md("Cette politique explique quelles données le site creanyx.fr recueille, pourquoi, et comment exercer vos droits. Le responsable du traitement est {$c['forme']} {$c['raisonSociale']}, {$c['adresse']}, {$c['cp']} {$c['ville']}.\n\n"
         . "## Données recueillies\n- **Créateur de devis** : spectacles choisis, date, commune, nombre de représentations, type de structure, puis nom, structure, e-mail, téléphone et message si vous envoyez la demande.\n- **Formulaires de contact** : nom, e-mail, téléphone (facultatif), structure, message et informations sur votre projet.\n- **Ma sélection** : la liste des spectacles mis de côté reste dans votre navigateur ; elle n'est pas envoyée au site.\n\n"
         . "## Finalités et base légale\nVos données servent à répondre à votre demande, établir un devis puis, le cas échéant, un contrat (mesures précontractuelles et exécution du contrat). Elles ne sont ni vendues ni cédées. Nous pouvons vous recontacter au sujet de votre demande ou d'une prestation similaire, ce que vous pouvez refuser à tout moment.\n\n"
         . "## Durée de conservation\nDemandes sans suite : 3 ans à compter du dernier échange. Clients : durée de la relation, puis durées légales de conservation des contrats et pièces comptables (10 ans).\n\n"
-        . "## Mesure d'audience sans cookie\nLe site compte les pages vues par jour et le site d'origine de la visite (par exemple un moteur de recherche). Il ne dépose aucun cookie, ne conserve pas votre adresse IP et ne permet pas de vous identifier. Pour limiter les envois abusifs de formulaires, une empreinte non réversible de votre adresse IP est conservée 24 heures au plus.\n\n"
+        . "## Mesure d'audience sans cookie\nLe site compte les pages vues par jour et le site d'origine de la visite (par exemple un moteur de recherche). Il compte aussi combien de devis sont commencés et combien de prix sont affichés, sans lien avec les personnes. Il ne dépose aucun cookie, ne conserve pas votre adresse IP et ne permet pas de vous identifier. Pour limiter les envois abusifs de formulaires, une empreinte non réversible de votre adresse IP est conservée 24 heures au plus.\n\n"
         . "## Contenus externes\nLes vidéos YouTube ou Vimeo ne sont chargées que si vous cliquez sur « Lire la vidéo ». Ces services peuvent alors déposer des cookies selon leurs propres règles. La liste des communes du créateur de devis provient des données publiques de l'État (annuaire de l'administration, INSEE), conservées sur notre serveur ; en secours, notre serveur peut interroger l'API Géo (geo.api.gouv.fr), sans lui transmettre votre adresse IP.\n\n"
         . "## Destinataires et hébergement\nLes données sont traitées par CREANYX seule et hébergées chez notre hébergeur Hostinger, sur un serveur situé aux Pays-Bas (Union européenne). Les e-mails transitent par notre messagerie professionnelle.\n\n"
         . "## Vos droits\nVous pouvez accéder à vos données, les rectifier, les effacer, en limiter le traitement, vous opposer à leur utilisation ou en demander la portabilité en écrivant à [{$k['email']}](mailto:{$k['email']}). Vous pouvez aussi saisir la CNIL (www.cnil.fr).\n\n"

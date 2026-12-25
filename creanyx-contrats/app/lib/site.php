@@ -272,6 +272,14 @@ function site_typos_v11(PDO $db): void {
             $up->execute([$s, json_encode($f, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
     }
 }
+/** Fiche Ankou : l'ancien site disait « anjou ». Les anciennes adresses sont redirigées par site/index.php. */
+function site_ankou_v12(PDO $db): void {
+    $up = $db->prepare('UPDATE offers SET extra = ? WHERE id = ?');
+    foreach ($db->query('SELECT id, title, url, extra FROM offers')->fetchAll(PDO::FETCH_ASSOC) as $o) {
+        $o['extra'] = json_decode($o['extra'], true) ?: [];
+        if (site_offer_slug($o) === 'anjou-lexperience') $up->execute([json_encode(['slug' => 'ankou-lexperience'] + $o['extra'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
+    }
+}
 /** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
 function site_public_url(): string {
     return meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr');
@@ -483,21 +491,34 @@ function site_hit(string $path): void {
     $host = parse_url((string)($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_HOST);
     if (is_string($host) && $host !== '' && strcasecmp($host, (string)($_SERVER['HTTP_HOST'] ?? '')) !== 0) $ref = mb_substr(preg_replace('/^www\./', '', strtolower($host)), 0, 80);
     if (!empty($_GET['c']) && preg_match('/^[a-z0-9-]{2,40}$/i', (string)$_GET['c'])) $ref = 'campagne:' . strtolower((string)$_GET['c']);
+    site_count($path, $ref);
+}
+function site_count(string $path, string $ref = ''): void {
     try {
         db()->prepare('INSERT INTO site_hits(day, path, ref, n) VALUES(?, ?, ?, 1) ON CONFLICT(day, path, ref) DO UPDATE SET n = n + 1')
             ->execute([gmdate('Y-m-d'), mb_substr($path, 0, 200), $ref]);
     } catch (Throwable) { /* le compteur ne doit jamais bloquer l'affichage */ }
 }
+/** Étape du créateur de devis, comptée comme une page mais rangée sous « ~devis/ » : jamais mêlée aux pages vues. */
+function site_devis_step(string $step): bool {
+    if (!in_array($step, ['commence', 'prix'], true)) return false;
+    if (!site_is_bot()) site_count("~devis/$step");
+    return true;
+}
 function site_stats(int $days = 30): array {
     $from = gmdate('Y-m-d', time() - ($days - 1) * 86400);
     $db = db();
     $q = fn($sql) => (function () use ($db, $sql, $from) { $s = $db->prepare($sql); $s->execute([$from]); return $s->fetchAll(); })();
+    $pages = "FROM site_hits WHERE day >= ? AND path NOT LIKE '~%'";
+    $vues = array_column($q("SELECT path, SUM(n) n FROM site_hits WHERE day >= ? AND (path = '/devis/' OR path LIKE '~devis/%') GROUP BY path"), 'n', 'path');
     return [
-        'jours' => $q('SELECT day, SUM(n) n FROM site_hits WHERE day >= ? GROUP BY day ORDER BY day'),
-        'pages' => $q('SELECT path, SUM(n) n FROM site_hits WHERE day >= ? GROUP BY path ORDER BY n DESC LIMIT 20'),
-        'sources' => $q("SELECT ref, SUM(n) n FROM site_hits WHERE day >= ? AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 20"),
+        'jours' => $q("SELECT day, SUM(n) n $pages GROUP BY day ORDER BY day"),
+        'pages' => $q("SELECT path, SUM(n) n $pages GROUP BY path ORDER BY n DESC LIMIT 20"),
+        'sources' => $q("SELECT ref, SUM(n) n $pages AND ref <> '' GROUP BY ref ORDER BY n DESC LIMIT 20"),
+        'devis' => [['etape' => 'Ouverts', 'n' => (int)($vues['/devis/'] ?? 0)], ['etape' => 'Commencés', 'n' => (int)($vues['~devis/commence'] ?? 0)], ['etape' => 'Prix affiché', 'n' => (int)($vues['~devis/prix'] ?? 0)],
+            ['etape' => 'Envoyés', 'n' => (int)$db->query("SELECT COUNT(*) FROM leads WHERE source = 'devis' AND created_at >= '" . $from . "'")->fetchColumn()]],
         'demandes' => (int)$db->query("SELECT COUNT(*) FROM leads WHERE source <> 'espace' AND created_at >= '" . $from . "'")->fetchColumn(),
-        'total' => (int)array_sum(array_column($q('SELECT SUM(n) n FROM site_hits WHERE day >= ?'), 'n')),
+        'total' => (int)array_sum(array_column($q("SELECT SUM(n) n $pages"), 'n')),
         'depuis' => $from,
     ];
 }
@@ -545,6 +566,7 @@ const SITE_BLOCKS = [
     'video' => ['label' => 'Vidéo', 'fields' => ['title' => 'line', 'url' => 'line']],
     'gallery' => ['label' => 'Galerie', 'fields' => ['title' => 'line', 'images' => 'images']],
     'pricing' => ['label' => 'Tarifs indicatifs', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'price' => 'line', 'text' => 'text']]],
+    'part' => ['label' => 'Part de l\'artiste (calcul)', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'devis' => ['label' => 'Configurateur de devis', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'selection' => ['label' => 'Ma sélection', 'fields' => ['title' => 'line']],
     'contact' => ['label' => 'Formulaire de contact', 'fields' => ['title' => 'line', 'intro' => 'text', 'sujet' => ['general', 'compagnie', 'costumes', 'feux', 'son', 'evenement']]],

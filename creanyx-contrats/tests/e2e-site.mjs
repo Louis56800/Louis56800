@@ -146,6 +146,93 @@ for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['site
 // pages départementales publiées et liées au profil Google
 for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/', 'guide-preparer-14-juillet/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
 { const t = await (await fetch(B)).text(); if (!t.includes('p:domain_verify" content="abc123def4567890abc123def4567890"') || !t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
+// bouton de l'en-tête adapté au métier de la page ; absent du devis (il effacerait la saisie en cours)
+for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacles/', 'Créer mon devis', '/devis/'], [`spectacles/${sv.slug}/`, 'Créer mon devis', `/devis/?s=${sv.slug}`],
+  ['feux-artifice/', 'Demander une étude', '#demande'], ['costumes/', 'Réserver', '/costumes/location/#demande'], ['costumes/location/', 'Réserver', '#demande'], ['costumes/creation/', 'Demander une création', '#demande'],
+  ['location-materiel/', 'Réserver', '#demande'], ['production-artistes/', 'Calculer ma part', '#ma-part'], ['devis/', null, null]]) {
+  await pub.goto(B + u); const cta = pub.locator('.header-actions .btn');
+  const got = await cta.count() ? [(await cta.textContent()).trim(), await cta.getAttribute('href')] : [null, null];
+  if (got[0] !== label || got[1] !== href) errs.push(`bouton de l'en-tête /${u} : ${got}`);
+  const id = href && href.split('#')[1];
+  if (id && !(await (await fetch(new URL(href, B + u))).text()).includes(`id="${id}"`)) errs.push(`bouton de l'en-tête /${u} : cible #${id} absente`);
+}
+{ // bloc visé retiré dans l'éditeur : le bouton ne mène jamais dans le vide
+  const { page: p } = await api('site_page_get', { slug: 'production-artistes' });
+  await api('site_page_save', { ...p, blocks: p.blocks.filter((b) => b.type !== 'part') });
+  if (!(await (await fetch(B + 'production-artistes/')).text()).includes('btn-sm" href="/devis/"')) errs.push('bouton de l\'en-tête : cible retirée, bouton mort');
+  await api('site_page_reset', { slug: 'production-artistes' });
+}
+step('bouton de l\'en-tête par métier');
+// le devis garde le spectacle de la fiche, sinon les favoris
+{
+  const shows = (await api('site_overview')).offers.filter((o) => o.kind === 'spectacle' && o.visible && o.slug !== sv.slug).slice(-2);
+  const checked = () => pub.$$eval('[data-pick] input:checked', (l) => l.map((i) => i.value).sort().join());
+  await pub.goto(B + 'spectacles/'); for (const o of shows) await pub.click(`.sel-btn[data-sel="${o.slug}"]`);
+  await pub.goto(B + 'devis/'); await pub.waitForSelector('[data-pick]');
+  if (await checked() !== shows.map((o) => o.id).sort().join()) errs.push('devis : favoris non repris (' + await checked() + ')');
+  if (!await pub.$eval('[data-pick] input', (i) => i.checked)) errs.push('devis : favoris pas en tête de liste');
+  await pub.goto(B + `spectacles/${sv.slug}/`); await pub.click('.header-actions .btn'); await pub.waitForSelector('[data-pick]');
+  if (await checked() !== offer.id) errs.push('devis : spectacle de la fiche non repris (' + await checked() + ')');
+  await pub.evaluate(() => localStorage.clear()); step('devis prérempli par la fiche et par les favoris');
+}
+// étapes du devis comptées sans cookie ni identifiant, robots exclus, sans gonfler les pages vues
+{
+  const before = await api('site_stats'), n = (S, e) => +(S.devis?.find((x) => x.etape === e)?.n ?? NaN);
+  const human = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 664 } });
+  const v = await human.newPage(); watch(v, 'visiteur');
+  await v.goto(B + 'devis/?s=' + sv.slug); await v.waitForSelector('[data-pick]');
+  await v.fill('[name=communeTxt]', 'Quimper'); await v.keyboard.press('Tab'); await v.waitForSelector('.est-range'); await v.waitForTimeout(300);
+  await v.selectOption('[name=jours]', '3'); await v.waitForTimeout(700); // un second calcul ne compte pas deux fois
+  const cookies = await human.cookies(); if (cookies.length) errs.push('cookie déposé : ' + cookies.map((c) => c.name));
+  const kept = await v.evaluate(() => Object.keys(localStorage).concat(Object.keys(sessionStorage))); if (kept.length) errs.push('compteur gardé dans le navigateur : ' + kept);
+  await human.close();
+  const bad = await fetch(B + 'api/etape', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Safari/605' }, body: '{"etape":"<script>"}' });
+  if (bad.status !== 400) errs.push(`étape inconnue acceptée : ${bad.status}`);
+  const after = await api('site_stats');
+  const d = ['Ouverts', 'Commencés', 'Prix affiché', 'Envoyés'].map((e) => n(after, e) - n(before, e)).join();
+  if (d !== '1,1,1,0') errs.push(`étapes du devis : ${d} au lieu de 1,1,1,0`);
+  if (after.total - before.total !== 1 || after.pages.some((p) => p.path.startsWith('~'))) errs.push(`étapes mêlées aux pages vues : ${after.total - before.total}`);
+  else step('étapes du devis comptées');
+}
+// part de l'artiste : la commission et le reste font toujours le prix saisi
+{
+  await pub.goto(B + 'production-artistes/'); const read = () => pub.$$eval('#ma-part dt', (l) => l.map((x) => x.textContent.replace(/\s/g, '')).join(' '));
+  const d0 = await read(); await pub.fill('#ma-part input', '1235').catch(() => {}); const d1 = await read();
+  if (d0 !== '200€ 1800€' || d1 !== '124€ 1111€') errs.push(`part de l'artiste : ${d0} puis ${d1}`); else step('part de l\'artiste calculée');
+}
+// téléphone : aucun champ sous 16 px (sinon l'iPhone zoome), en-tête sans débordement à 320 px
+{
+  const m = await browser.newPage({ viewport: { width: 320, height: 640 } });
+  for (const u of ['devis/', 'spectacles/', 'contact/', 'feux-artifice/', 'costumes/location/', 'costumes/creation/', 'location-materiel/', 'production-artistes/', '']) {
+    await m.goto(B + u); if (u === 'devis/') { await m.waitForSelector('[data-pick] input'); await m.locator('[data-pick] input').first().check(); }
+    const r = await m.evaluate(() => ({ small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), select, textarea')].filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).map((i) => i.name || i.type), w: document.documentElement.scrollWidth,
+      head: [...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
+        || document.querySelector('.brand img').getBoundingClientRect().width < 80 || document.querySelector('.burger svg').getBoundingClientRect().width < 24 || document.querySelector('.header-actions .btn')?.getBoundingClientRect().height < 44 }));
+    if (r.small.length) errs.push(`/${u} : champs sous 16 px : ${[...new Set(r.small)]}`);
+    if (r.w > 320 || r.head) errs.push(`/${u} : en-tête ou page à 320 px (${r.w}px, en-tête écrasé ${r.head})`);
+  }
+  await m.close(); step('champs de 16 px et en-tête à 320 px');
+}
+// photo de partage : une vraie photo sur toutes les pages, assez légère pour WhatsApp (600 Ko)
+{
+  const urls = [...(await (await fetch(B + 'sitemap.xml')).text()).matchAll(/<loc>([^<]+)/g)].map((m) => m[1]);
+  const seen = new Map();
+  await Promise.all(urls.map(async (u) => {
+    const t = await (await fetch(u)).text(), src = t.match(/og:image" content="([^"]+)"/)?.[1] || '';
+    if (!/\/(media|photos)\/[\w-]+\.jpg$/.test(src) || !/og:image:width" content="[1-9]/.test(t)) { errs.push(`photo de partage ${u} : ${src}`); return; }
+    if (!seen.has(src)) seen.set(src, fetch(src).then(async (r) => [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]));
+  }));
+  for (const [src, r] of seen) { const [st, ct, len] = await r; if (st !== 200 || ct !== 'image/jpeg' || len > 600_000) errs.push(`photo de partage ${src} : ${st} ${ct} ${len}`); }
+  step(`photo de partage sur ${urls.length} pages`);
+}
+// titre de l'accueil lisible en entier dans Google
+{ const t = (await (await fetch(B)).text()).match(/<title>([^<]+)/)[1].replace(/&#039;/g, "'"); if (t.length > 60 || !/spectacles/i.test(t) || !/production/i.test(t)) errs.push(`titre de l'accueil : ${t.length} caractères, ${t}`); }
+// Ankou : bonne adresse, anciennes adresses redirigées
+for (const [u, to] of [['spectacles/anjou-lexperience/', '/spectacles/ankou-lexperience/'], ['spectacles/anjou-lexperience/fiche/', '/spectacles/ankou-lexperience/fiche/'], ['anjou-lexperience/', '/spectacles/ankou-lexperience/'], ['devis/?s=anjou-lexperience', '/devis/?s=ankou-lexperience']]) {
+  const r = await fetch(B + u, { redirect: 'manual' }); if (r.status !== 301 || r.headers.get('location') !== to) errs.push(`/${u} : ${r.status} ${r.headers.get('location')}`);
+  const r2 = await fetch(new URL(to, B), { redirect: 'manual' }); if (r2.status !== 200) errs.push(`${to} : ${r2.status}`);
+}
+{ const t = await (await fetch(B + 'sitemap.xml')).text(); if (t.includes('anjou-lexperience') || !t.includes('/spectacles/ankou-lexperience/')) errs.push('plan du site : adresse Ankou'); }
 // menu mobile : s'ouvre en plein écran (régression : le flou de l'en-tête l'enfermait dans la barre)
 { const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B); await m.click('.burger');
   const h = await m.evaluate(() => document.querySelector('#menu').getBoundingClientRect().height);

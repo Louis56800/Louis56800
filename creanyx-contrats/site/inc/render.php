@@ -201,6 +201,32 @@ function nav_items(): array {
     ];
 }
 
+/** Bouton doré de l'en-tête, selon le métier de la page ; aucun sur le devis, où il effacerait la saisie en cours. */
+function header_cta(string $path, string $body): ?array {
+    if (preg_match('~^/spectacles/([a-z0-9-]+)/$~', $path, $m)) return ['Créer mon devis', '/devis/?s=' . $m[1]];
+    $cta = match ($path) {
+        '/devis/' => null,
+        '/feux-artifice/' => ['Demander une étude', '#demande'],
+        '/costumes/' => ['Réserver', '/costumes/location/#demande'],
+        '/costumes/location/', '/location-materiel/' => ['Réserver', '#demande'],
+        '/costumes/creation/' => ['Demander une création', '#demande'],
+        '/production-artistes/' => ['Calculer ma part', '#ma-part'],
+        default => ['Créer mon devis', '/devis/'],
+    };
+    // bloc visé retiré dans l'éditeur de pages : retour au bouton général
+    return $cta && $cta[1][0] === '#' && !str_contains($body, 'id="' . substr($cta[1], 1) . '"') ? ['Créer mon devis', '/devis/'] : $cta;
+}
+
+/** Photo montrée quand on partage la page : [adresse, largeur, hauteur]. Au-delà de 600 Ko, WhatsApp l'ignore : version réduite. */
+function share_image(?string $src): array {
+    $src = $src ?: img_src('offer:auto') ?: '/assets/img/logo-noir.png';
+    if (str_starts_with($src, 'https://')) return [$src, 0, 0];
+    $f = preg_match('~^/media/([a-f0-9]{16})\.jpg$~', $src, $m) ? site_media_dir() . "/$m[1].jpg" : SITE_DIR . $src;
+    if ($m && @filesize($f) > 600_000 && ($s = site_media_small("$m[1].jpg"))) [$src, $f] = ["/media/$m[1]-800.jpg", $s];
+    [$w, $h] = @getimagesize($f) ?: [0, 0];
+    return [site_url($src), $w, $h];
+}
+
 function render_page(array $page, array $opt = []): void {
     $theme = in_array($page['blocks'][0]['variant'] ?? '', ['sombre', 'plein'], true) ? 'theme-dark' : 'theme-light';
     $body = '';
@@ -208,8 +234,8 @@ function render_page(array $page, array $opt = []): void {
     $title = site_vars($page['title']);
     if (!str_contains($body, '<h1')) $body = '<section class="sec page-head"><div class="wrap narrow prose"><h1>' . e($title) . '</h1></div></section>' . $body; // une page sans titre principal (pages légales) en reçoit un
     $docTitle = ($page['slug'] === 'accueil' ? 'CREANYX – ' . $title : $title . ' | CREANYX');
-    $og = null;
-    foreach ($page['blocks'] as $b) if (!empty($b['image']) && ($og = img_src($b['image']))) break;
+    // Photo de partage : la première photo affichée sur la page.
+    $og = preg_match('~<img src="(/media/[a-f0-9]{16}\.jpg|/assets/img/photos/[\w-]+\.jpg)"~', $body, $m) ? $m[1] : null;
     layout($docTitle, site_vars($page['description'] ?? ''), $body, [
         'theme' => $theme, 'path' => $page['slug'] === 'accueil' ? '/' : '/' . $page['slug'] . '/', 'og' => $og,
         'noindex' => !empty($opt['noindex']) || !empty($opt['draft']), 'draft' => !empty($opt['draft']),
@@ -238,6 +264,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: ' . (!empty($o['draft']) ? 'private, no-store' : 'public, max-age=300'));
     $noindex = !empty($o['noindex']) || site_noindex();
+    $cta = header_cta($path, $body); [$ogSrc, $ogW, $ogH] = share_image($o['og'] ?? null);
     $navHtml = '';
     foreach (nav_items() as [$href, $label, $sub]) {
         $active = $path === $href || ($href !== '/' && str_starts_with($path, $href)) || in_array($path, array_column($sub, 0), true);
@@ -263,7 +290,9 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <?php endif; ?>
 <meta property="og:type" content="website"><meta property="og:site_name" content="CREANYX"><meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="<?= e($title) ?>"><meta property="og:description" content="<?= e($desc) ?>">
-<meta property="og:url" content="<?= e(site_url($path)) ?>"><meta property="og:image" content="<?= e(site_url($o['og'] ?? '/assets/img/logo-noir.png')) ?>">
+<meta property="og:url" content="<?= e(site_url($path)) ?>"><meta property="og:image" content="<?= e($ogSrc) ?>">
+<?php if ($ogW): ?><meta property="og:image:width" content="<?= $ogW ?>"><meta property="og:image:height" content="<?= $ogH ?>">
+<?php endif; ?><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14110e">
 <link rel="icon" type="image/png" href="/assets/img/icon-192.png"><link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/cormorant-garamond-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -285,7 +314,8 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
     </nav>
     <div class="header-actions">
       <a class="sel-link" href="/ma-selection/" aria-label="Ma sélection"><?= icon('coeur', 22) ?><span class="sel-count" data-sel-count hidden>0</span></a>
-      <a class="btn btn-gold btn-sm" href="/devis/">Créer mon devis</a>
+      <?php if ($cta): ?><a class="btn btn-gold btn-sm" href="<?= e($cta[1]) ?>"><?= e($cta[0]) ?></a><?php endif; ?>
+
       <button class="burger" type="button" aria-controls="menu" aria-expanded="false" aria-label="Ouvrir le menu"><?= icon('menu') ?></button>
     </div>
   </div>

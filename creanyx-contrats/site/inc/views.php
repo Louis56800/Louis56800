@@ -79,7 +79,7 @@ function view_offer(array $o): void {
         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Accueil', 'item' => site_url('/')],
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'Spectacles', 'item' => site_url('/spectacles/')],
         ['@type' => 'ListItem', 'position' => 3, 'name' => $o['title']]]];
-    layout(offer_page_title($o), offer_accroche($o, 300), $body, ['path' => '/spectacles/' . $o['slug'] . '/', 'og' => $imgs[0] ?? '/visuel/' . $o['slug'] . '.svg', 'jsonld' => [$ld, $crumbs]]);
+    layout(offer_page_title($o), offer_accroche($o, 300), $body, ['path' => '/spectacles/' . $o['slug'] . '/', 'og' => $imgs[0] ?? null, 'jsonld' => [$ld, $crumbs]]);
 }
 
 /** Fiche d'une page, prête à imprimer ou à enregistrer en PDF (pièce jointe des mailings). */

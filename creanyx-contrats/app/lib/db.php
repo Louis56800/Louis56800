@@ -228,6 +228,12 @@ SQL);
         site_typos_v11($db);
         $db->exec('PRAGMA user_version = 11');
     }
+    if ($v < 12) {
+        // Adresse de la fiche Ankou corrigée (« anjou » sur l'ancien site).
+        require_once __DIR__ . '/site.php';
+        site_ankou_v12($db);
+        $db->exec('PRAGMA user_version = 12');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

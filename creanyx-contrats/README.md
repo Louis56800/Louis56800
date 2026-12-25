@@ -159,7 +159,7 @@ Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est 
 
 **Retour arrière (moins de 5 minutes)** : supprimer les fichiers du nouveau site dans `public_html` (sauf `contrat`), puis remettre ceux de `ancien-wordpress` à leur place. L'outil et ses données ne bougent pas. En dernier recours : restaurer la sauvegarde de l'étape 3.1.
 
-**Après la bascule** : pendant la première semaine, regarder chaque jour **Site → Statistiques** (pages vues, demandes) et les e-mails de demande. Une page en erreur affiche un message sobre ; le détail est noté dans le journal d'erreurs PHP de l'hébergement.
+**Après la bascule** : pendant la première semaine, regarder chaque jour **Site → Statistiques** (pages vues, étapes du créateur de devis, demandes) et les e-mails de demande. Une page en erreur affiche un message sobre ; le détail est noté dans le journal d'erreurs PHP de l'hébergement.
 
 ## Structure
 

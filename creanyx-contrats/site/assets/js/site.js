@@ -127,6 +127,13 @@
     tech.addEventListener('change', run);
   }
 
+  // ---------- production : part de l'artiste, commission déduite
+  const part = $('[data-part]');
+  if (part) $('input', part).addEventListener('input', (e) => {
+    const prix = Math.max(0, Math.round(+e.target.value) || 0), nous = Math.round(prix * part.dataset.part / 100);
+    $('[data-nous]', part).textContent = euros(nous); $('[data-vous]', part).textContent = euros(prix - nous);
+  });
+
   // ---------- vidéos chargées au clic
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.video-btn'); if (!btn) return;
@@ -173,10 +180,15 @@
   function devis(root, cfg) {
     const byId = new Map(cfg.offers.map((o) => [o.id, o])), bySlug = new Map(cfg.offers.map((o) => [o.slug, o]));
     const state = { items: new Map(), commune: null, est: null };
-    const pre = [];
-    if (qs.get('s')) pre.push(qs.get('s'));
-    if (qs.get('selection')) sel().forEach((x) => pre.push(x.slug));
+    // spectacle de la fiche d'où vient le visiteur, sinon ses favoris ; les deux passent en tête de liste
+    const favs = sel().map((x) => x.slug), pre = qs.get('s') ? [qs.get('s')] : favs;
     pre.forEach((s) => { const o = bySlug.get(s); if (o) state.items.set(o.id, 1); });
+    const rank = (o) => (pre.includes(o.slug) ? 0 : favs.includes(o.slug) ? 1 : 2);
+    cfg.offers.sort((a, b) => rank(a) - rank(b));
+    // étapes comptées une fois par page ouverte, sans rien garder dans le navigateur ; « prix » = prix complet, voyage compris
+    const seen = new Set();
+    const step = (etape) => { if (!seen.has(etape)) { seen.add(etape); post('/api/etape', { etape }).catch(() => {}); } };
+    root.addEventListener('input', () => step('commence'), { once: true });
     const today = new Date(); today.setDate(today.getDate() + 7);
     const minDate = today.toISOString().slice(0, 10);
 
@@ -267,7 +279,7 @@
         if (!p.items.length) { box.innerHTML = '<p class="est-empty">Choisissez un spectacle pour commencer.</p>'; bar.hidden = true; return; }
         const my = ++seq;
         try { const j = await post('/api/estimation', p); if (my === seq) { state.est = j.estimation; box.innerHTML = renderEst(j.estimation, p);
-          const e = j.estimation; $('[data-est-bar-txt]', bar).textContent = e.bas ? `${euros(e.bas)} – ${euros(e.haut)}` : (e.commune ? 'Estimation personnalisée' : 'Indiquez la commune'); bar.hidden = false; } }
+          const e = j.estimation; if (e.bas && e.commune) step('prix'); $('[data-est-bar-txt]', bar).textContent = e.bas ? `${euros(e.bas)} – ${euros(e.haut)}` : (e.commune ? 'Estimation personnalisée' : 'Indiquez la commune'); bar.hidden = false; } }
         catch (e) { box.innerHTML = `<p class="est-empty">${esc(e.message)}</p>`; }
       }, 250);
     }
