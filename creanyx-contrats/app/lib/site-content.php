@@ -136,7 +136,7 @@ function site_default_pages(): array {
                     ['value' => 'Plus de {{nbCostumes}}', 'label' => 'costumes à l\'atelier'],
                 ]],
                 ['type' => 'doors', 'title' => 'Cinq univers, un seul interlocuteur', 'style' => 'photos', 'items' => [
-                    ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, spectacles de feu : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
+                    ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, musique : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
                     ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
                     ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
                     ['title' => 'Location de matériel', 'text' => 'Louez son, lumière, micros et consoles pour vos cérémonies, fêtes et spectacles, livrés et installés si besoin.', 'href' => '/location-materiel/', 'label' => 'Louer du matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
@@ -155,7 +155,7 @@ function site_default_pages(): array {
 
         // ============================================================ SPECTACLES
         'spectacles' => ['title' => 'Spectacles et animations pour vos événements', 'group' => 'Spectacles et événements',
-            'description' => 'Catalogue de spectacles clés en main pour communes, comités des fêtes, CSE et entreprises : déambulations, magie, cirque, contes, Noël, spectacles de feu. Devis immédiat partout en France.',
+            'description' => 'Catalogue de spectacles clés en main pour communes, comités des fêtes, CSE et entreprises : déambulations, magie, cirque, contes, musique, Noël. Devis immédiat partout en France.',
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Spectacles et événements', 'title' => 'Des spectacles clés en main, partout en France', 'text' => 'Choisissez, créez votre devis en deux minutes : contrats, sécurité et démarches sont pour nous.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Catalogue à imprimer (PDF)', '/spectacles/catalogue/', true)]],
                 ['type' => 'offers', 'title' => 'Le catalogue', 'intro' => '', 'theme' => '', 'limit' => '', 'filters' => true, 'une' => false],
@@ -180,8 +180,8 @@ function site_default_pages(): array {
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre fête d\'été, clés en main', 'text' => 'Artistes, programme et démarches : un seul contrat, de l\'après-midi jusqu\'au bouquet final.', 'image' => 'offer:les-sisters-bubling', 'buttons' => [site_btn('Voir les formules', '#formules'), site_btn('Créer mon devis', '/devis/', true)]],
                 ['type' => 'pricing', 'title' => 'Trois formules, à composer à votre goût', 'items' => [
-                    ['title' => 'Fête de village', 'price' => 'À partir de 2 800 €', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : spectacle de feu\nCompris : artistes déclarés, contrat de cession, sonorisation et technicien. Frais de déplacement en plus. Prix net : TVA non applicable."],
-                    ['title' => 'Soirée guinguette du 13 juillet', 'price' => 'À partir de 5 200 €', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 20 h : guinguette : concert de musique populaire, jeux anciens, buvette\n- 22 h 30 : spectacle de feu\n- 23 h : feu d'artifice\nCompris : artistes, sonorisation et technicien, artificier F4-T2, déclarations du feu. Frais de déplacement en plus. Prix net : TVA non applicable."],
+                    ['title' => 'Fête de village', 'price' => 'À partir de 2 800 €', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : concert\nCompris : artistes déclarés, contrat de cession, sonorisation et technicien. Frais de déplacement en plus. Prix net : TVA non applicable."],
+                    ['title' => 'Soirée guinguette du 13 juillet', 'price' => 'À partir de 5 200 €', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 20 h : guinguette : concert de musique populaire, jeux anciens, buvette\n- 22 h 15 : deuxième passage de la déambulation\n- 23 h : feu d'artifice\nCompris : artistes, sonorisation et technicien, artificier F4-T2, déclarations du feu. Frais de déplacement en plus. Prix net : TVA non applicable."],
                     ['title' => 'Marché nocturne', 'price' => 'À partir de 2 600 €', 'text' => "Exemple de déroulé :\n- 18 h à 23 h : personnages costumés et déambulations entre les stands\n- 21 h 30 : un spectacle pour rassembler le public\nCompris : artistes déclarés, costumes de l'atelier, contrat de cession, sonorisation et technicien. Frais de déplacement en plus. Prix net : TVA non applicable."],
                 ]],
                 ['type' => 'steps', 'title' => 'Quand réserver ?', 'intro' => 'Les programmes d\'été se bouclent tôt : voici le calendrier qui marche.', 'items' => [
@@ -211,7 +211,7 @@ function site_default_pages(): array {
             'blocks' => [
                 ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre événement, imaginé de A à Z', 'text' => 'Artistes, costumes, son et lumière, feu d\'artifice : une seule maison pour tout créer, et un seul contrat.', 'image' => 'offer:eva-viktor', 'buttons' => [site_btn('Parler de mon projet', '#demande'), site_btn('Voir les formats', '#formules', true)]],
                 ['type' => 'cards', 'title' => 'Ce que nous savons faire sous un même toit', 'intro' => 'Là où il faut d\'ordinaire quatre prestataires, vous n\'en avez qu\'un.', 'items' => [
-                    ['icon' => 'etoile', 'title' => 'Les artistes', 'text' => 'Déambulations, magie, cirque, musique, spectacles de feu : notre catalogue et nos réseaux.'],
+                    ['icon' => 'etoile', 'title' => 'Les artistes', 'text' => 'Déambulations, magie, cirque, musique : notre catalogue et nos réseaux.'],
                     ['icon' => 'costume', 'title' => 'Les costumes', 'text' => 'Notre atelier habille artistes, figurants et équipes selon le thème de votre événement.'],
                     ['icon' => 'musique', 'title' => 'La technique', 'text' => 'Son, micros et consoles de notre parc, installés et réglés pour votre lieu.'],
                     ['icon' => 'feu', 'title' => 'Les feux', 'text' => 'Un feu d\'artifice ou un final pyrotechnique tiré par notre artificier certifié F4-T2.'],
@@ -398,7 +398,7 @@ function site_default_pages(): array {
                     ['value' => '77 et 91', 'label' => 'tous les feux interdits à cette date en [Seine-et-Marne](https://www.sortiraparis.com/actualites/a-paris/articles/349012-seine-et-marne-tous-les-feux-d-artifice-du-14-juillet-desormais-interdits) et en [Essonne](https://www.ici.fr/ile-de-france/essonne-91/les-feux-d-artifice-du-14-juillet-interdits-dans-l-essonne-en-raison-du-risque-incendie-6067490)'],
                     ['value' => '15 avril', 'label' => 'date limite, en général, pour voter le budget de la commune ([collectivites-locales.gouv.fr](https://www.collectivites-locales.gouv.fr/node/1134))'],
                 ]],
-                ['type' => 'offers', 'title' => 'À la même date, un spectacle', 'intro' => 'Certains arrêtés visent aussi les flammes et les effets de scène. Envoyez-nous le vôtre : nous vérifions chaque spectacle avant le devis.', 'theme' => 'sans-feu', 'limit' => '9', 'filters' => false, 'une' => true],
+                ['type' => 'offers', 'title' => 'À la même date, un spectacle', 'intro' => 'Ces spectacles se jouent sans flamme : ils ont lieu même si les feux sont interdits. Envoyez-nous votre arrêté, nous le vérifions avec vous avant le devis.', 'theme' => 'sans-feu', 'limit' => '9', 'filters' => false, 'une' => true],
                 ['type' => 'steps', 'title' => 'Votre plan B, étape par étape', 'intro' => '', 'items' => [
                     ['title' => 'Avant le 15 avril', 'text' => 'Nous chiffrons le feu et la solution de remplacement. Vous inscrivez le montant au budget.'],
                     ['title' => 'À la signature', 'text' => 'Le contrat fixe la date de report du feu, ou le spectacle qui le remplace et son prix.'],
