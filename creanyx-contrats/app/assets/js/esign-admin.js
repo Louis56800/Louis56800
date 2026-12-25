@@ -3,7 +3,7 @@
 // leur propre circuit (rubrique Contrats).
 
 import { api, store } from './store.js?v=dev';
-import { esc, debounce } from './util.js?v=dev';
+import { esc, debounce, dateFr } from './util.js?v=dev';
 import { toast, confirmBox, copyText } from './ui.js?v=dev';
 import {
   COLORS, FIELD_LABEL, FIELD_ICON, FIELD_SIZE, renderPdf, placeBox, fetchBytes, sha256Bytes, readFileBytes, bytesToBase64, countPages,
@@ -16,7 +16,7 @@ const FILE_URL = new URL('../../esign-file.php', import.meta.url);
 const fileUrl = (id) => `${FILE_URL}?f=${encodeURIComponent(id)}`;
 const STATUS = { brouillon: 'Brouillon', envoye: 'En attente', signe: 'Signé', revoque: 'Annulé', expire: 'Expiré' };
 const BADGE = { brouillon: 'brouillon', envoye: 'envoye', signe: 'signe', revoque: 'a_renvoyer', expire: 'a_renvoyer' };
-const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const fmt = (iso) => (iso ? dateFr(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const rid = () => Math.random().toString(36).slice(2, 10);
 const MAX_MB = 15;
 

@@ -2,7 +2,7 @@
 // réglages du créateur de devis (VHR), statistiques de visite sans cookie.
 
 import { api } from './store.js?v=dev';
-import { esc, debounce } from './util.js?v=dev';
+import { esc, debounce, dateFr } from './util.js?v=dev';
 import { toast, modal, confirmBox } from './ui.js?v=dev';
 import { sectionShell } from './outils.js?v=dev';
 
@@ -10,7 +10,7 @@ const TABS = { '': 'Pages', prestations: 'Prestations', statistiques: 'Statistiq
 let OV = null; // données de la rubrique (pages, blocs, prestations, réglages)
 const load = async (force = false) => (OV = !force && OV ? OV : await api('site_overview'));
 const euros = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
-const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const fmtD = (iso) => (iso ? dateFr(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const pageUrl = (slug) => `${OV.siteUrl}${slug === 'accueil' ? '/' : `/${slug}/`}`;
 
 export async function viewSite(sub, arg) {

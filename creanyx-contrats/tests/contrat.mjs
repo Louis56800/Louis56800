@@ -1,6 +1,7 @@
 // Texte du contrat et contrôles avant envoi, sans navigateur : node tests/contrat.mjs
 import assert from 'node:assert/strict';
 import { DEFAULT_SETTINGS, newContractData, buildContract, validate, diffContract } from '../app/assets/js/contract.js';
+import { dateFr } from '../app/assets/js/util.js';
 
 const ARTICLE = 'Interdiction par les autorités';
 /** Contrat complet d'une mairie, avec la solution prévue `planB` en cas d'interdiction. */
@@ -27,6 +28,13 @@ const SPECTACLE = { type: 'spectacle', spectacle: 'Les Pirates', prix: 1800 };
 const FEU = { partie: 'le feu d\'artifice', part: 4000 };
 
 const tests = {
+  'le premier du mois s\'écrit « 1er », les autres jours ne changent pas'() {
+    const f = (iso, o = {}) => dateFr(new Date(`${iso}T12:00`), { day: 'numeric', month: 'long', ...o });
+    assert.equal(f('2027-03-01'), '1er mars');
+    assert.equal(f('2027-03-01', { weekday: 'long', year: 'numeric' }), 'lundi 1er mars 2027');
+    assert.equal(f('2027-01-01', { month: 'short', year: 'numeric' }), '1er janv. 2027');
+    for (const [iso, t] of [['2027-03-11', '11 mars'], ['2027-03-21', '21 mars'], ['2027-03-31', '31 mars'], ['2027-07-14', '14 juillet']]) assert.equal(f(iso), t);
+  },
   'sans solution prévue, le contrat ne change pas, même pour un ancien contrat enregistré'() {
     const ancien = contrat({}); delete ancien.planB;
     assert.equal(clause(ancien), null);

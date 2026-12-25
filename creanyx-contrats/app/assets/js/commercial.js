@@ -2,14 +2,14 @@
 // prestations importées du site et coffre-fort administratif.
 
 import { api } from './store.js?v=dev';
-import { esc, euros, dateCourte, capitalize, parseISO, todayISO, MOIS } from './util.js?v=dev';
+import { esc, euros, dateCourte, dateFr, capitalize, parseISO, todayISO, MOIS } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 
 const app = () => document.getElementById('app');
 const DAY = 864e5;
 const CONF = { source: ['Sourcé', 'signe'], pratique: ['Usage du secteur', 'envoye'], estimation: ['Estimation', 'brouillon'] };
 const KIND_ICON = { spectacle: '🎭', pyrotechnie: '🎆', costumes: '🧵', autre: '✨' };
-const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const fmtD = (iso) => (iso ? dateFr(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -87,8 +87,8 @@ export function limitDate(action, month) {
   if (!L.m) return new Date(y, month, 0, 23, 59);
   return new Date(L.m < month ? y + 1 : y, L.m - 1, L.j, 23, 59);
 }
-const fmtLong = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const fmtShort = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const fmtLong = (d) => dateFr(d, { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtShort = (d) => dateFr(d, { day: 'numeric', month: 'short' });
 function daysLeft(d) { return Math.ceil((d - new Date()) / DAY); }
 function deadlineLine(a, A, month) {
   const d = limitDate(a, month); if (!d) return '';
@@ -748,7 +748,7 @@ async function tabLeads(box, ctx) {
     ${L.length ? L.map((l) => `<div class="card ${l.handled ? 'muted' : ''}"><div class="card-body" style="padding-top:12px">
       <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="badge ${l.source === 'devis' ? 'signe' : 'envoye'}">${esc(LEAD_SRC[l.source] || l.source || 'Espace programmateur')}</span>${l.campaign ? `<span class="badge">campagne ${esc(l.campaign)}</span>` : ''}<span class="note">${fmtDT(l.created_at)}</span></div>
       <p class="note">${esc(l.name)}${l.email ? ` · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}${l.phone ? ` · <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}
-        ${l.event_date ? `<br>Date souhaitée : ${esc(/^\d{4}-\d\d-\d\d$/.test(l.event_date) ? new Date(l.event_date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
+        ${l.event_date ? `<br>Date souhaitée : ${esc(/^\d{4}-\d\d-\d\d$/.test(l.event_date) ? dateFr(new Date(l.event_date + 'T12:00'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
       ${leadDetails(l)}${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}
       <div class="row">${String(l.source || '').startsWith('contact') && !l.offer_id ? `<a class="btn small primary" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Votre message à CREANYX')}">Répondre</a>` : `<button class="btn small primary" data-contract="${esc(l.id)}">Créer le contrat</button>`}
         <label class="check"><input type="checkbox" data-done="${esc(l.id)}" ${l.handled ? 'checked' : ''}> Traitée</label>

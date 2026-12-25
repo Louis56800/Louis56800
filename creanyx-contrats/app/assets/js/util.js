@@ -33,6 +33,9 @@ export function dateLongue(date, { jour = true } = {}) {
   return jour ? `${JOURS[date.getDay()]} ${s}` : s;
 }
 
+/** Date écrite par le navigateur, avec « 1er » le premier du mois (il écrit « 1 mars »). */
+export const dateFr = (date, opts) => date.toLocaleDateString('fr-FR', opts).replace(/\b1 (?=\p{L})/u, '1er ');
+
 /** « 14/12/2026 » */
 export function dateCourte(date) {
   if (!date) return '—';

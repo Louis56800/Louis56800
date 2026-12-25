@@ -2,7 +2,7 @@
 
 import { viewSignatures } from './esign-admin.js?v=dev';
 import { api, store } from './store.js?v=dev';
-import { esc, euros, debounce } from './util.js?v=dev';
+import { esc, euros, debounce, dateFr } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 import { pdfLib, downloadBytes, fetchBytes } from './esign-core.js?v=dev';
 
@@ -17,8 +17,8 @@ export function sectionShell(title, base, tabs, active) {
   return app().querySelector('#sect');
 }
 const DAY = 864e5;
-const fmtD = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-const fmtDL = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—');
+const fmtD = (iso) => (iso ? dateFr(new Date(`${String(iso).slice(0, 10)}T12:00:00`), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const fmtDL = (iso) => (iso ? dateFr(new Date(`${String(iso).slice(0, 10)}T12:00:00`), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 const ddmmyyyy = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 const today = () => new Date().toISOString().slice(0, 10);
 const daysTo = (iso) => Math.round((new Date(`${String(iso).slice(0, 10)}T12:00:00`) - new Date(`${today()}T12:00:00`)) / DAY);
