@@ -187,7 +187,8 @@ html:not(.js) .sub { position: static; transform: none; }
 /* parcours par profil : liens en texte seul */
 .doors.paths { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 32px; }
 .doors.paths > :nth-child(n) { grid-column: auto; }
-.path { display: flex; flex-direction: column; padding: 22px 0 4px; border-top: 2px solid var(--line); color: var(--ink); text-decoration: none; transition: border-color .2s, color .2s; }
+.doors.paths.n3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.path { display: flex; flex-direction: column; padding: 22px 0; border-top: 2px solid var(--line); color: var(--ink); text-decoration: none; transition: border-color .2s, color .2s; }
 .path:hover { border-top-color: var(--gold-3); color: var(--ink); }
 .path .door-title { color: var(--ink); overflow-wrap: break-word; min-width: 0; }
 .path .door-text { color: var(--muted); }
@@ -457,7 +458,7 @@ html:not(.js) .sub { position: static; transform: none; }
 .theme-dark .feature, .theme-dark .price-card, .theme-dark .form, .theme-dark .box, .theme-dark .clients li { background: var(--night-3); border-color: var(--line-dark); }
 .theme-dark .sec-alt .feature { background: var(--night-3); }
 .theme-dark .f-ico { background: var(--c-a-207-169-94-14); }
-.theme-dark .price, .theme-dark .figures dt { color: var(--gold-2); }
+.theme-dark .price, .theme-dark .figures dt, .theme-dark .card-tags, .theme-dark .field em { color: var(--gold-2); }
 .theme-dark .figures dd { color: var(--on-dark-muted); }
 .theme-dark .faq details { border-color: var(--line-dark); }
 .theme-dark a { color: var(--gold-2); }
@@ -470,6 +471,8 @@ html:not(.js) .sub { position: static; transform: none; }
 .theme-dark .card { background: var(--night-3); border-color: var(--line-dark); }
 .theme-dark .card h3 a { color: var(--on-dark); }
 .theme-dark .facts { color: var(--on-dark); }
+.theme-dark .sel-btn[aria-pressed="false"] { color: var(--on-dark-muted); }
+.theme-dark .form { color-scheme: dark; }
 .theme-dark .steps li { background: linear-gradient(180deg, var(--c-a-207-169-94-12), transparent 70%); }
 .theme-dark .step-n { color: var(--gold); }
 .theme-dark .site-footer { border-top: 1px solid var(--line-dark); }

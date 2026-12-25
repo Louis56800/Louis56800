@@ -183,7 +183,7 @@ async function viewPageEditor(slug) {
 
 const FIELD_LABELS = {
   title: 'Titre', text: 'Texte', image: 'Image', buttons: 'Boutons', variant: 'Style', items: 'Éléments', href: 'Lien', label: 'Texte du lien',
-  body: 'Texte', align: 'Alignement', reverse: 'Image à gauche', intro: 'Introduction', icon: 'Pictogramme', theme: 'Thème (catégorie, « saison », « ete » ou « noel »)',
+  body: 'Texte', align: 'Alignement', reverse: 'Image à gauche', intro: 'Introduction', icon: 'Pictogramme', theme: 'Thème (catégorie, « saison », « ete », « noel » ou « sans-feu »)',
   limit: 'Nombre maximum', filters: 'Afficher les filtres', une: 'Spectacles « à la une » d\'abord', q: 'Question', a: 'Réponse', names: 'Noms à ajouter (un par ligne)',
   author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page',
   style: 'Présentation', value: 'Chiffre',
@@ -193,7 +193,7 @@ const BLOCK_HELP = {
   doors: 'Présentation « photos » : cartes avec image. Présentation « liens » : parcours en texte seul, par exemple « Vous êtes une mairie ».',
   figures: 'N\'indiquez que des chiffres vrais et vérifiables. Le bloc est masqué tant que vous ne l\'affichez pas.',
   clients: 'Les organisateurs de vos contrats signés s\'affichent automatiquement ; ajoutez ici d\'autres noms si besoin.',
-  offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite.',
+  offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite. « sans-feu » : ni feu, ni Noël.',
   cards: 'Pictogrammes : licence, contrat, paie, mairie, calendrier, securite, outil, contact, costume, stock, feu, musique, etoile.',
   doors: 'Image : « offer:adresse-de-la-fiche » reprend la 1re photo d\'une fiche (ex. offer:location-costumes).',
 };

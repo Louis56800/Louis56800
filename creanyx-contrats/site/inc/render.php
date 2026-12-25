@@ -196,7 +196,7 @@ function nav_items(): array {
             ['', 'Par occasion'], ['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacle-marche-de-noel/', 'Noël'], ['/animation-medievale/', 'Fêtes médiévales'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
         ['/production-artistes/', 'Production d\'artistes', []],
         ['/costumes/', 'Costumes', [['/costumes/location/', 'Location'], ['/costumes/creation/', 'Création sur mesure']]],
-        ['/feux-artifice/', 'Feux d\'artifice', []],
+        ['/feux-artifice/', 'Feux d\'artifice', [['/feux-artifice/', 'Formules et prix'], ['/feux-hiver-voeux-du-maire/', 'Feux d\'hiver et vœux'], ['/feu-artifice-interdit/', 'Si le feu est interdit']]],
         ['/location-materiel/', 'Location de matériel', []],
     ];
 }
@@ -211,6 +211,7 @@ function header_cta(string $path, string $body): ?array {
         '/costumes/location/', '/location-materiel/' => ['Réserver', '#demande'],
         '/costumes/creation/' => ['Demander une création', '#demande'],
         '/production-artistes/' => ['Calculer ma part', '#ma-part'],
+        '/feux-hiver-voeux-du-maire/' => ['Créer mon devis', '/devis/?theme=noel'],
         default => ['Créer mon devis', '/devis/'],
     };
     // bloc visé retiré dans l'éditeur de pages : retour au bouton général

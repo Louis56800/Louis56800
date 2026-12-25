@@ -95,14 +95,12 @@ function block_steps(array $b): string {
     return $h . '</ol></div></section>';
 }
 
-/** Spectacles filtrés : thème = catégorie, « saison » (été de janvier à août, Noël ensuite), « ete » ou « noel ». */
+/** Spectacles filtrés : thème = catégorie, « saison » (été de janvier à août, Noël ensuite), « ete » (hors Noël) ou « sans-feu » (hors Noël et hors catégorie Feu). */
 function offers_for(string $theme): array {
     $shows = site_shows();
     if ($theme === 'saison') $theme = (int)date('n') >= 9 ? 'noel' : 'ete';
-    $isNoel = fn($o) => in_array('noel', array_map('site_slugify', $o['categories']), true);
-    if ($theme === 'ete') $shows = array_filter($shows, fn($o) => !$isNoel($o));
-    elseif ($theme === 'noel') $shows = array_filter($shows, $isNoel);
-    elseif ($theme !== '') $shows = array_filter($shows, fn($o) => in_array(site_slugify($theme), array_map('site_slugify', $o['categories']), true));
+    $sauf = ['ete' => ['noel'], 'sans-feu' => ['noel', 'feu']][$theme] ?? null;
+    if ($theme !== '') $shows = array_filter($shows, fn($o) => $sauf ? !array_intersect($sauf, array_map('site_slugify', $o['categories'])) : in_array(site_slugify($theme), array_map('site_slugify', $o['categories']), true));
     return array_values($shows);
 }
 
@@ -139,7 +137,7 @@ function offer_card(array $o, bool $lazy = true): string {
         . '</div></article>';
 }
 
-function block_offers(array $b): string {
+function block_offers(array $b, int $i = 0): string {
     $shows = offers_for($b['theme'] ?? '');
     if (!empty($b['une'])) usort($shows, fn($a, $c) => (int)!empty($c['extra']['aLaUne']) <=> (int)!empty($a['extra']['aLaUne']));
     $limit = (int)($b['limit'] ?? 0);
@@ -157,7 +155,8 @@ function block_offers(array $b): string {
         $h .= why_creanyx();
     }
     $h .= '<div class="grid-offers">';
-    foreach ($shows as $k => $o) $h .= offer_card($o, $k > 2);
+    // photos chargées d'emblée seulement si la grille suit le bandeau : plus bas, elles retardaient la photo du bandeau
+    foreach ($shows as $k => $o) $h .= offer_card($o, $i > 1 || $k > 2);
     $h .= '</div><p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>';
     return $h . '</div></section>';
 }
@@ -290,7 +289,7 @@ function block_devis(array $b): string {
     $list = [];
     foreach (site_shows() as $o) {
         $imgs = site_offer_images($o);
-        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'img' => preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', '$1-160.jpg', $imgs[0] ?? ''), 'themes' => $o['categories'], 'duree' => $o['extra']['duree'] ?? ''];
+        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'img' => preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', '$1-160.jpg', $imgs[0] ?? ''), 'themes' => array_map('site_slugify', $o['categories']), 'duree' => $o['extra']['duree'] ?? ''];
     }
     $S = site_settings();
     $cfg = ['offers' => $list, 'token' => site_form_token(), 'delai' => $S['delaiReponse']];

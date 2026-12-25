@@ -180,10 +180,10 @@
   function devis(root, cfg) {
     const byId = new Map(cfg.offers.map((o) => [o.id, o])), bySlug = new Map(cfg.offers.map((o) => [o.slug, o]));
     const state = { items: new Map(), commune: null, est: null };
-    // spectacle de la fiche d'où vient le visiteur, sinon ses favoris ; les deux passent en tête de liste
+    // spectacle de la fiche d'où vient le visiteur, sinon ses favoris ; les deux passent en tête de liste, puis le thème de l'adresse (?theme=noel)
     const favs = sel().map((x) => x.slug), pre = qs.get('s') ? [qs.get('s')] : favs;
     pre.forEach((s) => { const o = bySlug.get(s); if (o) state.items.set(o.id, 1); });
-    const rank = (o) => (pre.includes(o.slug) ? 0 : favs.includes(o.slug) ? 1 : 2);
+    const rank = (o) => (pre.includes(o.slug) ? 0 : favs.includes(o.slug) ? 1 : o.themes.includes(qs.get('theme')) ? 2 : 3);
     cfg.offers.sort((a, b) => rank(a) - rank(b));
     // étapes comptées une fois par page ouverte, sans rien garder dans le navigateur ; « prix » = prix complet, voyage compris
     const seen = new Set();

@@ -144,11 +144,12 @@ for (const u of ['wp-login.php', 'wp-admin/', 'media/0000000000000000-800.jpg', 
 for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['sitemap_index.xml', '/sitemap.xml']]) { const r = await fetch(B + u, { redirect: 'manual' }); if (r.status !== 301 || !r.headers.get('location').endsWith(to)) errs.push(`/${u} : ${r.status} ${r.headers.get('location')}`); }
 { const t = await (await fetch(B + 'llms.txt')).text(); if (!t.startsWith('# CREANYX') || !t.includes('/spectacles/')) errs.push('llms.txt incomplet'); }
 // pages départementales publiées et liées au profil Google
-for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/', 'guide-preparer-14-juillet/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
+for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/', 'guide-preparer-14-juillet/', 'feu-artifice-interdit/', 'feux-hiver-voeux-du-maire/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
 { const t = await (await fetch(B)).text(); if (!t.includes('p:domain_verify" content="abc123def4567890abc123def4567890"') || !t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
 // bouton de l'en-tête adapté au métier de la page ; absent du devis (il effacerait la saisie en cours)
 for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacles/', 'Créer mon devis', '/devis/'], [`spectacles/${sv.slug}/`, 'Créer mon devis', `/devis/?s=${sv.slug}`],
   ['feux-artifice/', 'Demander une étude', '#demande'], ['costumes/', 'Réserver', '/costumes/location/#demande'], ['costumes/location/', 'Réserver', '#demande'], ['costumes/creation/', 'Demander une création', '#demande'],
+  ['feu-artifice-interdit/', 'Créer mon devis', '/devis/'], ['feux-hiver-voeux-du-maire/', 'Créer mon devis', '/devis/?theme=noel'],
   ['location-materiel/', 'Réserver', '#demande'], ['production-artistes/', 'Calculer ma part', '#ma-part'], ['devis/', null, null]]) {
   await pub.goto(B + u); const cta = pub.locator('.header-actions .btn');
   const got = await cta.count() ? [(await cta.textContent()).trim(), await cta.getAttribute('href')] : [null, null];
@@ -174,6 +175,24 @@ step('bouton de l\'en-tête par métier');
   await pub.goto(B + `spectacles/${sv.slug}/`); await pub.click('.header-actions .btn'); await pub.waitForSelector('[data-pick]');
   if (await checked() !== offer.id) errs.push('devis : spectacle de la fiche non repris (' + await checked() + ')');
   await pub.evaluate(() => localStorage.clear()); step('devis prérempli par la fiche et par les favoris');
+}
+// feu interdit : aucun spectacle de feu ni de Noël proposé à la place ; hiver : devis ouvert sur les spectacles de Noël, rien de coché d'office
+{
+  const html = async (u) => (await fetch(B + u)).text(), themes = (t) => [...t.matchAll(/offer-card" data-themes="([^"]*)"/g)].map((m) => m[1].split(' '));
+  const feu = themes(await html('feu-artifice-interdit/')), hiver = themes(await html('feux-hiver-voeux-du-maire/'));
+  if (!feu.length || feu.some((t) => t.includes('feu') || t.includes('noel'))) errs.push('feu interdit, spectacles proposés : ' + JSON.stringify(feu));
+  if (!hiver.length || hiver.some((t) => !t.includes('noel'))) errs.push('feux d\'hiver, spectacles proposés : ' + JSON.stringify(hiver));
+  const noel = (await api('site_overview')).offers.filter((o) => o.kind === 'spectacle' && o.visible && o.categories.includes('Noël')).map((o) => o.id);
+  await pub.goto(B + 'feux-hiver-voeux-du-maire/'); await pub.click('.hero .btn-gold').catch(() => {}); await pub.waitForSelector('[data-pick]', { timeout: 5000 }).catch(() => {});
+  const pick = await pub.$$eval('[data-pick] input', (l) => l.map((i) => [i.value, i.checked]));
+  if (!noel.length || pick.slice(0, noel.length).map((x) => x[0]).sort().join() !== [...noel].sort().join() || pick.some((x) => x[1])) errs.push('devis d\'hiver : spectacles de Noël pas en tête, ou spectacle coché d\'office');
+  // les deux pages se trouvent depuis le menu, les feux, les fêtes d'été, les collectivités, le guide du 14 juillet et la page de Noël
+  for (const [u, to] of [['', '/feu-artifice-interdit/'], ['', '/feux-hiver-voeux-du-maire/'], ['feux-artifice/', '/feu-artifice-interdit/'], ['feux-artifice/', '/feux-hiver-voeux-du-maire/'], ['fetes-ete-14-juillet/', '/feu-artifice-interdit/'],
+    ['collectivites/', '/feu-artifice-interdit/'], ['guide-preparer-14-juillet/', '/feu-artifice-interdit/'], ['spectacle-marche-de-noel/', '/feux-hiver-voeux-du-maire/']]) {
+    const t = await html(u), where = u ? t.slice(t.indexOf('<main'), t.indexOf('</main>')) : t.slice(t.indexOf('id="menu"'), t.indexOf('</nav>'));
+    if (!where.includes(`href="${to}"`)) errs.push(`lien vers ${to} absent de /${u}`);
+  }
+  step('pages feu interdit et feux d\'hiver');
 }
 // étapes du devis comptées sans cookie ni identifiant, robots exclus, sans gonfler les pages vues
 {
@@ -203,7 +222,7 @@ step('bouton de l\'en-tête par métier');
 // téléphone : aucun champ sous 16 px (sinon l'iPhone zoome), en-tête sans débordement à 320 px
 {
   const m = await browser.newPage({ viewport: { width: 320, height: 640 } });
-  for (const u of ['devis/', 'spectacles/', 'contact/', 'feux-artifice/', 'costumes/location/', 'costumes/creation/', 'location-materiel/', 'production-artistes/', '']) {
+  for (const u of ['devis/', 'spectacles/', 'contact/', 'feux-artifice/', 'costumes/location/', 'costumes/creation/', 'location-materiel/', 'production-artistes/', 'feu-artifice-interdit/', 'feux-hiver-voeux-du-maire/', '']) {
     await m.goto(B + u); if (u === 'devis/') { await m.waitForSelector('[data-pick] input'); await m.locator('[data-pick] input').first().check(); }
     const r = await m.evaluate(() => ({ small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), select, textarea')].filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).map((i) => i.name || i.type), w: document.documentElement.scrollWidth,
       head: [...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
