@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from build import liste_exclusion, nom_commune_cle
 from ciblage import plain, score_contact, type_adresse
 from export import REF, salutation
 
@@ -57,7 +58,22 @@ def propre(d: pd.DataFrame) -> pd.DataFrame:
     anonyme = mairie & d["company"].str.fullmatch(r"(?i)mairie|marie|commune|h[oô]tel de ville")
     d.loc[anonyme, "company"] = "Mairie - " + d.loc[anonyme, "city"].str.title()
     # Sinon un service rattaché (crèche, salle, centre social), gardé seulement s'il s'occupe de culture ou de fêtes.
-    return d[~mairie | d["company"].str.match(r"(?i)(mairie|commune|ville)\b") | d["email"].str.match(r"[^@]*(cultur|fete|evenement)")]
+    d = d[~mairie | d["company"].str.match(r"(?i)(mairie|commune|ville)\b") | d["email"].str.match(r"[^@]*(cultur|fete|evenement)")]
+    # Le registre des associations range aussi des théâtres et des entreprises parmi les comités des fêtes.
+    fete = d["company"].map(plain).str.contains(r"fete|animation|loisir|rural|amicale|carnaval|comite|festi|associa|club|mairie|commune")
+    return d[(d["segment"] != "Comité des fêtes") | fete]
+
+
+def commune_sure(officiel: str, societe: str, ville: str) -> str:
+    """Nom officiel de la commune, à écrire dans l'objet du message ; vide si ni la ville ni la structure ne le confirment."""
+    nom = nom_commune_cle(officiel)
+    return officiel if nom and any(f" {nom} " in f" {nom_commune_cle(x)} " for x in (societe, ville)) else ""
+
+
+def une_par_structure(z: pd.DataFrame) -> pd.DataFrame:
+    """La meilleure adresse de chaque structure. Sans ville, un même lieu a plusieurs identifiants : son nom et son code postal le trahissent."""
+    z = z.sort_values("rang_structure").drop_duplicates("structure_id")
+    return z[z["company"].eq("") | ~z.duplicated(["company", "city", "zipCode"])]
 
 
 # Fichiers du Drive dont l'origine est inconnue. Le RGPD oblige à dire d'où vient l'adresse d'une personne :
@@ -92,23 +108,27 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
         d = d[~d["structure_id"].isin(x["structure_id"]) & ~d["email"].isin(x["email"])]
     for f in avec:  # seulement les structures d'une autre liste
         d = d[d["structure_id"].isin(pd.read_csv(f, dtype=str)["structure_id"])]
-    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure", "sources"])
-    d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": "", "sources": ""})
+    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure", "sources", "sous_type"])
+    d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": "", "sources": "", "sous_type": ""})
+    # Festivals de cinéma, de livres ou d'art : ils n'achètent pas de spectacle.
+    d = d[~d["email"].isin(liste_exclusion(data)) & ~((d["segment"] == "Festival") & d["sous_type"].str.match("Cinéma|Livre|Arts visuels"))].copy()
     d["a_part"] = origine_inconnue(d)
     # Pas de nom de personne non plus : ce sont souvent des dirigeants de 2021.
     d.loc[d["sources"].map(sans_origine), ["civilite", "firstName", "lastName", "salutation"]] = ["", "", "", "Madame, Monsieur"]
     d["origine"] = d["sources"].str.replace("OSINT : site ", "site ", regex=False).str.replace("Drive : ", "votre fichier ", regex=False)
     c = communes(data)
     # Localisation : code INSEE, sinon code postal + ville, sinon code postal seul
-    pos = c.drop_duplicates("insee").set_index("insee")[["lat", "lon", "dep"]]
+    pos = c.drop_duplicates("insee").set_index("insee")[["lat", "lon", "dep", "nom"]]
     d = d.join(pos, on="code_insee")
     plain = lambda s: re.sub(r"[^a-z]", "", s.lower().translate(str.maketrans("éèêëàâäîïôöûüùç", "eeeeaaaiioouuuc")))
-    par_cp_ville = c.assign(k=c["cp"] + c["nom"].map(plain)).drop_duplicates("k").set_index("k")[["lat", "lon", "dep"]]
-    par_cp = c.sort_values("pop", ascending=False).drop_duplicates("cp").set_index("cp")[["lat", "lon", "dep"]]
+    par_cp_ville = c.assign(k=c["cp"] + c["nom"].map(plain)).drop_duplicates("k").set_index("k")[["lat", "lon", "dep", "nom"]]
+    par_cp = c.sort_values("pop", ascending=False).drop_duplicates("cp").set_index("cp")[["lat", "lon", "dep", "nom"]]
     for cle, table in ((d["cp"].where(d["cp"] != "", d["zipCode"]) + d["city"].map(plain), par_cp_ville),
                        (d["cp"].where(d["cp"] != "", d["zipCode"]), par_cp)):
         manque = d["lat"].isna()
-        d.loc[manque, ["lat", "lon", "dep"]] = table.reindex(cle[manque]).to_numpy()
+        d.loc[manque, ["lat", "lon", "dep", "nom"]] = table.reindex(cle[manque]).to_numpy()
+    interco = d["segment"].str.startswith("Communauté")  # la ville du siège n'est pas son nom
+    d["commune"] = ["" if i else commune_sure(*x) for i, *x in zip(interco, d["nom"].fillna(""), d["company"], d["city"])]
 
     if commune:
         centres = c[c["insee"] == commune]
@@ -127,10 +147,10 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     z = d[d["distance_km"] <= rayon].copy()
     a_part, z = z[z["a_part"]], z[~z["a_part"]].copy()
     if un_par_structure:
-        z = z.sort_values("rang_structure").drop_duplicates("structure_id")
+        z = une_par_structure(z).copy()
     z["department"] = z["dep"]
     z = z.sort_values(["dep", "distance_km", "city", "structure_id"])
-    cols = [k for k in pd.read_csv(src, nrows=0).columns] + ["distance_km", "origine"]
+    cols = [k for k in pd.read_csv(src, nrows=0).columns] + ["commune", "distance_km", "origine"]
 
     nom = nom or f"{conseil} – {titre} – {int(rayon)} km" + (" – 1 par structure" if un_par_structure else "")
     out = data / "sortie" / "export" / "zones"

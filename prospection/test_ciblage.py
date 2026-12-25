@@ -3,7 +3,7 @@ import pandas as pd
 
 from ciblage import score_contact
 from export import salutation
-from zone import origine_inconnue, propre
+from zone import commune_sure, origine_inconnue, propre, une_par_structure
 
 CAS = [  # segment, email, intitulé, gardé ?
     ("mairie", "mairie@ville.fr", "", True), ("mairie", "fetes@ville.fr", "", True),
@@ -38,6 +38,20 @@ for *x, attendu in SALUTATIONS:
 d = propre(pd.DataFrame([{"segment": "Mairie", "email": e, "title": "", "civilite": "", "firstName": "", "lastName": "", "company": c, "city": "VILLE TEST"}
                          for e, c in (("a@ville.fr", "MAIRIE"), ("b@ville.fr", "Mairie de Ville Test"), ("c@ville.fr", "CABINET MEDICAL"), ("police.municipale@ville.fr", "MAIRIE"))]))
 assert list(d["company"]) == ["Mairie - Ville Test", "Mairie de Ville Test"], list(d["company"])
+COMITES = [("Comité des Fêtes de Ville Test", True), ("Foyer rural – Ville Test", True), ("THEATRE DE VILLE TEST", False), ("BOIS ENERGIE", False)]
+d = propre(pd.DataFrame([{"segment": "Comité des fêtes", "email": f"a{i}@x.fr", "title": "", "civilite": "", "firstName": "", "lastName": "", "company": c, "city": "VILLE TEST"}
+                         for i, (c, _) in enumerate(COMITES)]))
+assert list(d["company"]) == [c for c, garde in COMITES if garde], list(d["company"])
+COMMUNES = [  # nom officiel, société, ville, nom à écrire dans l'objet
+    ("Saint-Fargeau-Ponthierry", "MAIRIE", "ST FARGEAU PONTHIERRY", "Saint-Fargeau-Ponthierry"), ("Le Mée-sur-Seine", "Mairie - Le Mée-Sur-Seine", "", "Le Mée-sur-Seine"),
+    ("Fontainebleau", "Association fêtes et animation – Samois-sur-Seine", "Samois-sur-Seine", ""), ("", "Mairie - Beautheil", "BEAUTHEIL", ""),
+]
+for *x, attendu in COMMUNES:
+    assert commune_sure(*x) == attendu, (x, commune_sure(*x))
+# Un message par lieu : même identifiant, ou même nom, même ville et même code postal ; un nom vide ne rapproche rien.
+LIEUX = [("1", "Mairie A", "A", "77000", 1), ("1", "Mairie A", "A", "77000", 2), ("2", "Château", "", "95780", 1), ("3", "Château", "", "95780", 2), ("4", "Château", "B", "95000", 1), ("5", "", "", "95780", 1), ("6", "", "", "95780", 2)]
+d = une_par_structure(pd.DataFrame(LIEUX, columns=["structure_id", "company", "city", "zipCode", "rang_structure"]))
+assert sorted(d["structure_id"]) == ["1", "2", "4", "5", "6"], list(d["structure_id"])
 PARC, F2021, ANNUAIRE = "Drive : BDD Parc attraction, zoo, animation", "Drive : export-34265 (fichier entreprises 2021)", "Annuaire de l'administration (service-public.fr)"
 ORIGINES = [  # email, société, dirigeant, sources, à part ?
     ("contact@film.fr", "ALDO MOREAU", "", F2021, False), ("chayafilms@film.fr", "CHAYA FILMS", "Durand", F2021, False),
@@ -48,4 +62,4 @@ ORIGINES = [  # email, société, dirigeant, sources, à part ?
 ]
 r = list(origine_inconnue(pd.DataFrame([{"email": e, "company": c, "firstName": "", "lastName": n, "sources": s} for e, c, n, s, _ in ORIGINES])))
 assert r == [x[-1] for x in ORIGINES], r
-print("ok", len(CAS) + len(SALUTATIONS) + 1 + len(ORIGINES), "cas")
+print("ok", len(CAS) + len(SALUTATIONS) + 1 + len(COMITES) + len(COMMUNES) + len(LIEUX) + len(ORIGINES), "cas")

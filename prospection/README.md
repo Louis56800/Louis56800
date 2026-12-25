@@ -53,6 +53,8 @@ python3 zone.py $D --conseil comite-saison --commune 77284 --rayon 50           
 
 Sortie dans `sortie/export/zones/` : un classeur (1er onglet « Tous les contacts » à importer, résumé, puis un onglet par département trié par distance, avec la colonne `distance_km`) et le CSV à importer dans l'outil d'envoi. Lancez `export.py` avant : `zone.py` part du fichier du conseil.
 
+`zone.py` retire aussi ce qui n'achète pas de spectacle : adresses du dossier `exclusion/`, services de mairie sans rapport (police, école), festivals de cinéma, de livres ou d'arts visuels. La colonne `commune` donne le nom officiel de la commune, seulement si la ville ou la structure le confirme. `python3 test_ciblage.py` contrôle ces règles.
+
 ## Vérification des emails (`verif_email.py`)
 
 Sans envoyer de message, chaque adresse reçoit un statut :
