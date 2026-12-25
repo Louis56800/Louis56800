@@ -8,6 +8,7 @@ et le CSV prêt à importer dans l'outil d'envoi.
   python3 zone.py $D --conseil pyro-14-juillet --departements 77 --rayon 30
   python3 zone.py $D --conseil mairie-ete --departements 77,91 --rayon 0 --un-par-structure
   python3 zone.py $D --conseil comite-saison --commune 77288 --rayon 50     # autour de Melun (code INSEE)
+  python3 zone.py $D --conseil mairie-noel --departements 28,78 --un-par-structure --segments "Mairie" --sans liste1.csv --nom "4 – Mairies"
 """
 import argparse
 import json
@@ -18,6 +19,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from ciblage import score_contact
+from export import REF, salutation
 
 GEO_URL = ("https://geo.api.gouv.fr/communes?fields=code,nom,codesPostaux,centre,population,codeDepartement"
            "&format=json&geometry=centre")
@@ -44,9 +48,29 @@ def dist_min(lat, lon, clat, clon) -> np.ndarray:
     return (2 * 6371 * np.arcsin(np.sqrt(h))).min(axis=1) if len(clat) else np.full(len(lat), np.inf)
 
 
-def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, un_par_structure: bool) -> Path:
+def propre(d: pd.DataFrame) -> pd.DataFrame:
+    """Applique les règles actuelles à un export plus ancien : mauvais service écarté, formule d'appel, nom de la mairie."""
+    cles = {v["label"]: k for k, v in json.loads((REF / "conseils.json").read_text())["segments"].items()}
+    d = d[[not score_contact(cles.get(s, ""), e, t, "")[3] for s, e, t in zip(d["segment"], d["email"], d["title"])]].copy()
+    d["salutation"] = [salutation(*x) for x in zip(d["title"], d["civilite"], d["firstName"], d["lastName"])]
+    mairie = d["segment"] == "Mairie"
+    anonyme = mairie & d["company"].str.fullmatch(r"(?i)mairie|marie|commune|h[oô]tel de ville")
+    d.loc[anonyme, "company"] = "Mairie - " + d.loc[anonyme, "city"].str.title()
+    # Sinon un service rattaché (crèche, salle, centre social), gardé seulement s'il s'occupe de culture ou de fêtes.
+    return d[~mairie | d["company"].str.match(r"(?i)(mairie|commune|ville)\b") | d["email"].str.match(r"[^@]*(cultur|fete|evenement)")]
+
+
+def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, un_par_structure: bool,
+         segments: list[str] = (), sans: list[str] = (), avec: list[str] = (), nom: str = "") -> Path:
     src = data / "sortie" / "export" / "conseils" / "csv" / f"{conseil}.csv"
-    d = pd.read_csv(src, dtype=str).fillna("")
+    d = propre(pd.read_csv(src, dtype=str).fillna(""))
+    if segments:
+        d = d[d["segment"].isin(segments)]
+    for f in sans:  # structures d'une autre liste : on ne leur écrit pas deux fois
+        x = pd.read_csv(f, dtype=str).fillna("")
+        d = d[~d["structure_id"].isin(x["structure_id"]) & ~d["email"].isin(x["email"])]
+    for f in avec:  # seulement les structures d'une autre liste
+        d = d[d["structure_id"].isin(pd.read_csv(f, dtype=str)["structure_id"])]
     base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure"])
     d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": ""})
     c = communes(data)
@@ -82,7 +106,7 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     z = z.sort_values(["dep", "distance_km", "city", "structure_id"])
     cols = [k for k in pd.read_csv(src, nrows=0).columns] + ["distance_km"]
 
-    nom = f"{conseil} – {titre} – {int(rayon)} km" + (" – 1 par structure" if un_par_structure else "")
+    nom = nom or f"{conseil} – {titre} – {int(rayon)} km" + (" – 1 par structure" if un_par_structure else "")
     out = data / "sortie" / "export" / "zones"
     out.mkdir(parents=True, exist_ok=True)
     resume = z.groupby("dep").agg(Contacts=("email", "size"), Structures=("structure_id", "nunique"),
@@ -112,8 +136,13 @@ if __name__ == "__main__":
     p.add_argument("--commune", default="", help="code INSEE d'une commune centre (à la place des départements)")
     p.add_argument("--rayon", type=float, default=0, help="km autour de la zone (0 : la zone seule)")
     p.add_argument("--un-par-structure", action="store_true", help="garde le meilleur contact de chaque structure")
+    p.add_argument("--segments", default="", help="types de structure à garder, séparés par |")
+    p.add_argument("--sans", action="append", default=[], help="CSV dont on retire les structures (répétable)")
+    p.add_argument("--avec", action="append", default=[], help="CSV dont on garde seulement les structures (répétable)")
+    p.add_argument("--nom", default="", help="nom du fichier de sortie")
     a = p.parse_args()
     deps = [x.strip().zfill(2) for x in a.departements.split(",") if x.strip()]
     if not deps and not a.commune:
         p.error("indiquez --departements ou --commune")
-    print(zone(Path(a.data_dir), a.conseil, deps, a.commune, a.rayon, a.un_par_structure))
+    print(zone(Path(a.data_dir), a.conseil, deps, a.commune, a.rayon, a.un_par_structure,
+               [x for x in a.segments.split("|") if x], a.sans, a.avec, a.nom))

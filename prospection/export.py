@@ -55,14 +55,15 @@ COLONNES_FAMILLE = {
 }
 
 
-def salutation(r) -> str:
-    if r.fonction.startswith("Maire (destinataire"):
-        return "Madame la Maire" if r.civilite == "Mme" else "Monsieur le Maire"
-    if r.nom and r.civilite in ("M.", "Mme"):
-        return f"{'Madame' if r.civilite == 'Mme' else 'Monsieur'} {r.nom}"
-    if r.prenom and r.nom:
-        return f"Bonjour {r.prenom} {r.nom}"
-    return "Madame, Monsieur"
+def salutation(fonction: str, civilite: str, prenom: str, nom: str) -> str:
+    """Début du message. Sans prénom, le « nom » est souvent celui d'une société : on n'écrit pas « Monsieur GROUPE RECREA »."""
+    if fonction.startswith("Maire (destinataire"):
+        return "Madame la Maire" if civilite == "Mme" else "Monsieur le Maire"
+    if not (prenom and nom):
+        return "Madame, Monsieur"
+    if civilite not in ("M.", "Mme"):
+        return "Bonjour"
+    return f"{'Madame' if civilite == 'Mme' else 'Monsieur'} {nom.title() if nom.isupper() else nom}"
 
 
 def nom_propre(o) -> str:
@@ -79,7 +80,7 @@ def nom_propre(o) -> str:
 def ligne_envoi(d: pd.DataFrame, action: dict, labels: dict) -> pd.DataFrame:
     out = pd.DataFrame({
         "email": d["email"], "firstName": d["prenom"], "lastName": d["nom"], "civilite": d["civilite"],
-        "salutation": [salutation(r) for r in d.itertuples()], "company": d["organisation"].map(nom_propre),
+        "salutation": [salutation(*x) for x in zip(d["fonction"], d["civilite"], d["prenom"], d["nom"])], "company": d["organisation"].map(nom_propre),
         "title": d["fonction"], "city": d["ville"], "zipCode": d["cp"], "department": d["departement"],
         "region": d["region"], "phone": d["telephone"], "website": d["site_web"],
         "segment": d["segment"].map(lambda s: labels.get(s, {}).get("label", s)),

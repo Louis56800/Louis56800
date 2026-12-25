@@ -92,12 +92,13 @@ ELU_DELEGUE = re.compile(r"\b(adjointe?|conseillere? (municipale? )?deleguee?|de
 SUJET_SPECTACLE = re.compile(r"cultur|fete|festivit|animation|evenement|vie associative|jeunesse|tourisme|patrimoine|"
                              r"loisir|communication")
 # Dans une mairie ou une intercommunalité seulement : social, petite enfance, personnes âgées,
-# bibliothèques, urbanisme
+# bibliothèques, urbanisme, police municipale, école de musique
 # (ailleurs, ce sont des cibles : CCAS et EHPAD pour les fêtes des aînés, crèches).
 LOCAL_HORS_MAIRIE = re.compile(
     r"(?:^|-)(services?-?administratifs?|administratifs?|service-?social|social|sociale|ccas|solidarites?|residences?|"
     r"ehpad|personnes?-?agees|petite-?enfance|creche|relais|ram|rpe|urbanisme)(?:-|\d*$)"
-    r"|bibliothe|mediathe|^(servicesocial|residence|petiteenfance|relaispetiteenfance)"
+    r"|bibliothe|mediathe|police-?municipale|musique|etat-?civil|periscolaire|^(casvp|acvp|atelier)"
+    r"|^(servicesocial|residence|petiteenfance|relaispetiteenfance)"
 )
 # Domaines qui ne sont pas une mairie : centres de gestion, centres hospitaliers, CCAS.
 DOMAINE_PAS_MAIRIE = re.compile(r"^(cdg\d|ch-|chu-|ccas|ehpad)")
