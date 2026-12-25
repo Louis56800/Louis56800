@@ -158,6 +158,12 @@ Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est 
 2. Dans `public_html`, créer un dossier `ancien-wordpress` et y **déplacer** (sans supprimer) les fichiers WordPress, `.htaccess` et `index.php` compris. Ne pas toucher au dossier `contrat`.
 3. Importer `creanyx-site.zip` dans `public_html` et l'extraire. Ne pas créer de `config.php` en production.
 4. Ouvrir https://creanyx.fr, faire un devis de test, puis déclarer `https://creanyx.fr/sitemap.xml` dans Google Search Console.
+5. Refermer la préproduction : elle garde l'ancien code et lit la vraie base. Dans `public_html/preprod/.htaccess`, ne laisser que ces trois lignes (pour la rouvrir, remettre `site/.htaccess`) :
+   ```
+   Options -Indexes
+   RewriteEngine On
+   RewriteRule ^(.*)$ https://creanyx.fr/$1 [L,R=302]
+   ```
 
 **Retour arrière (moins de 5 minutes)** : supprimer les fichiers du nouveau site dans `public_html` (sauf `contrat`), puis remettre ceux de `ancien-wordpress` à leur place. L'outil et ses données ne bougent pas. En dernier recours : restaurer la sauvegarde de l'étape 3.1.
 
