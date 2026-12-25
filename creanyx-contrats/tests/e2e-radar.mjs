@@ -188,6 +188,12 @@ for (const [g, m] of Object.entries(M)) for (const t of [m.objet, m.corps, m.rel
 }
 for (const m of Object.values(M)) assert.ok(m.corps.includes('{{nom}}') && m.corps.includes('{signature}') && /V(os coordonnées viennent|otre adresse vient)/.test(m.corps), 'phrase personnelle, signature et origine de l\'adresse');
 for (const a of await php('conseils_actions()')) for (const t of [a.corps, a.relance.corps]) assert.equal(t.split('Votre adresse vient').length, 2, `${a.id} : origine de l'adresse`);
+// Rien de faux dans un message : une seule vidéo au catalogue, pas de tarif dégressif annoncé, et toujours un lien.
+for (const a of await php('conseils_actions()')) for (const t of [a.corps, a.relance.corps]) {
+  assert.ok(!/vidéo|dégressi|cabaret|échassiers lumineux|dossiers/i.test(t), `${a.id} : promesse non vérifiée`);
+  assert.ok(t.includes('{lien}'), `${a.id} : lien absent`);
+  assert.ok([...`${a.objet}${a.relance.objet}${t}`.matchAll(/\{\{\s*(\w+)/g)].every((x) => ['nom', 'prenom', 'entreprise'].includes(x[1])), `${a.id} : variable refusée par CyberMailer`);
+}
 const csv = (x) => x.csv.replace(/^\uFEFF/, '').trim().split('\n').map((l) => [...l.matchAll(/("(?:[^"]|"")*"|[^;]*)(?:;|$)/g)].map((m2) => m2[1].replace(/^"|"$/g, '').replace(/""/g, '"')));
 const longue = (d) => { const x = new Date(`${d}T12:00:00Z`); return `${x.getUTCDate() === 1 ? '1er' : x.getUTCDate()} ${x.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })} ${x.getUTCFullYear()}`; };
 let X = await php("radar_export('licence')");
@@ -273,7 +279,7 @@ step('écran « Qui contacter » : registres relus, adresses cherchées, corrig�
 await ecran.goto(`${ADMIN}#/commercial`);
 await ecran.waitForSelector('h3:has-text("14 juillet")');
 const etape = ecran.locator('.card', { has: ecran.locator('h3:has-text("14 juillet")') });
-for (const t of ['2 318 contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.ok((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' ').includes(t), `étape sans « ${t} »`);
+for (const t of ['2 302 contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.ok((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' ').includes(t), `étape sans « ${t} »`);
 assert.ok(await ecran.locator('.card h3:has-text("Communes qui refont une fête")').count(), 'groupe du radar absent de la semaine');
 await photo('radar-4-semaine');
 await etape.locator('[data-prep]').click(); await ecran.waitForSelector('#mBody');

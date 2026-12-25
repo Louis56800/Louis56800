@@ -671,7 +671,7 @@ await dp.goto(`${ADMIN}#/commercial/mois/mairie-noel`);
 await dp.waitForSelector('#scCreate');
 const pre = await dp.locator('.offer-pick input:checked').evaluateAll((els) => els.map((e) => e.value));
 if (!pre.includes(noel.id)) throw new Error('conseil Noël : le spectacle de Noël n\'est pas pré-sélectionné');
-if (!/\[lien de votre espace programmateur\]/.test(await dp.inputValue('#mBody'))) throw new Error('mailing : emplacement du lien');
+for (const id of ['#mBody', '#rBody']) if (!(await dp.inputValue(id)).includes('https://creanyx.fr/spectacle-marche-de-noel/?c=mairie-noel\n')) throw new Error(`mailing : lien vers la page du site (${id})`);
 if (!(await dp.inputValue('#rObj')) || !(await dp.inputValue('#rBody'))) throw new Error('relance absente');
 await dp.click('#scCreate');
 await dp.waitForSelector('#scBox .linkbox input');

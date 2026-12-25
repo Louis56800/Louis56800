@@ -146,6 +146,11 @@ for (const [u, to] of [['lapocalypse-selon-st-patrick/', '/spectacles/'], ['site
 // pages départementales publiées et liées au profil Google
 for (const u of ['spectacles-seine-et-marne/', 'spectacles-eure-et-loir/', 'spectacles-essonne/', 'spectacles-yvelines/', 'spectacles-loiret/', 'zones-intervention/', 'guides/', 'spectacle-de-rue/', 'animation-medievale/', 'spectacle-marche-de-noel/', 'guide-organiser-fete-de-village/', 'guide-budget-spectacle/', 'guide-demarches-spectacle/', 'guide-preparer-14-juillet/', 'feu-artifice-interdit/', 'feux-hiver-voeux-du-maire/']) { const r = await fetch(B + u); if (r.status !== 200 || (await r.text()).includes('[[')) errs.push(`/${u} : ${r.status}`); }
 { const t = await (await fetch(B)).text(); if (!t.includes('p:domain_verify" content="abc123def4567890abc123def4567890"') || !t.includes('"sameAs":[') || !t.includes('Laisser un avis Google')) errs.push('sameAs ou lien d\'avis absent'); }
+// pages citées dans les messages de prospection : elles répondent, et leur filtre laisse des spectacles
+for (const p of JSON.parse(require('child_process').execFileSync('php', ['-r', 'require "app/lib/conseils.php"; echo json_encode(array_values(array_unique(array_filter(array_column(conseils_actions(), "page")))));'], { cwd: new URL('..', import.meta.url) }))) {
+  const res = await fetch(B + p.slice(1)), t = await res.text(), theme = new URL(p, B).searchParams.get('theme');
+  if (res.status !== 200 || (theme && !new RegExp(`offer-card" data-themes="[^"]*\\b${theme}\\b`).test(t))) errs.push(`page d'un message ${p} : ${res.status}`);
+}
 // bouton de l'en-tête adapté au métier de la page ; absent du devis (il effacerait la saisie en cours)
 for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacles/', 'Créer mon devis', '/devis/'], [`spectacles/${sv.slug}/`, 'Créer mon devis', `/devis/?s=${sv.slug}`],
   ['feux-artifice/', 'Demander une étude', '#demande'], ['costumes/', 'Réserver', '/costumes/location/#demande'], ['costumes/location/', 'Réserver', '#demande'], ['costumes/creation/', 'Demander une création', '#demande'],

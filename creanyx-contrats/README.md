@@ -59,7 +59,7 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - Chaque conseil indique sa fiabilité : **sourcé** (texte officiel ou étude citée), **usage du secteur**, **estimation à confirmer**.
   - **Cette semaine** (premier onglet) : clients de l'an dernier à rappeler, marchés publics qui se terminent, envois prévus au calendrier avec leur liste et leur date limite, structures prêtes à contacter. « C'est envoyé » note l'envoi ; les résultats se complètent plus tard dans Chances.
   - **Qui contacter** : compagnies dont la licence se termine, est refusée ou en attente, nouveaux organisateurs, communes qui refont une fête. L'outil relit les registres publics, trouve l'adresse e-mail publiée par chaque structure, dit à quel point elle est sûre, puis prépare le message et le fichier pour CyberMailer (code dans `app/lib/radar.php`).
-  - « Préparer le mailing et la relance » : texte du mailing et de la relance (J+N) prêts à copier dans votre outil d'envoi (Cybermailer), avec le lien d'un espace programmateur créé en un clic.
+  - « Préparer le mailing et la relance » : texte du mailing et de la relance (J+N) prêts à copier dans votre outil d'envoi (CyberMailer). Le lien mène à la page du site qui correspond au conseil, ou à un espace programmateur créé en un clic.
   - **Calendrier** sur 12 mois et fiches **Types de clients** (qui décide, budget, délai, temps forts, quoi proposer).
   - **Vos chiffres par type de client** : délai médian signature → représentation, hors contrats de dernière minute (indicatif : certaines mairies signent tard même quand elles décident tôt).
   - **Clients à recontacter** : représentation il y a environ un an, pas encore reprogrammée.
@@ -208,11 +208,13 @@ Tous les articles sont dans `app/assets/js/contract.js`, fonction `buildContract
 
 ## Mettre à jour la base de conseils
 
-Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
+Tout est dans `app/lib/conseils.php` : `conseils_segments()` (types de clients), `conseils_actions()` (quand agir, quoi proposer, mailing et relance ; `{annee}`, `{lien}` et `{signature}` sont remplacés automatiquement ; `page` = page du site où mène `{lien}`, par défaut `/spectacles/`) et `conseils_sources()`. Changez `CONSEILS_VERSION` après une révision.
 
 ### Calendrier d'envoi
 
 `conseils_calendrier()` dans `app/lib/conseils.php` : quoi envoyer, à qui, quand (étapes de l'onglet « Cette semaine »). Les listes correspondantes sont fabriquées par `prospection/plan_envoi.sh` et rangées dans le Drive privé ; à refaire avant chaque semestre, en mettant à jour le nombre de contacts de chaque étape.
+
+À l'import dans CyberMailer : `salutation` va dans Prénom, `commune` dans Nom et `company` dans Entreprise. Les messages aux mairies et aux comités commencent alors par le nom officiel de la commune (`{{nom|…}}` dans l'objet). N'utilisez jamais `{{entreprise}}` : beaucoup de noms sont en majuscules ou mal écrits.
 
 Chaque liste a une colonne `origine` : le RGPD oblige à pouvoir dire d'où vient une adresse. Les adresses de personnes connues seulement par un fichier du Drive dont l'origine est inconnue (`SANS_ORIGINE` dans `prospection/zone.py`) vont dans l'onglet « À part (ne pas envoyer) ».
 

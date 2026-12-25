@@ -474,17 +474,20 @@ function showcaseTitle(a, annee) {
   return `${t} – nos propositions`;
 }
 
+/** Page du site du conseil ; ?c= compte les visites de la campagne dans les statistiques. */
+const lienSite = (a) => { const p = a.page || '/spectacles/'; return `https://creanyx.fr${p}${p.includes('?') ? '&' : '?'}c=${a.id}`; };
+
 function mailingDialog(a, A, offers, S, month, ctx, onChange, fichier) {
   if (!a) return;
   const annee = eventYear(a, month);
   let sc = S.find((s) => s.advice_id === a.id && !s.revoked);
   const suggested = new Set(sc ? sc.offers : matchOffers(a, offers).map((o) => o.id));
-  const vars = () => ({ annee, signature: signature(ctx.settings), lien: sc ? sc.url : '[lien de votre espace programmateur]' });
+  const vars = () => ({ annee, signature: signature(ctx.settings), lien: sc ? sc.url : lienSite(a) });
   const relDate = new Date(Date.now() + (a.relance?.jours || 10) * DAY);
   modal(`<h3>${esc(a.titre)}</h3>
     <p class="note">Destinataires : ${a.segments.map((s) => esc(A.segments[s]?.label || s)).join(', ')}. Copiez le texte dans CyberMailer ; vous pouvez le modifier ici avant de copier.
-      <br>${fichier ? `Fichier : « ${esc(fichier)} », dans votre Drive. ` : ''}${IMPORT({ salutation: 'Prénom', company: 'Entreprise' })} Chacun est alors salué par son nom ou sa fonction : « Madame la Maire, ».</p>
-    <div class="mail-box"><h3 class="sub">1. Espace programmateur (lien inclus dans le mailing)</h3><div id="scBox"></div></div>
+      <br>${fichier ? `Fichier : « ${esc(fichier)} », dans votre Drive. ` : ''}${IMPORT({ salutation: 'Prénom', commune: 'Nom', company: 'Entreprise' })} Chacun est alors salué par son nom ou sa fonction : « Madame la Maire, ». Pour les mairies et les comités, l'objet commence par le nom de la commune.</p>
+    <div class="mail-box"><h3 class="sub">1. Lien du message</h3><div id="scBox"></div></div>
     <div class="mail-box"><h3 class="sub">2. Mailing</h3>
       <label class="f">Objet<div class="linkbox"><input id="mObj"><button class="btn small" data-cp="mObj">Copier</button></div></label>
       <label class="f">Message<textarea id="mBody" rows="12"></textarea></label><button class="btn small" data-cp="mBody">Copier le message</button></div>
@@ -516,7 +519,8 @@ function mailingDialog(a, A, offers, S, month, ctx, onChange, fichier) {
         box.querySelector('#scGoCat').onclick = () => document.querySelectorAll('.modal-back').forEach((x) => x.remove());
         return;
       }
-      box.innerHTML = `<p class="note">Choisissez les prestations à présenter (pré-sélection d'après le conseil) :</p>
+      box.innerHTML = `<p class="note">Le message renvoie vers <a href="${esc(lienSite(a))}" target="_blank" rel="noopener">la page du site</a>. Rien à faire de plus.
+          Vous préférez une sélection privée ? Choisissez les prestations, puis créez un espace programmateur : son lien remplace celui du site.</p>
         <div class="offer-pick">${vis.map((o) => `<label class="check"><input type="checkbox" value="${esc(o.id)}" ${suggested.has(o.id) ? 'checked' : ''}> ${KIND_ICON[o.kind] || ''} ${esc(o.title)}${o.extra?.prixDes ? ` <span class="note">dès ${euros(o.extra.prixDes)}</span>` : ''}</label>`).join('') || '<span class="note">Aucune prestation : importez celles du site (Catalogue).</span>'}</div>
         <label class="check"><input type="checkbox" id="scPrices" checked> Afficher les prix « à partir de »</label>
         <div class="row"><button class="btn primary small" id="scCreate">Créer l'espace et insérer le lien</button></div>`;
