@@ -448,7 +448,7 @@ function radar_messages(): array {
         'fete' => ['titre' => 'Communes qui refont une fête', 'motifs' => ['fete'],
             'pourquoi' => "La même fête a eu lieu l'an dernier et revient dans 3 à 9 mois : le programme se décide maintenant.",
             'objet' => 'Votre prochaine fête : des spectacles prêts à jouer',
-            'corps' => "Bonjour,\n\n{{nom}} Préparez-vous déjà la prochaine édition ?\n\nNous produisons des spectacles prêts à jouer : déambulations, cirque, magie, contes et musique. Nos spectacles de rue et déambulations se jouent sans flamme : ils ont lieu même si la préfecture interdit les feux.\n\n$vente Pour une commune, elle passe par Chorus Pro.\n\nLe catalogue, avec un devis immédiat : https://creanyx.fr/spectacles/?c=fetes\n\nDonnez-moi la date, le lieu et une idée de budget : je vous réponds sous 48 h.$sig$agenda",
+            'corps' => "Bonjour,\n\n{{nom}} Préparez-vous déjà la prochaine édition ?\n\nNous produisons des spectacles prêts à jouer : déambulations, cirque, magie, contes et musique. Presque tous se jouent sans flamme : ils ont lieu même si la préfecture interdit les feux.\n\n$vente Pour une commune, elle passe par Chorus Pro.\n\nLe catalogue, avec un devis immédiat : https://creanyx.fr/spectacles/?c=fetes\n\nDonnez-moi la date, le lieu et une idée de budget : je vous réponds sous 48 h.$sig$agenda",
             'relance' => $relOrg('Re : votre prochaine fête', 'https://creanyx.fr/spectacles/?c=fetes', $agenda)],
     ];
 }

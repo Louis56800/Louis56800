@@ -280,6 +280,15 @@ function site_ankou_v12(PDO $db): void {
         if (site_offer_slug($o) === 'anjou-lexperience') $up->execute([json_encode(['slug' => 'ankou-lexperience'] + $o['extra'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
     }
 }
+/** Artistes d'Île-de-France sans commune saisie : partaient du siège (Ploërmel), soit environ 950 km de trop. Paris, à préciser dans la fiche. */
+function site_depart_v14(PDO $db): void {
+    $up = $db->prepare('UPDATE offers SET extra = ? WHERE id = ?'); $paris = site_commune('75056');
+    foreach ($db->query('SELECT id, title, url, extra FROM offers')->fetchAll(PDO::FETCH_ASSOC) as $o) {
+        $x = $o['extra'] = json_decode($o['extra'], true) ?: [];
+        if ($paris && empty($x['villeDepartCode']) && in_array(site_offer_slug($o), ['lfm', 'manas', 'flavio-cipriano'], true))
+            $up->execute([json_encode(['villeDepart' => $paris['nom'], 'villeDepartCode' => $paris['code'], 'villeDepartLat' => $paris['lat'], 'villeDepartLon' => $paris['lon']] + $x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
+    }
+}
 /** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
 function site_public_url(): string {
     return meta_get('site_url') ?: (preg_replace('~/contrat/?$~', '', rtrim(public_base(), '/')) ?: 'https://creanyx.fr');

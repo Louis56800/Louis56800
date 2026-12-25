@@ -257,6 +257,12 @@ for (const [u, to] of [['spectacles/anjou-lexperience/', '/spectacles/ankou-lexp
   const r2 = await fetch(new URL(to, B), { redirect: 'manual' }); if (r2.status !== 200) errs.push(`${to} : ${r2.status}`);
 }
 { const t = await (await fetch(B + 'sitemap.xml')).text(); if (t.includes('anjou-lexperience') || !t.includes('/spectacles/ankou-lexperience/')) errs.push('plan du site : adresse Ankou'); }
+// devis : les artistes d'Île-de-France partent de Paris, pas du siège de Ploërmel (régression : 475 km pour aller à Melun)
+for (const s of ['lfm', 'manas', 'flavio-cipriano']) {
+  const o = JSON.parse((await (await fetch(B + 'devis/')).text()).match(/\{"offers":.*\}/)[0]).offers.find((x) => x.slug === s);
+  const e = await (await fetch(B + 'api/estimation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ id: o.id, reps: 1 }], jours: 1, commune: '77288' }) })).json();
+  if (!(e.estimation?.lignes[0]?.distance < 100)) errs.push(`devis ${s} à Melun : ${e.estimation?.lignes[0]?.distance} km`);
+}
 // menu mobile : s'ouvre en plein écran (régression : le flou de l'en-tête l'enfermait dans la barre)
 { const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B); await m.click('.burger');
   const h = await m.evaluate(() => document.querySelector('#menu').getBoundingClientRect().height);

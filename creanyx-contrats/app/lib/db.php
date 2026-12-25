@@ -245,6 +245,12 @@ SQL);
         $db->exec("DELETE FROM meta WHERE k = 'veille_last_run'");
         $db->exec('PRAGMA user_version = 13');
     }
+    if ($v < 14) {
+        // Devis : LFM, MANAS et Flavio Cipriano partent d'Île-de-France, pas du siège.
+        require_once __DIR__ . '/site.php';
+        site_depart_v14($db);
+        $db->exec('PRAGMA user_version = 14');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
