@@ -53,7 +53,9 @@ function ics_build(): string {
             !empty($d['repr']['arrivee']) ? 'Arrivée : ' . $d['repr']['arrivee'] : '',
             !empty($d['prix']['montant']) ? 'Prix : ' . number_format((float)$d['prix']['montant'], 2, ',', ' ') . ' €' : '',
         ]));
-        foreach (array_values(array_unique($d['repr']['dates'] ?? [])) as $date) {
+        // date de report promise au contrat en cas d'interdiction : à garder libre
+        $report = ($d['planB']['type'] ?? '') === 'report' ? ($d['planB']['date'] ?? '') : '';
+        foreach (array_values(array_unique([...($d['repr']['dates'] ?? []), $report])) as $date) {
             if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date)) continue;
             $day = str_replace('-', '', $date);
             $ev = ['BEGIN:VEVENT', 'UID:' . $c['id'] . '-' . $day . '@creanyx-contrats', "DTSTAMP:$stamp"];
@@ -68,10 +70,10 @@ function ics_build(): string {
                 $ev[] = "DTSTART;VALUE=DATE:$day";
                 $ev[] = 'DTEND;VALUE=DATE:' . (new DateTime($date))->modify('+1 day')->format('Ymd');
             }
-            $ev[] = 'SUMMARY:' . ics_escape(($signed ? '' : '[À signer] ') . trim(($d['presta']['titre'] ?? 'Représentation') . ' – ' . ($org['nom'] ?? ''), ' –'));
+            $ev[] = 'SUMMARY:' . ics_escape(($date === $report ? '[Report si interdiction] ' : '') . ($signed ? '' : '[À signer] ') . trim(($d['presta']['titre'] ?? 'Représentation') . ' – ' . ($org['nom'] ?? ''), ' –'));
             if ($lieu) $ev[] = 'LOCATION:' . ics_escape($lieu);
             $ev[] = 'DESCRIPTION:' . ics_escape($desc);
-            $ev[] = 'STATUS:' . ($signed ? 'CONFIRMED' : 'TENTATIVE');
+            $ev[] = 'STATUS:' . ($signed && $date !== $report ? 'CONFIRMED' : 'TENTATIVE');
             $ev[] = 'TRANSP:OPAQUE';
             $ev[] = 'END:VEVENT';
             array_push($L, ...$ev);

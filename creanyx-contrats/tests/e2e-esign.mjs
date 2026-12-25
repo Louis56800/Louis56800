@@ -202,6 +202,7 @@ await sp.waitForSelector('.es-bar');
 await sp.waitForFunction(() => document.querySelectorAll('.es-field.mine').length === 9);
 if (await sp.isEnabled('#esSign')) throw new Error('signature possible sans remplir les zones');
 await sp.screenshot({ path: `${OUT}/s2-signataire-iphone.png` });
+await sp.waitForSelector('.es-field.mine.todo');
 await sp.click('#esNext');
 // signature toute faite : nom proposé, choix du style ; le paraphe reprend ce mode avec les initiales
 await sp.locator('.es-field.mine.signature').first().click();
@@ -246,7 +247,7 @@ await page.reload();
 await page.waitForSelector('#ownerSign');
 await page.click('#ownerSign');
 await page.waitForSelector('.es-bar');
-await page.locator('.es-field.mine.signature').click();
+await page.locator('.es-field.mine.signature.todo').click(); // « todo » : tous les documents sont affichés, les zones répondent
 if (await page.locator('.modal [data-pane=draw]').isHidden()) throw new Error('le dessin devrait être proposé par défaut');
 await draw(page); await page.click('.modal [data-a=ok]');
 await page.click('#esSign'); await page.check('#esOk'); await page.click('#esGo');

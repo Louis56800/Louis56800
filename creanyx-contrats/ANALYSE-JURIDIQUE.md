@@ -35,6 +35,7 @@ Contrats étudiés : I-TRACING, SOMNIRA (Bal de l'Éclipse), Association Cowprod
 9. **Captation et image** : option « photos et vidéos courtes autorisées pour la communication de l'organisateur, avec mention © CREANYX » ou interdiction totale.
 10. **Nouveaux articles** : conditions techniques et accueil (loges, stationnement, interlocuteur sur place), défraiements détaillés, sécurité du lieu recevant du public, SACEM/SACD, mention « Production CREANYX », données personnelles (RGPD), clause d'intégralité, signature électronique (art. 1366-1367 du Code civil).
 11. **Pas d'acompte**, conformément aux usages du métier, et c'est écrit noir sur blanc.
+12. **Interdiction par les autorités** (facultatif, rubrique 6 du formulaire) : si un arrêté interdit le spectacle ou une partie, par exemple le feu d'artifice, le contrat ne s'arrête plus. Une date de report ou un spectacle de remplacement, avec son prix, est écrit à la signature. Pour une commune, l'article est rédigé comme une clause de réexamen (art. R. 2194-1 du Code de la commande publique) : précis, il évite une nouvelle procédure. À faire relire par votre conseil avant le premier contrat important.
 
 ## 3. Points à vérifier de votre côté
 

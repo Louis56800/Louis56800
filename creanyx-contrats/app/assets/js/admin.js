@@ -124,7 +124,15 @@ const lastSignedReq = (reqs) => reqs.filter((r) => r.status === 'signe').sort((a
 
 // ------------------------------------------------------------ routeur
 
-async function route() {
+let enCours = Promise.resolve();
+/** Une seule page se dessine à la fois : une page lente, déjà quittée, ne recouvre plus la suivante (8 s d'attente au plus). */
+function route() {
+  const { hash } = window.location;
+  const libre = Promise.race([enCours, new Promise((ok) => { setTimeout(ok, 8000); })]);
+  enCours = libre.then(() => (window.location.hash === hash ? drawPage() : null));
+}
+
+async function drawPage() {
   const hash = window.location.hash.replace(/^#/, '') || '/';
   const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0);
@@ -231,6 +239,7 @@ function buildCSV(D, year, onlySigned) {
 
 const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
 const CHARGE_OPTS = { creanyx: 'À la charge de CREANYX', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
+const PLAN_B_OPTS = { '': 'Rien de prévu (force majeure)', report: 'Report à une autre date', spectacle: 'Autre spectacle, même date' };
 const VHR_OPTS = { inclus: 'Inclus dans le prix', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
 
 function field(path, label, { type = 'text', hint = '', full = false, ph = '', attrs = '' } = {}) {
@@ -378,13 +387,25 @@ async function viewEditor(id) {
               ${select('vhr.hebergement', 'Hébergement', VHR_OPTS)}
               ${field('vhr.precisions', 'Précisions', { type: 'textarea', full: true, ph: 'Nombre de repas, régimes, nombre de chambres…' })}
             </div>`)}
-          ${section(6, 'Annulation', `
+          ${section(6, 'Annulation et interdiction', `
             <div class="grid">
               ${field('annulation.j1', 'Sans frais jusqu\'à (jours avant)', { type: 'number', attrs: 'min="0" inputmode="numeric"' })}
               ${field('annulation.pct1', 'Puis indemnité de (%)', { type: 'number', attrs: 'min="0" max="100" inputmode="numeric"' })}
               ${field('annulation.j2', 'À moins de (jours avant)', { type: 'number', attrs: 'min="0" inputmode="numeric"' })}
               ${field('annulation.pct2', 'Indemnité de (%)', { type: 'number', attrs: 'min="0" max="100" inputmode="numeric"' })}
               <div class="full computed" id="computedCancel"></div>
+              ${select('planB.type', 'Si le préfet ou le maire interdit la représentation (sécheresse, risque d\'incendie…)', PLAN_B_OPTS, { full: true })}
+              <div class="full" data-planb="report">${field('planB.date', 'Date de report', { type: 'date', hint: 'même lieu, même prix' })}</div>
+              <div class="full grid" data-planb="spectacle">
+                ${field('planB.spectacle', 'Spectacle de remplacement', { attrs: 'list="planbList"' })}
+                ${field('planB.prix', 'Son prix (€)', { type: 'number', attrs: 'min="0" step="0.01" inputmode="decimal"' })}
+                <datalist id="planbList">${siteOffers.map((o) => `<option value="${esc(o.title)}">`).join('')}</datalist>
+                <p class="note full">Réservez ce spectacle auprès des artistes avant d'envoyer le contrat : il doit pouvoir jouer ce jour-là.</p>
+              </div>
+              <div class="full grid" data-planb="report spectacle">
+                ${field('planB.partie', 'Partie visée', { hint: 'vide : tout le spectacle', ph: 'le feu d\'artifice' })}
+                ${field('planB.part', 'Sa part du prix (€)', { type: 'number', attrs: 'min="0" step="0.01" inputmode="decimal"' })}
+              </div>
             </div>`)}
           ${section(7, 'Clauses et rédaction', `
             <div class="grid">
@@ -452,6 +473,7 @@ async function viewEditor(id) {
   }
 
   function updateConditional() {
+    app.querySelectorAll('[data-planb]').forEach((el) => { el.hidden = !el.dataset.planb.split(' ').includes(d.planB.type); });
     app.querySelectorAll('[data-tiers]').forEach((el) => { el.hidden = d.signataires[+el.dataset.tiers]?.partie !== 'tiers'; });
     if (amending) {
       const ch = diffContract(baseReq.snapshot.data, d);

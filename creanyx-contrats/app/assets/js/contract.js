@@ -79,6 +79,8 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     prix: { montant: '', delai: '30j' },
     vhr: { transport: 'inclus', repas: 'inclus', hebergement: 'na', precisions: '' },
     annulation: { j1: 30, pct1: 50, j2: 15, pct2: 100 },
+    // si les autorités interdisent la date : type 'report' (date) ou 'spectacle' (spectacle, prix) ; partie + part = ce qui est visé et sa part du prix, vides pour tout
+    planB: { type: '', date: '', spectacle: '', prix: '', partie: '', part: '' },
     captation: 'communication',
     clausesParticulieres: '',
     signataires: [], // signataires supplémentaires : { nom, qualite, email, partie: 'organisateur' | 'tiers', organisme, adresse, siret, role }
@@ -142,6 +144,17 @@ export function validate(d) {
     warnings.push(`Le contrat est rédigé moins de ${d.annulation.j1} jours avant la représentation : le barème d'annulation s'applique dès la signature.`);
   }
   if (Number(d.annulation.j2) >= Number(d.annulation.j1)) errors.push("Barème d'annulation incohérent (le 2e palier doit être plus proche de la date).");
+  const b = d.planB || {}, part = Number(b.part) || 0;
+  if (b.type) {
+    const ko = (m) => errors.push(`Solution en cas d'interdiction : ${m}`);
+    // shortcut: une seule date par contrat, à revoir si un contrat à plusieurs dates en a besoin
+    if (c.dates.length > 1) ko('une seule date par contrat. Faites un contrat par date.');
+    if (b.type === 'report' && !(parseISO(b.date) > c.last)) ko('date de report manquante, ou pas après la représentation.');
+    if (b.type === 'spectacle' && !(b.spectacle.trim() && Number(b.prix) > 0)) ko('spectacle de remplacement ou prix manquant.');
+    if (Boolean(b.partie.trim()) !== part > 0 || part > Number(d.prix.montant)) ko('indiquez la partie visée et sa part du prix, ou laissez les deux champs vides.');
+  } else if (/artifice|pyro|feux?\b|flamme|embrasement/i.test(`${d.presta.titre} ${d.presta.genre} ${d.presta.description}`)) {
+    warnings.push("Feu ou flammes : aucune solution prévue en cas d'interdiction par les autorités (rubrique 6).");
+  }
   (d.signataires || []).forEach((x, i) => {
     if (!(x.nom || '').trim()) errors.push(`Signataire supplémentaire n° ${i + 2} : nom manquant.`);
     if (x.partie === 'tiers' && !(x.organisme || '').trim()) errors.push(`Signataire supplémentaire n° ${i + 2} : organisme de la partie intervenante manquant.`);
@@ -164,6 +177,29 @@ function listeDates(c) {
 
 function lieuComplet(d) {
   return [d.repr.lieuNom, d.repr.lieuAdresse].map((s) => (s || '').trim()).filter(Boolean).join(' – ') || '[lieu à préciser]';
+}
+
+/** Clause « Interdiction par les autorités », en paragraphes ; vide si rien n'est prévu. L'avenant reprend ce même texte. */
+function clauseInterdiction(d) {
+  const b = d.planB || {};
+  if (!b.type) return [];
+  const partie = b.partie.trim(), sapart = `la part du prix correspondante, soit ${euros(Number(b.part) || 0)}`;
+  const prix = Number(b.prix) || 0, date = parseISO(b.date);
+  return [
+    `Le présent article s'applique si une décision des autorités (arrêté préfectoral ou municipal, refus d'autorisation) interdit ${partie || leSpectacle(d)} à la date prévue, quel qu'en soit le motif, notamment le risque d'incendie ou la sécheresse. Il ne s'applique pas si cette décision résulte de la faute de l'une des parties. La partie qui en a connaissance la transmet à l'autre par écrit, sans délai.`,
+    `Par dérogation aux articles « Modification, annulation et report » et « Force majeure », le contrat n'est alors ni suspendu ni résilié. La solution suivante s'applique d'elle-même, sans indemnité de part ni d'autre et sans qu'un avenant soit nécessaire.`,
+    b.type === 'report'
+      ? `La prestation interdite est reportée au ${date ? dateLongue(date) : '[date de report]'}, au même lieu, aux mêmes conditions et au même prix. Les délais d'annulation et de paiement courent à partir de cette nouvelle date${partie ? ` pour ${sapart}` : ''}.`
+      : `La prestation interdite est remplacée, à la même date et au même lieu, par « ${b.spectacle.trim() || '[spectacle de remplacement]'} », au prix forfaitaire de ${euros(prix)} (${eurosEnLettres(prix)}). Ce prix se substitue ${partie ? `à ${sapart}` : 'au prix de cession'}.`,
+    partie && `Le reste ${duSpectacle(d)} a lieu à la date prévue.`,
+    `Si cette solution est elle aussi interdite, l'article « Force majeure » s'applique.`,
+    d.org.type === 'public' && `Le présent article est une clause de réexamen au sens de l'article R. 2194-1 du Code de la commande publique.`,
+  ].filter(Boolean);
+}
+/** La même solution en une ligne, pour le récapitulatif. */
+function resumeInterdiction({ type, date, spectacle, prix, partie }) {
+  const quoi = type === 'report' ? `report au ${date ? dateCourte(parseISO(date)) : '—'}` : `« ${spectacle || '—'} » à la place, ${euros(Number(prix) || 0)}`;
+  return capitalize(partie.trim() ? `${partie.trim()} : ${quoi}` : quoi);
 }
 
 export function orgAdresse(o) {
@@ -224,6 +260,7 @@ export function buildContract(d, s, meta = {}) {
     ['Repas', VHR[d.vhr.repas]],
     ['Hébergement', VHR[d.vhr.hebergement]],
   ];
+  if (d.planB?.type) recap.push(["En cas d'interdiction", resumeInterdiction(d.planB)]);
 
   const intro = [
     { h: 'Il est exposé ce qui suit :' },
@@ -326,6 +363,9 @@ export function buildContract(d, s, meta = {}) {
     { p: `La partie qui invoque la force majeure en informe l'autre par écrit dans les meilleurs délais. Les parties s'efforcent alors de convenir d'une date de report.` },
   ]);
 
+  const interdiction = clauseInterdiction(d);
+  if (interdiction.length) art('Interdiction par les autorités', interdiction.map((p) => ({ p })));
+
   art('Propriété intellectuelle, captation et image', [
     { p: `CREANYX conserve l'ensemble des droits de propriété intellectuelle sur ${LS}. Le présent contrat ne cède aucun droit d'enregistrement, de reproduction ou de diffusion.` },
     d.captation === 'communication'
@@ -426,6 +466,8 @@ export function diffContract(base, cur) {
     if (long) out.push({ label, text: `${label} : ${String(b ?? '').trim() ? `remplacé(e)s par le texte suivant : « ${String(b).trim()} »` : 'supprimé(e)s'}` });
     else out.push({ label, text: `${label} : « ${fmt(b)} » au lieu de « ${fmt(a)} »` });
   });
+  const label = 'Interdiction par les autorités', avant = clauseInterdiction(base).join(' '), apres = clauseInterdiction(cur).join(' ');
+  if (avant !== apres) out.push({ label, text: `${label} : ${apres ? `article ${avant ? 'remplacé par le' : 'ajouté, avec le'} texte suivant : « ${apres} »` : 'article supprimé'}` });
   return out;
 }
 

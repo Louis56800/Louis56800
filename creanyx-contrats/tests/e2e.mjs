@@ -220,6 +220,16 @@ await page.goto(`${ADMIN}#/`);
 await page.waitForSelector("text=Vue d'ensemble");
 step('reconnexion mot de passe + Face ID OK, vue d\'ensemble affichée');
 
+// page lente quittée avant d'être affichée : elle ne recouvre pas la page suivante
+await page.route('**/api.php?a=dashboard', async (r) => { await new Promise((ok) => { setTimeout(ok, 1200); }); await r.continue(); });
+await page.goto(`${ADMIN}#/contrats`);
+await page.goto(`${ADMIN}#/`);
+await page.goto(`${ADMIN}#/parametres`);
+await page.waitForTimeout(2500);
+if (!(await page.isVisible('#smtpF'))) throw new Error("la vue d'ensemble, arrivée en retard, a recouvert les réglages");
+await page.unroute('**/api.php?a=dashboard');
+step('page lente quittée en cours de chargement : la page suivante reste affichée');
+
 // ------------------------------------------------------------------ configuration e-mail (boîte @creanyx.fr simulée)
 await page.goto(`${ADMIN}#/parametres`);
 await page.waitForSelector('#smtpF');
@@ -277,8 +287,22 @@ await page.waitForTimeout(1500);
 if (!(await page.textContent('#computedPay')).includes('13 février 2027')) throw new Error('échéance inattendue');
 step('contrat saisi, échéance calculée');
 
+// solution prévue si les autorités interdisent la date : champs affichés selon le choix, clause dans l'aperçu
+await page.locator('summary:has-text("Annulation et interdiction")').click();
+if (await page.isVisible('[data-path="planB.date"]') || await page.isVisible('[data-path="planB.partie"]')) throw new Error('champs du plan B affichés sans choix');
+await page.selectOption('[data-path="planB.type"]', 'spectacle');
+if (!(await page.isVisible('[data-path="planB.prix"]')) || await page.isVisible('[data-path="planB.date"]')) throw new Error('champs du spectacle de remplacement');
+await page.selectOption('[data-path="planB.type"]', 'report');
+await page.fill('[data-path="planB.date"]', '2027-01-21');
+await page.fill('[data-path="planB.partie"]', 'le conte en plein air');
+await page.fill('[data-path="planB.part"]', '200');
+await page.waitForFunction(() => /reportée au jeudi 21 janvier 2027.*correspondante, soit 200,00/.test(document.querySelector('#preview').textContent));
+await page.locator('details:has(#computedCancel)').screenshot({ path: `${OUT}/1c-interdiction.png` });
+step('interdiction par les autorités : report écrit au contrat');
+
 const dl = await dlPdf(page, '#pdf');
 await dl.saveAs(`${OUT}/contrat.pdf`);
+if (!/Interdiction par les autorités[\s\S]*21 janvier 2027/.test(pdfText(`${OUT}/contrat.pdf`))) throw new Error('clause absente du PDF');
 step(`PDF : ${dl.suggestedFilename()}`);
 
 const [shownLink] = await createLinks(page);
@@ -429,6 +453,7 @@ step('3 signatures recueillies : PDF avec 3 blocs de signature et certificat par
 const cfg = (await page.evaluate(async () => (await fetch('../api.php?a=mail_get', { method: 'POST', headers: { 'X-CRX': '1', 'Content-Type': 'application/json' }, body: '{}' })).json())).data;
 const ics = await (await ap.request.get(cfg.agenda.url)).text();
 if (!ics.includes('BEGIN:VCALENDAR') || !ics.includes('DTSTART;TZID=Europe/Paris:20270508T183000') || !ics.includes('DTEND;TZID=Europe/Paris:20270508T200000')) throw new Error(`agenda incorrect :\n${ics}`);
+if (!ics.replace(/\r\n /g, '').includes('[Report si interdiction] Contes de Noël') || !ics.includes('DTSTART;TZID=Europe/Paris:20270121T')) throw new Error(`date de report absente de l'agenda :\n${ics}`);
 if ((await ap.request.get(cfg.agenda.url.replace(/k=.*/, 'k=mauvaise-cle-123456'))).status() !== 404) throw new Error('agenda accessible sans clé');
 const cronRes = await ap.request.get(cfg.cron.url);
 if (!(await cronRes.text()).includes('Relances envoyées')) throw new Error('tâche planifiée en échec');

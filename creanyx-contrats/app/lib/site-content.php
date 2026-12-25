@@ -545,6 +545,8 @@ En cas d'annulation par l'organisateur, hors force majeure, une indemnité forfa
 ## 6. Force majeure et intempéries
 La maladie ou l'accident justifié d'un artiste indispensable, l'annulation par les autorités ou le refus d'autorisation sont assimilés à la force majeure. En plein air, des intempéries rendant la représentation impossible ou dangereuse constituent un cas de force majeure, sauf si une solution de repli couverte permet de la maintenir.
 
+Le contrat peut fixer à l'avance la suite d'une interdiction par les autorités : une date de report, ou un spectacle de remplacement et son prix. Cette solution s'applique alors à la place de la force majeure.
+
 ## 7. Obligations de l'organisateur
 L'organisateur garantit la conformité du lieu aux règles de sécurité, assure l'accueil du public et déclare le spectacle aux sociétés d'auteurs (SACEM, SACD) dont il acquitte les droits.
 

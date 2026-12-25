@@ -1,0 +1,88 @@
+// Texte du contrat et contrôles avant envoi, sans navigateur : node tests/contrat.mjs
+import assert from 'node:assert/strict';
+import { DEFAULT_SETTINGS, newContractData, buildContract, validate, diffContract } from '../app/assets/js/contract.js';
+
+const ARTICLE = 'Interdiction par les autorités';
+/** Contrat complet d'une mairie, avec la solution prévue `planB` en cas d'interdiction. */
+const contrat = (planB, plus = {}) => {
+  const d = newContractData();
+  Object.assign(d.org, { type: 'public', nom: 'Mairie Test', adresse: '1 place de la Mairie', ville: 'Ville-Test', representant: 'A. Exemple', email: 'a@example.org' });
+  Object.assign(d.presta, { titre: 'Fête du 14 juillet', description: 'Déambulation puis feu d\'artifice.' });
+  Object.assign(d.repr, { lieuNom: 'Stade', dates: ['2027-07-14'], horaires: '21h' });
+  d.redactionDate = '2027-01-10';
+  d.prix.montant = 6000;
+  Object.assign(d.planB ||= {}, planB);
+  return Object.assign(d, plus);
+};
+const build = (d) => buildContract(d, DEFAULT_SETTINGS, { ref: 'CRX-TEST' });
+const plat = (s) => s.replace(/\s/g, ' ');
+const clause = (d) => {
+  const a = build(d).articles, i = a.findIndex((x) => x.title.endsWith(ARTICLE));
+  return i < 0 ? null : { avant: a[i - 1].title, texte: plat(a[i].blocks.map((x) => x.p).join('\n')) };
+};
+const erreurs = (planB, plus) => validate(contrat(planB, plus)).errors.filter((x) => x.includes('interdiction'));
+
+const REPORT = { type: 'report', date: '2027-12-18' };
+const SPECTACLE = { type: 'spectacle', spectacle: 'Les Pirates', prix: 1800 };
+const FEU = { partie: 'le feu d\'artifice', part: 4000 };
+
+const tests = {
+  'sans solution prévue, le contrat ne change pas, même pour un ancien contrat enregistré'() {
+    const ancien = contrat({}); delete ancien.planB;
+    assert.equal(clause(ancien), null);
+    assert.deepEqual(build(contrat({})), build(ancien));
+    assert.deepEqual(diffContract(ancien, contrat({})), []);
+  },
+  'report : date, prix inchangé, délais recalculés, clause de réexamen pour une mairie'() {
+    const { avant, texte } = clause(contrat(REPORT));
+    assert.match(avant, /Force majeure$/);
+    assert.match(texte, /interdit le spectacle à la date prévue/);
+    assert.match(texte, /reportée au samedi 18 décembre 2027, au même lieu, aux mêmes conditions et au même prix/);
+    assert.match(texte, /délais d'annulation et de paiement courent à partir de cette nouvelle date\./);
+    assert.match(texte, /article R\. 2194-1 du Code de la commande publique/);
+    assert.ok(build(contrat(REPORT)).recap.some(([k, v]) => k === 'En cas d\'interdiction' && v === 'Report au 18/12/2027'));
+  },
+  'client privé : pas de renvoi au Code de la commande publique'() {
+    const d = contrat(REPORT); d.org.type = 'entreprise';
+    assert.doesNotMatch(clause(d).texte, /commande publique/);
+  },
+  'spectacle de remplacement : même date, nouveau prix'() {
+    const { texte } = clause(contrat(SPECTACLE));
+    assert.match(texte, /remplacée, à la même date et au même lieu, par « Les Pirates », au prix forfaitaire de 1 800,00 €/);
+    assert.match(texte, /se substitue au prix de cession/);
+  },
+  'seul le feu est visé : le reste joue, seule sa part du prix change'() {
+    const t = clause(contrat({ ...REPORT, ...FEU })).texte, u = clause(contrat({ ...SPECTACLE, ...FEU })).texte;
+    assert.match(t, /interdit le feu d'artifice à la date prévue/);
+    assert.match(t, /cette nouvelle date pour la part du prix correspondante, soit 4 000,00 €/);
+    assert.match(u, /se substitue à la part du prix correspondante, soit 4 000,00 €/);
+    for (const x of [t, u]) assert.match(x, /Le reste du spectacle a lieu à la date prévue/);
+  },
+  'contrôles avant envoi : solution incomplète refusée'() {
+    for (const ok of [{}, REPORT, SPECTACLE, { ...REPORT, ...FEU }]) assert.deepEqual(erreurs(ok), []);
+    for (const ko of [
+      { type: 'report' }, { type: 'report', date: '2027-07-14' }, { type: 'spectacle', spectacle: 'Les Pirates' }, { type: 'spectacle', prix: 1800 },
+      { ...REPORT, partie: 'le feu' }, { ...REPORT, part: 4000 }, { ...REPORT, partie: 'le feu', part: 6001 },
+    ]) assert.equal(erreurs(ko).length, 1, JSON.stringify(ko));
+    const deux = contrat(REPORT); deux.repr.dates = ['2027-07-13', '2027-07-14'];
+    assert.equal(validate(deux).errors.filter((x) => x.includes('une seule date')).length, 1);
+  },
+  'feu sans solution prévue : simple avertissement'() {
+    const avis = (d) => validate(d).warnings.filter((x) => x.includes('interdiction')).length;
+    const sansFeu = contrat({}); sansFeu.presta.description = 'Déambulation.';
+    assert.deepEqual([avis(contrat({})), avis(contrat(REPORT)), avis(sansFeu)], [1, 0, 0]);
+  },
+  'avenant : le texte complet de la clause est repris, ajouté ou supprimé'() {
+    const [ajout, ...autres] = diffContract(contrat({}), contrat(REPORT));
+    assert.equal(autres.length, 0);
+    assert.match(plat(ajout.text), /reportée au samedi 18 décembre 2027/);
+    assert.match(plat(ajout.text), /R\. 2194-1/);
+    assert.match(diffContract(contrat(REPORT), contrat({}))[0].text, /supprimé/);
+  },
+};
+
+let ko = 0;
+for (const [nom, f] of Object.entries(tests)) {
+  try { f(); console.log(`✓ ${nom}`); } catch (e) { ko++; console.log(`✗ ${nom}\n  ${e.message.split('\n').slice(0, 6).join('\n  ')}`); }
+}
+process.exit(ko ? 1 : 0);
