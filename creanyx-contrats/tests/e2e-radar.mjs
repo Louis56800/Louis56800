@@ -210,6 +210,12 @@ assert.deepEqual(T[1].slice(0, 3), ['mairie@villetest.test', `Le ${longue(jour(1
 assert.equal(await php("radar_phrase(['motif' => 'fete', 'quand' => '2026-07-01', 'ville' => 'V', 'info' => ['titre' => '🎄 Fête {{x}} [[a|b]] !']])"), 'Le 1er juillet 2026, V accueillait « Fête x ab ! ».');
 step('messages : seulement les variables de CyberMailer ; fichier : une phrase personnelle par adresse, jamais deux fois la même structure');
 
+// ------------------------------------------------------------------ relances des signataires : jamais la nuit
+assert.deepEqual(await php("array_map('heure_envoi', [0, 7, 8, 19, 20, 23])"), [false, false, true, true, false, false]);
+await php("meta_set('last_reminder_run', '')");
+assert.equal((await php('run_reminders()')).skipped ?? false, !(await php('heure_envoi()')), 'tâche planifiée ou ouverture de l\'outil : rien ne part de 20 h à 8 h');
+step('relances automatiques : de 8 h à 20 h, heure de Paris');
+
 // ------------------------------------------------------------------ le registre change
 const COMPLET = LICENCES; LICENCES = LICENCES.filter((l) => !/;900000003|;90000001[01]/.test(l)); // renouvelée, régularisée, accordée
 await php('radar_run(true)'); C = await lignes('compagnie');

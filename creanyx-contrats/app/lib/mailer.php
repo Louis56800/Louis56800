@@ -272,11 +272,14 @@ function send_sign_email(array $r, array $sg, string $subject, string $template,
     return $res;
 }
 
-/** Relances automatiques : à lancer par la tâche planifiée (cron.php) ou à l'ouverture de la vue d'ensemble. */
+/** L'outil n'écrit seul aux clients que de 8 h à 20 h, heure de Paris : une relance due à 23 h part à 8 h. */
+function heure_envoi(?int $h = null): bool { $h ??= (int)(new DateTime('now', new DateTimeZone('Europe/Paris')))->format('G'); return $h >= 8 && $h < 20; }
+
+/** Relances automatiques : à lancer par la tâche planifiée (cron.php) ou à l'ouverture de la vue d'ensemble. $force : demandées à la main. */
 function run_reminders(bool $force = false): array {
     $cfg = reminder_config();
     $done = ['sent' => 0, 'failed' => 0];
-    if (!$force && meta_get('last_reminder_run') && strtotime(meta_get('last_reminder_run')) > time() - 3000) return $done + ['skipped' => true];
+    if (!$force && (!heure_envoi() || (meta_get('last_reminder_run') && strtotime(meta_get('last_reminder_run')) > time() - 3000))) return $done + ['skipped' => true];
     meta_set('last_reminder_run', now());
     if (!$cfg['actif'] || $cfg['max'] < 1 || !public_base()) return $done;
     $db = db();
