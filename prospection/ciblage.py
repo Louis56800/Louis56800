@@ -23,31 +23,32 @@ def plain(s) -> str:
 # (catégorie, score de base, expression sur l'intitulé de poste en minuscules sans accents)
 FONCTIONS = [
     # Hors cible d'abord : un « directeur informatique » ne doit pas passer pour un directeur.
-    ("hors_cible", 0, r"\b(directeu?r(ice)? technique|responsable technique|regisseu?r technique|stagiaire|intern(ship)?|alternan|apprenti|etudiant|student|"
-                      r"informati|it manager|syst[eè]mes?|developpeu|developer|devops|data |ingenieur|engineer|"
-                      r"comptab|accountant|financ|tresori|controle(ur)? de gestion|juridique|juriste|legal|avocat|"
-                      r"urbanis|etat[- ]civil|cimetiere|voirie|assainissement|police|securite|gardien|"
-                      r"people (and|&) culture|talent|recrut|recruit|paie|payroll|"
+    ("hors_cible", 0, r"\b(direct(eu)?r(ice)? technique|responsable technique|regisseu?r (technique|lumiere|son|plateau)|stagiaire|intern(ship)?|alternan\w*|apprenti\w*|etudiante?|student|"
+                      r"informatique|it manager|syst[eè]mes?|developpeu\w*|developer|devops|data|webmaster|ingenieure?|engineer|"
+                      r"comptab\w*|accountant|financ\w*|tresorerie|controle(ur)? de gestion|juridique|juriste|legal|avocate?|courtier|"
+                      r"urbanis\w*|etat[- ]civil|cimetiere|voirie|assainissement|police|securite|gardien|"
+                      r"people (and|&) culture|talent|recrut\w*|recruit\w*|paie|payroll|"
                       r"3d|vfx|concept art|character art|environment art|level art|lighting|animator 2d|"
-                      r"infirmi|aide[- ]soignant|medecin|pharmac|kine|psycholog|"
+                      r"infirmi\w*|aide[- ]soignante?|medecin|pharmac\w*|kine\w*|psycholog\w*|"
                       r"commercial|sales|business developer|account manager|charge d.affaires|"
-                      r"chauffeur|cuisinier|serveu|plongeur|agent d.entretien|menage)\b"),
+                      r"chauffeur|cuisinier|serveu\w*|plongeur|agent d.entretien|menage)\b"),
     ("elu_culture_fetes", 100, r"\b(adjoint|adjointe|conseill[eè]re? (municipal|delegu)|delegu[eé]e?|vice[- ]president)"
                                r".{0,40}(culture|culturel|fete|festivit|animation|evenement|vie associative|"
                                r"jeunesse|tourisme|patrimoine|loisir)"),
-    ("programmation", 100, r"\b(programmat|programmation|directeu?r(ice)? artistique|direction artistique|"
+    ("programmation", 100, r"\b(programmat\w*|(direct(eu)?r(ice)?|direction|responsable) artistique|"
                            r"charge(e)? de (la )?programmation|booker|booking)\b"),
-    ("evenementiel", 95, r"\b(evenementiel|evenement|event|festivit|fetes|animation|animateur|animatrice|"
+    ("evenementiel", 95, r"\b(evenement\w*|events?|festivit\w*|fetes|manifestations|seminaires?|animations?|animateur|animatrice|"
                          r"coordinat\w* (vie sociale|animation)|charge(e)? de projets? culturel|"
-                         r"production|regisseu?r|regie generale|chef(fe)? de projet)\b"),
-    ("culture", 95, r"\b(culture|culturel|culturelle|action culturelle|mediation|mediatrice|mediateur|"
+                         r"productions?|product(eur|rice)|producer|organisat(eur|rice)|^organisation$|regisseu?r|regie generale?|chef(fe)? de projet)\b"),
+    ("culture", 95, r"\b(culture|cultural|culturel(le)?s?|mediation|mediatrice|mediateur|"
                     r"service des publics|developpement des publics|relations? publiques?|patrimoine|"
                     r"bibliothecaire|mediatheque|conservat(eur|rice))\b"),
     ("cse", 95, r"\b(cse|comite social|comite d.entreprise|\bce\b|elu du cse|secretaire du cse|tresorier du cse|"
                 r"commission (loisirs|fetes|activites sociales))\b"),
     ("elu", 85, r"\b(maire|adjoint|adjointe|president|presidente|vice[- ]president|conseiller municipal|"
                 r"conseillere municipale|elu|elue)\b"),
-    ("direction", 85, r"\b(directeu?r|directrice|director|dg|dgs|pdg|ceo|gerant|gerante|fondat|founder|co-?founder|"
+    ("direction", 85, r"\b(directeu?r|directrice|director|dg|dgs|pdg|ceo|chief executive|(co-?)?(gerante?|fondat\w*|founder|founding)|dirigeante?s?|managing partner|^responsable$|"
+                      r"chef(fe)? d.entreprise|^direction$|direction (generale|du theatre)|delegue(e)? generale?|^administrat(eur|rice)$|"
                       r"proprietaire|owner|patron|administrat(eur|rice) general|secretaire general|"
                       r"head of|manager general|general manager|chef d.etablissement|principal|proviseur)\b"),
     ("enfance_jeunesse", 85, r"\b(enfance|jeunesse|periscolaire|accueil de loisirs|alsh|centre de loisirs|"
@@ -57,7 +58,7 @@ FONCTIONS = [
     ("rh_office", 55, r"\b(office manager|happiness|ressources humaines|\brh\b|hr |human resources|"
                       r"assistant(e)? de direction|executive assistant|services generaux)\b"),
     ("enseignant", 60, r"\b(professeu?r|enseignant|teacher|referent culture)\b"),
-    ("administratif", 45, r"\b(secretaire|secretariat|assistant|assistante|accueil|administrati|charge(e)? de mission)\b"),
+    ("administratif", 45, r"\b(^coordinat(eur|rice)$|secretaire|secretariat|tresorier|tresoriere|assistant|assistante|accueil|administrati|charge(e)? de mission)\b"),
 ]
 FONCTIONS = [(c, s, re.compile(rx)) for c, s, rx in FONCTIONS]
 
@@ -136,7 +137,7 @@ def type_adresse(email: str) -> str:
         return "hors_cible"
     if LOCAL_GENERIQUE.match(local):
         return "generique"
-    if LOCAL_CIBLE.search(local):
+    if LOCAL_CIBLE.search(re.sub(r"[._]", "-", local)):  # vie.associative@ n'est pas le nom d'une personne
         return "service"
     if re.match(r"^[a-z]+[._-][a-z]+(\d{0,2})$", local) or re.match(r"^[a-z]\.?[a-z]{3,10}$", local):
         return "nominative"
@@ -184,10 +185,12 @@ DECIDEURS = {
 
 ACCUEIL_CLIENTS = {"camping", "hotel_luxe", "restaurant", "bar_pub", "lieu_reception", "chateau", "parc_loisirs",
                    "wedding", "seminaire"}
+# Vos fichiers de personnes, trouvées par leur poste : un poste qui ne décide ni n'organise rien n'est pas un contact.
+PAR_PERSONNE = {"entreprise_evenementielle", "prod_av", "seminaire", "musee", "theatre", "festival", "salon_foire", "tech", "wedding"}
 RESA = re.compile(r"^(reservations?|resa|booking)\d*$")
 
 
-def score_contact(segment: str, email: str, titre: str, organisation: str) -> tuple[int, str, str, str]:
+def score_contact(segment: str, email: str, titre: str, organisation: str, source: str = "") -> tuple[int, str, str, str]:
     """Renvoie (score 0-100, catégorie de fonction, type d'adresse, raison d'archivage ou '')."""
     ta = type_adresse(email)
     cat, base = fonction_de(titre)
@@ -208,10 +211,14 @@ def score_contact(segment: str, email: str, titre: str, organisation: str) -> tu
         return 0, cat or "", "hors_cible", f"adresse de service hors cible ({local}@)"
     if segment == "mairie" and DOMAINE_PAS_MAIRIE.match(email.split("@")[-1]):
         return 0, cat or "", ta, f"pas une mairie (@{email.split('@')[-1]})"
+    if segment == "mairie" and email.endswith("@paris.fr") and not re.match(r"(ddct-ma|(web)?mairie)\d", local):
+        return 0, cat or "", ta, f"service de la Ville de Paris, pas une mairie d'arrondissement ({local}@)"
+    if cat == "autre" and segment in PAR_PERSONNE and source.startswith("Drive") and ta not in ("generique", "service"):
+        return 0, cat, ta, f"poste sans rapport : {titre}"
     if base < 0:  # pas d'intitulé : on juge l'adresse
         base = {"service": 85, "generique": 70, "nominative": 60, "autre": 55}[ta]
         if ta == "service":
-            cat = "service_" + re.sub(r"[^a-z]", "", LOCAL_CIBLE.search(email.split("@")[0]).group(0))[:20]
+            cat = "service_" + re.sub(r"[^a-z]", "", LOCAL_CIBLE.search(re.sub(r"[._]", "-", local)).group(0))[:20]
     elif cat in DECIDEURS.get(segment, set()):
         base = min(100, base + 10)
     return base, cat, ta, ""

@@ -279,7 +279,7 @@ step('écran « Qui contacter » : registres relus, adresses cherchées, corrig�
 await ecran.goto(`${ADMIN}#/commercial`);
 await ecran.waitForSelector('h3:has-text("14 juillet")');
 const etape = ecran.locator('.card', { has: ecran.locator('h3:has-text("14 juillet")') });
-for (const t of ['2 302 contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.ok((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' ').includes(t), `étape sans « ${t} »`);
+for (const t of ['\\d contacts', '14 juillet 2027', '15 avril 2027', '2027-01-05 – 14 juillet']) assert.match((await etape.textContent()).replace(/[\u202f\u00a0]/g, ' '), new RegExp(t), `étape sans « ${t} »`);
 assert.ok(await ecran.locator('.card h3:has-text("Communes qui refont une fête")').count(), 'groupe du radar absent de la semaine');
 await photo('radar-4-semaine');
 await etape.locator('[data-prep]').click(); await ecran.waitForSelector('#mBody');

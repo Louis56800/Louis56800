@@ -21,8 +21,8 @@ import numpy as np
 import pandas as pd
 
 from build import liste_exclusion, nom_commune_cle
-from ciblage import plain, score_contact, type_adresse
-from export import REF, salutation
+from ciblage import is_webmail, plain, score_contact, type_adresse
+from export import REF, STATUTS_ENVOI, ligne_envoi, salutation
 
 GEO_URL = ("https://geo.api.gouv.fr/communes?fields=code,nom,codesPostaux,centre,population,codeDepartement"
            "&format=json&geometry=centre")
@@ -49,6 +49,37 @@ def dist_min(lat, lon, clat, clon) -> np.ndarray:
     return (2 * 6371 * np.arcsin(np.sqrt(h))).min(axis=1) if len(clat) else np.full(len(lat), np.inf)
 
 
+# Dans une mairie, les boîtes et les personnes qui s'occupent de spectacles ; et celles qui n'en décident pas.
+UTILE = re.compile(r"cultur|fete|festiv|animation|evenement|spectacle|associa|communication|cabinet|(direction-?generale|dgs|(^|-)com)$")
+ELU = re.compile(r"\b(maire|adjointe?|conseillere?)\b")
+PAS_UTILE = re.compile(r"enfance|jeunesse|alsh|scolaire|environnement|destinataire")
+
+
+def adresses_officielles(d: pd.DataFrame, base: pd.DataFrame) -> pd.DataFrame:
+    """Une bonne adresse par mairie ou intercommunalité : celle de l'annuaire de l'État remplace une vieille adresse, la piscine,
+    les archives ou la boîte d'une autre commune, et complète l'export. Le service culture ou fêtes, le maire et ses adjoints gardent la leur."""
+    labels = json.loads((REF / "conseils.json").read_text())["segments"]
+    d = d[(d["segment"] != labels["mairie"]["label"]) | d["structure_id"].str.startswith("mairie:")]  # sinon commune fusionnée : déjà dans l'annuaire
+    b = base[base["actif"] & base["segment"].isin(["mairie", "interco"]) & base["verif_statut"].isin(STATUTS_ENVOI)]
+    b = b[[not score_contact(s, e, f, "")[3] for s, e, f in zip(b["segment"], b["email"], b["fonction"])]]
+    officiel = b["sources"].str.contains("Annuaire de l'administration", regex=False)
+    domaine = b["email"].str.split("@").str[1][officiel]
+    proprietaire = b["org_id"][officiel].set_axis(domaine)[~(domaine.map(is_webmail) | domaine.duplicated(keep=False)).to_numpy()]
+
+    def utile(email, titre, structure):
+        local, dom = re.sub(r"[._]", "-", email.split("@")[0]), email.split("@")[1]
+        titre = plain(titre)
+        return proprietaire.get(dom, structure) == structure and not PAS_UTILE.search(f"{local} {titre}") and bool(
+            UTILE.search(local) or UTILE.search(titre) or ELU.search(titre))
+    bons = pd.Series([utile(*x) for x in zip(b["email"], b["fonction"], b["org_id"])], index=b.index)
+    b = b.assign(officiel=officiel)[officiel | bons].sort_values(["officiel", "rang_structure"], ascending=[False, True]).drop_duplicates("org_id")
+    b = ligne_envoi(b, {"id": d["conseil"].iat[0], "evenement": d["evenement"].iat[0]}, labels)
+    b = b[b["segment"].isin(d["segment"])]
+    bons = pd.Series([utile(*x) for x in zip(d["email"], d["title"], d["structure_id"])], index=d.index)
+    d = d[bons | d["email"].isin(b["email"]) | ~d["structure_id"].isin(b["structure_id"])]
+    return pd.concat([d, b[~b["structure_id"].isin(d["structure_id"]) & ~b["email"].isin(d["email"])]], ignore_index=True).fillna("")
+
+
 def propre(d: pd.DataFrame) -> pd.DataFrame:
     """Applique les règles actuelles à un export plus ancien : mauvais service écarté, formule d'appel, nom de la mairie."""
     cles = {v["label"]: k for k, v in json.loads((REF / "conseils.json").read_text())["segments"].items()}
@@ -71,9 +102,19 @@ def commune_sure(officiel: str, societe: str, ville: str) -> str:
 
 
 def une_par_structure(z: pd.DataFrame) -> pd.DataFrame:
-    """La meilleure adresse de chaque structure. Sans ville, un même lieu a plusieurs identifiants : son nom et son code postal le trahissent."""
+    """La meilleure adresse de chaque structure. Un même lieu a parfois deux identifiants : son nom et son code postal le trahissent.
+    On garde alors la structure dont l'adresse porte ce nom, pas celle de son prestataire.
+    Un théâtre et son festival ont le même domaine : un seul message, au meilleur des deux contacts."""
+    a_son_nom = pd.Series([any(len(mot) > 3 and mot in e.split("@")[1] for mot in re.findall(r"[a-z0-9]+", plain(c)))
+                           for e, c in zip(z["email"], z["company"])], index=z.index)
+    z = z.assign(a_son_nom=a_son_nom.groupby(z["structure_id"]).transform("any"))
+    z = z.sort_values(["a_son_nom", "rang_structure"], ascending=[False, True])
+    z = z[z["company"].eq("") | ~z.duplicated(["company", "city", "zipCode"])]
     z = z.sort_values("rang_structure").drop_duplicates("structure_id")
-    return z[z["company"].eq("") | ~z.duplicated(["company", "city", "zipCode"])]
+    z = z.sort_values("score", key=pd.to_numeric, ascending=False, kind="stable")
+    domaine = z["email"].str.split("@").str[1]
+    partage = domaine.map(is_webmail) | domaine.eq("paris.fr") | z["segment"].str.match("Mairie|Communauté")  # plusieurs musées, plusieurs communes
+    return z[partage | ~domaine.duplicated()]
 
 
 # Fichiers du Drive dont l'origine est inconnue. Le RGPD oblige à dire d'où vient l'adresse d'une personne :
@@ -97,10 +138,33 @@ def origine_inconnue(d: pd.DataFrame) -> pd.Series:
     return pd.Series([a_part(*x) for x in zip(d["email"], d["company"], d["firstName"] + d["lastName"], d["sources"])], index=d.index)
 
 
+def situe(d: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute lat, lon, dep et nom de la commune : code INSEE, sinon code postal + ville, sinon code postal seul,
+    sinon la ville seule quand son nom est unique en France, sinon le code postal d'un collègue
+    de la même structure, si la ville est la même (« Bagneux ») ou vague (« Greater Paris »)."""
+    pos = c.drop_duplicates("insee").set_index("insee")[["lat", "lon", "dep", "nom"]]
+    d = d.join(pos, on="code_insee")
+    lettres = lambda s: re.sub(r"[^a-z]", "", s.lower().translate(str.maketrans("éèêëàâäîïôöûüùç", "eeeeaaaiioouuuc")))
+    c = c[c["cp"] != ""]  # terres australes, sans code postal : tout contact sans code postal y tombait
+    par_cp_ville = c.assign(k=c["cp"] + c["nom"].map(lettres)).drop_duplicates("k").set_index("k")[["lat", "lon", "dep", "nom"]]
+    par_cp = c.sort_values("pop", ascending=False).drop_duplicates("cp").set_index("cp")[["lat", "lon", "dep", "nom"]]
+    par_ville = c.drop_duplicates("insee").assign(k=lambda x: x["nom"].map(nom_commune_cle)).drop_duplicates("k", keep=False).set_index("k")[["lat", "lon", "dep", "nom"]]
+    cp = d["cp"].where(d["cp"] != "", d["zipCode"])
+    # La ville d'un agent peut être celle où il habite : une mairie se situe par son propre nom.
+    ville = d["city"].where(d["segment"] != "Mairie", d["company"].str.replace(r"(?i)^(mairie|ville|commune)\b[ –-]*(de |du |des |d['’])?", "", regex=True))
+    vague = d["city"].str.fullmatch(r"(?i)|france|.*(paris|[iî]le-de-france).*")
+    for cle, table in ((cp + d["city"].map(lettres), par_cp_ville), (cp, par_cp), (ville.map(nom_commune_cle), par_ville),
+                       (d["cp_structure"] + d["city"].map(lettres), par_cp_ville), (d["cp_structure"].where(vague, ""), par_cp)):
+        manque = d["lat"].isna()
+        d.loc[manque, ["lat", "lon", "dep", "nom"]] = table.reindex(cle[manque]).to_numpy()
+    return d
+
+
 def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, un_par_structure: bool,
          segments: list[str] = (), sans: list[str] = (), avec: list[str] = (), nom: str = "") -> Path:
     src = data / "sortie" / "export" / "conseils" / "csv" / f"{conseil}.csv"
-    d = propre(pd.read_csv(src, dtype=str).fillna(""))
+    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet")
+    d = propre(adresses_officielles(pd.read_csv(src, dtype=str).fillna(""), base))
     if segments:
         d = d[d["segment"].isin(segments)]
     for f in sans:  # structures d'une autre liste : on ne leur écrit pas deux fois
@@ -108,7 +172,8 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
         d = d[~d["structure_id"].isin(x["structure_id"]) & ~d["email"].isin(x["email"])]
     for f in avec:  # seulement les structures d'une autre liste
         d = d[d["structure_id"].isin(pd.read_csv(f, dtype=str)["structure_id"])]
-    base = pd.read_parquet(data / "sortie" / "base_maitre.parquet", columns=["email", "code_insee", "cp", "rang_structure", "sources", "sous_type"])
+    d["cp_structure"] = d["structure_id"].map(base[base["cp"] != ""].drop_duplicates("org_id").set_index("org_id")["cp"]).fillna("")
+    base = base[["email", "code_insee", "cp", "rang_structure", "sources", "sous_type"]]
     d = d.merge(base.drop_duplicates("email"), on="email", how="left").fillna({"code_insee": "", "cp": "", "sources": "", "sous_type": ""})
     # Festivals de cinéma, de livres ou d'art : ils n'achètent pas de spectacle.
     d = d[~d["email"].isin(liste_exclusion(data)) & ~((d["segment"] == "Festival") & d["sous_type"].str.match("Cinéma|Livre|Arts visuels"))].copy()
@@ -117,16 +182,7 @@ def zone(data: Path, conseil: str, deps: list[str], commune: str, rayon: float, 
     d.loc[d["sources"].map(sans_origine), ["civilite", "firstName", "lastName", "salutation"]] = ["", "", "", "Madame, Monsieur"]
     d["origine"] = d["sources"].str.replace("OSINT : site ", "site ", regex=False).str.replace("Drive : ", "votre fichier ", regex=False)
     c = communes(data)
-    # Localisation : code INSEE, sinon code postal + ville, sinon code postal seul
-    pos = c.drop_duplicates("insee").set_index("insee")[["lat", "lon", "dep", "nom"]]
-    d = d.join(pos, on="code_insee")
-    plain = lambda s: re.sub(r"[^a-z]", "", s.lower().translate(str.maketrans("éèêëàâäîïôöûüùç", "eeeeaaaiioouuuc")))
-    par_cp_ville = c.assign(k=c["cp"] + c["nom"].map(plain)).drop_duplicates("k").set_index("k")[["lat", "lon", "dep", "nom"]]
-    par_cp = c.sort_values("pop", ascending=False).drop_duplicates("cp").set_index("cp")[["lat", "lon", "dep", "nom"]]
-    for cle, table in ((d["cp"].where(d["cp"] != "", d["zipCode"]) + d["city"].map(plain), par_cp_ville),
-                       (d["cp"].where(d["cp"] != "", d["zipCode"]), par_cp)):
-        manque = d["lat"].isna()
-        d.loc[manque, ["lat", "lon", "dep", "nom"]] = table.reindex(cle[manque]).to_numpy()
+    d = situe(d, c)
     interco = d["segment"].str.startswith("Communauté")  # la ville du siège n'est pas son nom
     d["commune"] = ["" if i else commune_sure(*x) for i, *x in zip(interco, d["nom"].fillna(""), d["company"], d["city"])]
 

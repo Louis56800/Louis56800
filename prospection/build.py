@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "sources"))
 
 from ciblage import is_webmail, plain, score_contact, type_adresse  # noqa: E402
 from charger import COLONNES, SOURCES, charge_corrections, domaine_site  # noqa: E402
+from structures import structures_annuaire  # noqa: E402
 from verif_email import DnsCache, check_domains, load_disposable, normalize, verdict, STATUS_RANK  # noqa: E402
 
 REF = Path(__file__).resolve().parent / "ref"
@@ -172,7 +173,8 @@ def main(data_dir: str):
         insee.append(code)
     df["code_insee"] = insee
     # Mairies encore sans commune : même domaine qu'une mairie connue (email officiel ou site) → même commune
-    connues = df[(df["segment"] == "mairie") & (df["code_insee"] != "")]
+    annuaire = structures_annuaire(raw).assign(domaine="")  # sites des mairies, même quand elles ne publient pas d'adresse
+    connues = pd.concat([df[(df["segment"] == "mairie") & (df["code_insee"] != "")], annuaire[annuaire["segment"] == "mairie"]])
     dom_insee: dict[str, set] = {}
     for dom, site, ci in zip(connues["domaine"], connues["site_web"], connues["code_insee"]):
         for k in (dom if not is_webmail(dom) else "", domaine_site(site)):
@@ -225,7 +227,7 @@ def main(data_dir: str):
     elus = elus_index(raw)
     sc, cat, typ, arch = [], [], [], []
     for r in df.itertuples():
-        s, c, t, a = score_contact(r.segment, r.email, r.fonction, r.organisation)
+        s, c, t, a = score_contact(r.segment, r.email, r.fonction, r.organisation, r.source)
         if not a:
             a = raison_archivage(r, t, elus)
         sc.append(s if not a else 0)
@@ -240,7 +242,7 @@ def main(data_dir: str):
 
     # Dédoublonnage par email : on garde la meilleure ligne, on fusionne les sources
     log("Dédoublonnage…")
-    df["_off"] = df["officiel"].astype(int)
+    df["_off"] = df["officiel"].astype(int) * (1 + (df["segment"] == "mairie"))  # boîte partagée avec le CCAS : c'est la mairie qu'on garde
     df["_vr"] = df["verif_statut"].map(STATUS_RANK).fillna(0)
     df["_named"] = (df["prenom"] != "").astype(int)
     df = df.sort_values(["email", "_off", "_vr", "score_ciblage", "_named"], ascending=[True, False, False, False, False])
@@ -327,6 +329,21 @@ ETRANGER = {"it", "be", "uk", "ch", "nl", "dk", "au", "ca", "de", "es", "pt", "p
             "ar", "nz", "sg", "hk", "tr", "ua", "edu", "ci", "cm", "mg", "mu", "qc"}
 
 
+# Fichiers de personnes trouvées par leur poste : la société doit avoir un rapport avec l'offre (un joaillier n'est pas un musée).
+SCENE = (r"festival|theatr|performing|\bscenes?\b|spectacle|entertainment|compagnie|\bcie\b|cabaret|concert|music|jazz|gaite|"
+         r"opera.(comique|national|de )")
+METIER = {
+    "musee": r"museum|musee|\bzoo|aquarium|parc de|chateau|domaine|monument|memorial|palais|fondation|cite de l|tourisme",
+    "prod_av": r"media|movie|film|sound|audio|video|broadcast|animation|photograph|advertis|marketing|entertainment|performing|event|"
+               r"design|music|artist|public relation|prod|studio|\btv\b|tele|image|picture|agence|agency",
+    "entreprise_evenementielle": r"event|evenement|agence|agency|advertis|public relation|wedding|mariage|travel|entertainment|"
+                                 r"performing|spectacle|prod|congres|seminaire",
+    "festival": SCENE, "theatre": SCENE}
+
+
+PLATEFORME = re.compile(r"(instagram|facebook|linkedin|youtube|spotify|pinterest|eventbrite|mariages|adobe|google)\.")
+
+
 def raison_archivage(r, type_adr: str, elus: set) -> str:
     """Archivage des contacts qui ne visent pas la bonne personne. Chaque raison est écrite en clair."""
     seg = r.segment
@@ -341,6 +358,8 @@ def raison_archivage(r, type_adr: str, elus: set) -> str:
     org = plain(r.organisation)
     if r.domaine.rsplit(".", 1)[-1] in ETRANGER:
         return "adresse à l'étranger (hors France)"
+    if PLATEFORME.match(r.domaine):
+        return f"adresse devinée sur le domaine d'une plateforme ({r.domaine})"
     if re.search(r"\bcultur", plain(r.fonction)) and CULTURE_AGRICOLE.search(plain(r.fonction)):
         return "« culture » au sens agricole ou scientifique, pas culturel"
     if seg == "mairie" and not r.source.startswith(("OSINT", "Annuaire")):
@@ -373,6 +392,8 @@ def raison_archivage(r, type_adr: str, elus: set) -> str:
     if re.search(r"secteur linkedin : (musicians|artists and writers|performing arts)", ind) and seg == "festival":
         if not re.search(r"festival|programm|direct|president|fondat", plain(r.fonction)):
             return "artiste / musicien (concurrent ou fournisseur, pas organisateur)"
+    if ind.startswith("secteur linkedin") and seg in METIER and not re.search(METIER[seg], f"{ind} {org} {plain(r.fonction)}"):
+        return f"structure sans rapport avec l'offre ({r.organisation})"
     return ""
 
 

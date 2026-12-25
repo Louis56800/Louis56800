@@ -55,6 +55,14 @@ Sortie dans `sortie/export/zones/` : un classeur (1er onglet « Tous les contact
 
 `zone.py` retire aussi ce qui n'achète pas de spectacle : adresses du dossier `exclusion/`, services de mairie sans rapport (police, école), festivals de cinéma, de livres ou d'arts visuels. La colonne `commune` donne le nom officiel de la commune, seulement si la ville ou la structure le confirme. `python3 test_ciblage.py` contrôle ces règles.
 
+Pour une mairie, l'adresse de l'annuaire de l'État remplace une vieille adresse, un mauvais service ou la boîte d'une autre commune. Le service culture ou fêtes et les élus gardent la leur. Un contact sans code postal est situé par sa ville si son nom est unique en France, sinon par un collègue de la même ville. Avec `--un-par-structure`, un théâtre et son festival (même domaine) ne reçoivent qu'un message.
+
+`plan_envoi.sh` prépare d'un coup toutes les listes du semestre, une par date et par message (environ une minute) :
+
+```bash
+bash plan_envoi.sh $D communes_a_part.csv    # communes écrites une par une, retirées du 14 juillet
+```
+
 ## Vérification des emails (`verif_email.py`)
 
 Sans envoyer de message, chaque adresse reçoit un statut :
@@ -84,6 +92,8 @@ python3 verif_email.py fichier.csv --sortie fichier_verifie.csv --cache dns_cach
   - email d'une autre structure collecté par erreur par l'extracteur Google Maps ;
   - élu absent du Répertoire national des élus depuis mars 2026 ;
   - artistes et concurrents ;
+  - fichier de personnes (LinkedIn) : poste ou secteur sans rapport avec l'offre ;
+  - adresse devinée sur le domaine d'une plateforme (instagram.com) ;
   - activité hors cible.
 - Dans les mairies et intercommunalités, on écarte aussi les boîtes finances, technique, CCAS, urbanisme, bibliothèque…
   et les élus délégués à un autre sujet (sport, travaux…). Contrôle des règles : `python3 test_ciblage.py`.
@@ -92,7 +102,7 @@ Pour ajuster : ajoutez un mot dans la bonne liste, puis relancez `build.py` et `
 
 ## Ajouter une source
 
-- **Une liste de contacts** (CSV ou Excel du Drive) : écrivez une fonction `charge_…` dans `sources/charger.py`. Les loaders existants s'adaptent aux formats LinkedIn, Emelia, Apollo, Google Maps et annuaires commerciaux. Ajoutez-la ensuite à `SOURCES`.
+- **Une liste de contacts** (CSV ou Excel du Drive) : écrivez une fonction `charge_…` dans `sources/charger.py`. Les loaders existants s'adaptent aux formats LinkedIn, Emelia, Apollo, Google Maps et annuaires commerciaux. Si la colonne e-mail d'un export LinkedIn a glissé de quelques lignes, `remis_en_face` rend chaque adresse à sa personne. Ajoutez-la ensuite à `SOURCES`.
 - **Un registre de structures sans email** (pour l'OSINT et « à compléter ») : écrivez une fonction `structures_…` dans `sources/structures.py`, puis ajoutez-la à `REGISTRES`.
 - **Un nouveau conseil** : modifiez `conseils.php`, puis régénérez `ref/conseils.json` avec la commande en tête de ce fichier JSON (voir plus bas).
 

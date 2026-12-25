@@ -10,6 +10,7 @@ import csv
 import json
 import re
 import warnings
+from bisect import bisect_right
 from pathlib import Path
 
 import pandas as pd
@@ -24,12 +25,21 @@ COLONNES = ["email", "civilite", "prenom", "nom", "fonction", "organisation", "s
             "org_id", "source", "source_date", "officiel", "verif_payante", "linkedin", "note_source"]
 
 
+SUITE = "[\x80-\xbf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]"  # octets de suite UTF-8, lus en latin-1 ou en cp1252
+DOUBLE_UTF8 = re.compile(f"[ÂÃÅ]{SUITE}|â{SUITE}{{2}}")
+
+
+def accents(s: str) -> str:
+    """« GÃ©rante » → « Gérante » : plusieurs fichiers ont été enregistrés deux fois en UTF-8."""
+    return DOUBLE_UTF8.sub(lambda m: b"".join(c.encode("latin-1" if ord(c) < 256 else "cp1252") for c in m[0]).decode("utf-8", "replace"), s)
+
+
 def R(**kw) -> dict:
     r = {c: "" for c in COLONNES}
     for k, v in kw.items():
         if v is None or (isinstance(v, float) and pd.isna(v)):
             v = ""
-        r[k] = str(v).strip() if not isinstance(v, bool) else v
+        r[k] = accents(str(v)).strip() if not isinstance(v, bool) else v
     return r
 
 
@@ -233,9 +243,43 @@ def charge_mairies_drive(raw: Path) -> list[dict]:
     return rows
 
 
+def remis_en_face(d: pd.DataFrame, col: str) -> pd.DataFrame:
+    """Dans certains fichiers, des adresses ont été supprimées et les suivantes sont remontées de quelques lignes, sans la personne.
+    Le nom contenu dans l'adresse (c.dupont@) donne le décalage. Là où il reste incertain, l'adresse perd son nom et sa société."""
+    lettres = lambda s: re.sub(r"[^a-z]", "", plain(accents(str(s))))
+    gens = [(lettres(p), lettres(n)) for p, n in zip(d["firstName"], d["lastName"])]
+    lignes = [i for i, e in enumerate(d[col]) if "@" in str(e)]
+    reperes = []  # (ligne de l'adresse, décalage possible) ; le décalage ne peut que grandir de haut en bas
+    for i in lignes:
+        local = lettres(str(d[col].iat[i]).split("@")[0])
+        for j in reversed(range(i, min(i + 100, len(gens)))):
+            prenom, nom = gens[j]
+            if (len(nom) > 2 and nom in local and (prenom in local or local[0] == prenom[:1])) or (len(prenom) > 2 and prenom == local):
+                reperes.append((i, j - i))
+    fins, avant = [], {}  # plus longue suite de décalages croissants : écarte les homonymes
+    for r in reperes:
+        k = bisect_right([x[1] for x in fins], r[1])
+        avant[r] = fins[k - 1] if k else None
+        fins[k:k + 1] = [r]
+    suite, r = {}, fins[-1] if fins else None
+    while r:
+        suite[r[0]], r = r[1], avant[r]
+    ancres = sorted(suite)
+    personne = [c for c in d.columns if c not in (col, "email", "domain", "qualification", "qualification_emelia", "email_status")]
+    cibles = []
+    for i in lignes:
+        k = bisect_right(ancres, i)
+        haut, bas = (suite[ancres[x]] if 0 <= x < len(ancres) else 0 for x in (k - 1, k - (i in suite)))
+        cibles.append(i + haut if haut == bas and len(suite) * 2 > len(lignes) else -1)
+    out = d.iloc[lignes].copy()
+    out[personne] = d[personne].reset_index(drop=True).reindex(cibles).fillna("").to_numpy()
+    return out
+
+
 def _linkedin(path: Path, source: str, segment: str, date="2024-2026") -> list[dict]:
     """Exports LinkedIn / Emelia (id, email|email_emelia, qualification…, firstName, lastName, title, company…)."""
     d = rd_csv(path, dtype=str) if path.suffix == ".csv" else xl(path)
+    d = remis_en_face(d, "email_emelia" if "email_emelia" in d.columns else "email")
     rows = []
     for _, x in d.iterrows():
         e_raw = x.get("email_emelia") if "email_emelia" in d.columns else x.get("email")
