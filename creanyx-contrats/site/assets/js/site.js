@@ -31,8 +31,10 @@
   // ---------- menu : en plein écran sur téléphone ; ce qui est derrière ne reçoit plus ni toucher ni tabulation
   const burger = $('.burger'), menu = $('#menu'), tete = $('.site-header');
   if (burger) {
+    const placer = () => { menu.style.top = `${tete.getBoundingClientRect().bottom}px`; }; // sous la barre, même quand le rappel du devis la repousse
+    $('[data-oublier]')?.addEventListener('click', placer);
     const ouvrir = (on) => {
-      menu.classList.toggle('open', on); tete.classList.toggle('menu-ouvert', on);
+      menu.classList.toggle('open', on); tete.classList.toggle('menu-ouvert', on); placer();
       burger.setAttribute('aria-expanded', String(on)); burger.setAttribute('aria-label', on ? 'Fermer le menu' : 'Ouvrir le menu');
       document.body.style.overflow = on ? 'hidden' : '';
       $$('main, footer, .colle').forEach((n) => { n.inert = on; });
@@ -54,6 +56,13 @@
     $$('main .btn-gold, main form, .site-footer').forEach((n) => io.observe(n));
   }
 
+  // ---------- grilles d'affiches : sur téléphone, la dernière d'une liste impaire prend toute la largeur
+  const finir = (cartes) => {
+    const vues = cartes.filter((c) => !c.hidden);
+    cartes.forEach((c) => c.classList.toggle('large', vues.length % 2 === 1 && c === vues[vues.length - 1]));
+    return vues.length;
+  };
+
   // ---------- ma sélection
   const SEL = 'crx_selection';
   const sel = () => store.get(SEL, []).filter((x) => x && x.slug);
@@ -67,7 +76,7 @@
     });
     const box = $('[data-selection]');
     if (box) {
-      $$('[data-slug]', box).forEach((d) => { d.hidden = !slugs.has(d.dataset.slug); });
+      const cartes = $$('[data-slug]', box); cartes.forEach((c) => { c.hidden = !slugs.has(c.dataset.slug); }); finir(cartes);
       $('[data-sel-empty]').hidden = !!list.length; $('[data-sel-actions]').hidden = !list.length;
     }
   }
@@ -93,15 +102,14 @@
     let theme = themes.find((c) => c.getAttribute('aria-pressed') === 'true')?.dataset.theme || '';
     const apply = () => {
       const words = sansAccent(q.value).split(/\s+/).filter(Boolean);
-      let n = 0;
       cards.forEach((c) => {
         const hay = sansAccent(c.dataset.search);
-        const ok = (!theme || c.dataset.themes.split(' ').includes(theme))
+        c.hidden = !((!theme || c.dataset.themes.split(' ').includes(theme))
           && (!fmt.value || c.dataset.format === fmt.value || c.dataset.format === 'les-deux')
           && (!lieu.value || c.dataset.lieu === lieu.value || c.dataset.lieu === 'les-deux')
-          && words.every((w) => hay.includes(w));
-        c.hidden = !ok; if (ok) n++;
+          && words.every((w) => hay.includes(w)));
       });
+      const n = finir(cards);
       nb.textContent = `${n} spectacle${n > 1 ? 's' : ''}`; nb.classList.toggle('sr', n === cards.length);
       $('[data-empty]', filters.parentElement).hidden = n > 0;
     };

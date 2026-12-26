@@ -71,14 +71,17 @@ function md(string $s, bool $inline = false): string {
 }
 function plain(string $s): string { return trim(preg_replace('/\s+/', ' ', strip_tags(md($s)))); }
 
-/** Typographie française du HTML affiché : apostrophes courbes, espaces insécables. Ne touche ni aux balises, ni aux scripts, ni aux champs. */
+/** Typographie française du HTML affiché : apostrophes courbes, espaces insécables, codes et composés courts jamais coupés. Ne touche ni aux balises, ni aux scripts, ni aux champs. */
 function typo_fr(string $html): string {
-    return preg_replace_callback('~<(script|style|textarea|svg)\b.*?</\1>|<[^>]*>|[^<]+~is', function (array $m): string {
-        $t = $m[0];
+    $avant = '';
+    return preg_replace_callback('~<(script|style|textarea|svg)\b.*?</\1>|<[^>]*>|[^<]+~is', function (array $m) use (&$avant): string {
+        $t = $m[0]; $bloc = preg_match('/^<(h[1-4]|p|li|d[dt]|small|figcaption|span)\b/', $avant); $avant = $t;
         if ($t[0] === '<') return $t;
         $t = preg_replace("/(?<=\pL)(?:'|&#0?39;)/u", '’', $t);
         $t = preg_replace('/ ([?!:;»€%])/u', "\u{A0}$1", $t);
         $t = preg_replace('/« ?/u', "«\u{A0}", $t);
+        // « rendez-vous », « F4-T2 », numéro de licence : seulement au début d'un bloc de texte, un <span> couperait en deux un bouton ou une question
+        if ($bloc) $t = preg_replace_callback('/[\pL\pN’]+(?:-[\pL\pN’]+)+/u', fn($c) => mb_strlen($c[0]) < 15 || preg_match('/\d/', $c[0]) ? "<span class=\"nb\">$c[0]</span>" : $c[0], $t);
         return preg_replace('/(?<=\d) (?=\d|(?:h|heures?|jours?|min|km|m|cm)\b)/u', "\u{A0}", $t);
     }, $html) ?? $html;
 }
@@ -303,7 +306,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
   <div class="f-brand">
     <img src="/assets/img/logo-or.png" alt="CREANYX" width="150" height="98" loading="lazy">
     <p><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, production et diffusion de spectacles vivants, partout en France. Siège à <?= e($co['ville']) ?> (<?= e(substr($co['cp'], 0, 2)) ?>).</p>
-    <p class="small">Licences d'entrepreneur de spectacles : L2 <?= e($co['licence2']) ?>, L3 <?= e($co['licence3']) ?></p>
+    <p class="small">Licences d'entrepreneur de spectacles : L2&nbsp;<?= e($co['licence2']) ?>, L3&nbsp;<?= e($co['licence3']) ?></p>
   </div>
   <div class="pile">
     <ul>
@@ -325,7 +328,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 
   </div>
 </div></footer>
-<?php if ($colle): ?><div class="colle" data-colle><a class="btn btn-gold" href="<?= $fiche ? '#prix' : e($cta[1]) ?>"><?= $fiche ? 'Estimer le prix' : e($cta[0]) ?></a><?= $coeur ?></div>
+<?php if ($colle): ?><nav class="colle" data-colle aria-label="Action rapide"><a class="btn btn-gold" href="<?= $fiche ? '#prix' : e($cta[1]) ?>"><?= $fiche ? 'Estimer le prix' : e($cta[0]) ?></a><?= $coeur ?></nav>
 <?php endif; ?>
 <div class="toast" role="status" aria-live="polite" hidden></div>
 </body>

@@ -36,6 +36,19 @@ function affiche(string $href, string $ph, string $titre, string $sous, string $
     return "<article $attr style=\"--c:" . e($couleur) . '"><a href="' . e($href) . "\">$ph<div class=\"t\"><$h>" . e($titre) . "</$h>" . ($sous !== '' ? '<small>' . e($sous) . '</small>' : '') . "</div></a>$plus</article>";
 }
 
+/** Nombre de colonnes sur ordinateur : celui qui laisse le moins de places vides sur la dernière ligne ; à égalité, le premier proposé. */
+function colonnes(int $k, array $choix): int {
+    $vides = array_map(fn($c) => ($c - $k % $c) % $c, $choix);
+    return $choix[array_search(min($vides), $vides)];
+}
+
+/** Grille d'affiches ; sur téléphone, la dernière d'une liste impaire prend toute la largeur. */
+function grille(array $cartes): string {
+    $k = count($cartes); $n = colonnes($k, [4, 5, 6]);
+    if ($k % 2) $cartes[$k - 1] = preg_replace('/class="aff\b/', '$0 large', $cartes[$k - 1], 1);
+    return "<div class=\"grid-offers col-$n\">" . implode('', $cartes) . '</div>';
+}
+
 function render_block(array $b, int $i, array $page): string {
     $fn = 'block_' . $b['type'];
     if (!function_exists($fn)) return '';
@@ -58,12 +71,12 @@ function hero(array $im, string $alt, string $tx, string $class = '', string $le
 }
 
 function block_doors(array $b, int $i, array $page): string {
-    $style = $b['style'] ?? ''; $h = '';
+    $style = $b['style'] ?? ''; $h = ''; $n = $b['title'] === '' ? 'h2' : 'h3';
     foreach ($b['items'] as $it) {
         $im = $style === 'liens' ? null : img_info($it['image'] ?? ''); $t = site_vars($it['title']); $x = $it['text'] ?? '';
         if ($style === 'affiches') $h .= affiche($it['href'], '<div class="ph' . ($im ? '">' . img_tag($im[0], '', '', true, '', $im[1]) : ' sans-photo">') . '</div>', $t, plain($x), $im[2] ?? '#8b112a');
         else $h .= '<li><a' . ($im ? '' : ' class="sans"') . ' href="' . e($it['href']) . '">' . ($im ? img_tag($im[0], '', '', true, '89px', $im[1]) : '')
-            . '<div><h3>' . e($t) . '</h3>' . ($x !== '' ? '<p>' . md($x, true) . '</p>' : '') . '</div>' . icon('droite', 21) . '</a></li>';
+            . "<div><$n>" . e($t) . "</$n>" . ($x !== '' ? '<p>' . md($x, true) . '</p>' : '') . '</div>' . icon('droite', 21) . '</a></li>';
     }
     return $style === 'affiches' ? section($b['title'], '', "<div class=\"grille deux\">$h</div>", '', '', false)
         : section($b['title'], '', "<ul class=\"choix\">$h</ul>", '', $page['slug'] === 'accueil' && $style !== 'liens' ? 'fetes' : '');
@@ -90,7 +103,7 @@ function block_figures(array $b): string {
     return section($b['title'], '', faits(array_map(fn($it) => [md($it['value'], true), md($it['label'], true)], $b['items']), ' chiffres'));
 }
 
-/** Étapes : avec photos, une bande à faire glisser ; sinon une liste numérotée. */
+/** Étapes : avec photos, une bande à faire glisser ; sinon une liste, dans l'ordre. */
 function block_steps(array $b): string {
     $photos = (bool)array_filter(array_column($b['items'], 'image')); $h = '';
     foreach ($b['items'] as $it) $h .= '<li>' . ($photos ? img_tag(($im = img_info($it['image'] ?? ''))[0] ?? null, '', '', true, '(min-width: 900px) 280px, 233px', $im[1] ?? '') : '') . '<div><h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></div></li>';
@@ -106,17 +119,19 @@ function offers_for(string $theme): array {
     return array_values($shows);
 }
 
+function offer_text(array $o): string { return trim((string)($o['extra']['texte'] ?? '')) ?: (string)$o['summary']; }
+/** Accroche : celle de la fiche, sinon les premières phrases du texte qui tiennent dans $max ; une phrase plus longue s'arrête à une virgule. */
 function offer_accroche(array $o, int $max = 170): string {
     $a = trim((string)($o['extra']['accroche'] ?? ''));
     if ($a !== '') return $a;
     $t = trim(preg_replace('/^▸.*$/mu', '', offer_text($o)));
     $t = preg_replace('/\s+/u', ' ', $t);
     if (mb_strlen($t) <= $max) return $t;
-    $cut = mb_substr($t, 0, $max);
-    if (preg_match('/^.{40,}[.!?…](?=\s)/us', $cut, $m)) return $m[0]; // phrases entières de préférence
+    $cut = mb_substr($t, 0, $max + 1);
+    if (preg_match('/^.{40,}[.!?…](?=\s)/us', $cut, $m)) return $m[0];
+    if (preg_match('/^.{40,}(?=\s?[,;:]\s)/us', $cut, $m)) return $m[0] . '…';
     return rtrim(mb_substr($cut, 0, (int)mb_strrpos($cut, ' ')), ' ,;:.') . '…';
 }
-function offer_text(array $o): string { return trim((string)($o['extra']['texte'] ?? '')) ?: (string)$o['summary']; }
 const FORMATS = ['fixe' => 'Spectacle fixe', 'deambulation' => 'Déambulation', 'les-deux' => 'Fixe ou déambulation'];
 const LIEUX = ['interieur' => 'Intérieur', 'exterieur' => 'Extérieur', 'les-deux' => 'Intérieur ou extérieur'];
 
@@ -154,10 +169,9 @@ function block_offers(array $b, int $i = 0): string {
             . '<select data-lieu aria-label="Lieu"><option value="">Intérieur et extérieur</option><option value="interieur">Intérieur</option><option value="exterieur">Extérieur</option></select></div>'
             . '<p class="count sr" data-count aria-live="polite"></p></div>';
     }
-    $h .= '<div class="' . ($rail ? 'rail" style="--n:' . min(5, count($shows)) : 'grid-offers') . '">';
     // photos chargées d'emblée seulement si la grille suit le bandeau : plus bas, elles retardaient la photo du bandeau
-    foreach ($shows as $k => $o) $h .= offer_card($o, $i > 1 || $k > 3, $b['title'] === '' ? 'h2' : 'h3');
-    $h .= '</div>' . ($rail ? '<a class="lien" href="/spectacles/">Voir les ' . count(site_shows()) . ' spectacles</a>' : '<p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>');
+    $cartes = array_map(fn($k, $o) => offer_card($o, $i > 1 || $k > 3, $b['title'] === '' ? 'h2' : 'h3'), array_keys($shows), $shows);
+    $h .= ($rail ? '<div class="rail" style="--n:' . min(5, count($shows)) . '">' . implode('', $cartes) . '</div>' : grille($cartes)) . ($rail ? '<a class="lien" href="/spectacles/">Voir les ' . count(site_shows()) . ' spectacles</a>' : '<p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>');
     return section($b['title'], $b['intro'], $h, $b['title'] === '' ? 'serre' : '', '', false) . (!empty($b['filters']) ? why_creanyx() : '');
 }
 
@@ -204,7 +218,7 @@ function block_themes(array $b): string {
 
 function block_faq(array $b): string {
     $h = '';
-    foreach ($b['items'] as $it) $h .= '<details><summary>' . e(site_vars($it['q'])) . icon('bas', 21) . '</summary><div class="prose">' . md($it['a']) . '</div></details>';
+    foreach ($b['items'] as $it) $h .= '<details><summary><span>' . e(site_vars($it['q'])) . '</span>' . icon('bas', 21) . '</summary><div class="prose">' . md($it['a']) . '</div></details>';
     return section($b['title'], '', "<div class=\"faq\">$h</div>");
 }
 
@@ -266,14 +280,18 @@ function block_gallery(array $b): string {
 }
 /** Photos à faire glisser sur téléphone, en grille sur ordinateur (jamais une photo seule sur la dernière ligne). */
 function galerie(array $imgs, callable $pos, string $nom = ''): string {
-    $k = count($imgs); $n = $k < 4 ? $k : ($k % 4 !== 1 ? 4 : ($k % 3 !== 1 ? 3 : 5)); $h = '';
+    $k = count($imgs); $n = $k < 4 ? $k : colonnes($k, [4, 3]); $h = '';
     foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . ($nom !== '' ? ' de ' . e($nom) : '') . '">' . img_tag($s, '', '', true, '(min-width: 900px) 420px, 233px', $pos($s)) . '</a>';
     return "<div class=\"rail gallery\" style=\"--n:$n\">$h</div>";
 }
 
+/** Formules : le montant en grand, les mots qui l'entourent (« À partir de », « Sur devis ») en petit. */
 function block_pricing(array $b): string {
     $h = '';
-    foreach ($b['items'] as $it) $h .= '<div class="price-card"><h3>' . e(site_vars($it['title'])) . '</h3><p class="prix">' . md($it['price'], true) . '</p><div class="prose">' . md($it['text']) . '</div></div>';
+    foreach ($b['items'] as $it) {
+        preg_match('/^(\D*)(.*)$/su', trim(site_vars($it['price'])), $p);
+        $h .= '<div class="price-card"><h3>' . e(site_vars($it['title'])) . '</h3><p class="prix">' . ($p[1] !== '' ? '<small>' . md($p[1], true) . '</small> ' : '') . md($p[2], true) . '</p><div class="prose">' . md($it['text']) . '</div></div>';
+    }
     return section($b['title'], '', "<div class=\"pricing\">$h</div>", 'fond', 'formules', false);
 }
 
@@ -303,7 +321,7 @@ function block_selection(array $b): string {
     $list = [];
     foreach (site_shows() as $o) $list[$o['slug']] = offer_card($o, true, 'h2');
     return tete(block_title($b['title'], 'h1') . '<p class="lead">Les spectacles que vous avez mis de côté sont gardés dans ce navigateur (aucun compte, aucun cookie).</p>') . '<section class="sec"><div class="wrap pile">'
-        . '<div class="grid-offers" data-selection>' . implode('', array_map(fn($k, $v) => '<div data-slug="' . e($k) . '" hidden>' . $v . '</div>', array_keys($list), $list)) . '</div>'
+        . '<div class="grid-offers" data-selection>' . implode('', array_map(fn($k, $v) => preg_replace('/^<\w+/', '$0 data-slug="' . e($k) . '" hidden', $v), array_keys($list), $list)) . '</div>'
         . '<div class="sel-empty" data-sel-empty><p>Votre sélection est vide. Touchez le cœur sur une fiche pour l\'ajouter.</p><a class="btn btn-gold" href="/spectacles/">Voir les spectacles</a></div>'
         . '<div class="btns" data-sel-actions hidden><a class="btn btn-gold" href="/devis/?selection=1">Créer un devis pour ma sélection</a><button type="button" class="lien" data-sel-clear>Vider la sélection</button></div></div></section>';
 }
@@ -322,7 +340,7 @@ function block_contact(array $b): string {
     elseif ($sujet === 'son') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Premier jour de location', 'date') . $f('fin', 'Dernier jour', 'date') . $f('lieu', 'Lieu de l\'événement', 'text', false, ' maxlength="120"');
     elseif ($sujet === 'costumes') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Date d\'utilisation', 'date') . $f('lieu', 'Ville', 'text', false, ' maxlength="120"');
     else $fields .= $f('org', 'Structure (commune, association, entreprise…)', 'text', false, ' maxlength="160"') . $f('date', 'Date de l\'événement', 'date') . $f('lieu', 'Commune', 'text', false, ' maxlength="120"');
-    $aside = '<aside class="contact-aside"><h3>Nous joindre</h3>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 21) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 21) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
+    $h = $b['title'] === '' ? 'h2' : 'h3'; $aside = "<div class=\"contact-aside\"><$h>Nous joindre</$h>" . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 21) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 21) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></div>';
     return '<section class="sec" id="' . ($sujet === 'compagnie' ? 'confier' : 'demande') . '"><div class="wrap contact-grid"><div><div class="sec-h">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '</div>'
         . '<form class="form" method="post" action="/api/contact" data-form="contact" novalidate><input type="hidden" name="sujet" value="' . e($sujet) . '"><input type="hidden" name="token" value="' . e(site_form_token()) . '">'
         . '<div class="hp" aria-hidden="true"><label>Ne pas remplir<input name="site_web" tabindex="-1" autocomplete="off"></label></div>'

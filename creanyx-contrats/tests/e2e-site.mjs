@@ -213,7 +213,7 @@ step('bouton de l\'en-tête par métier');
   await pub.goto(B + `spectacles/${sv.slug}/`); await pub.click('.header-actions .btn'); await pub.waitForSelector(ecran);
   if (await checked() !== offer.id) errs.push('devis : spectacle de la fiche non repris (' + await checked() + ')');
   // fiche : commune et date données sur place, le prix s'affiche sans autre question ; « Retour » mène à la date
-  await pub.goto(B + `spectacles/${sv.slug}/`); await pub.fill('[data-prix] [name=commune]', 'melun 77'); await pub.fill('[data-prix] [name=date]', ds); await pub.click('[data-prix] [type=submit]');
+  await pub.goto(B + `spectacles/${sv.slug}/`); const or = () => pub.$eval('[data-prix] .btn', (b) => getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'), avant = await or(); await pub.fill('[data-prix] [name=commune]', 'melun 77'); if (avant || !await or()) errs.push('fiche : le bouton du prix devient or quand la commune est remplie'); await pub.fill('[data-prix] [name=date]', ds); await pub.click('[data-prix] [type=submit]');
   await pub.waitForSelector('.est-range').catch(() => errs.push('fiche : prix non affiché')); if (!/Melun \(77\)/.test(await pub.textContent('.mini')) || new URL(pub.url()).search) errs.push('fiche : commune non reprise, ou adresse non nettoyée');
   await pub.click('[data-retour]'); await pub.waitForFunction((e) => /Quand/.test(document.querySelector(`${e} h2`).textContent), ecran, { timeout: 3000 }).catch(() => errs.push('devis : flèche Retour'));
   if (await pub.inputValue('[name=commune]') !== 'Melun (77)') errs.push('devis : flèche Retour, commune perdue');
@@ -275,12 +275,17 @@ step('bouton de l\'en-tête par métier');
         head: !!document.querySelector('.site-header').offsetHeight && ([...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
           || document.querySelector('.brand img').getBoundingClientRect().width < 80 || [...document.querySelectorAll('.burger svg')].every((x) => x.getBoundingClientRect().width < 24)),
         petit: [...document.querySelectorAll('.btn, .ico-btn, .chip, .lien')].map((x) => [x.textContent.trim() || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, b]) => b.height && b.height < 44).map(([t]) => t),
+        coupes: [...document.querySelectorAll('h1, h2, h3')].filter((h) => h.offsetWidth > 1).flatMap((h) => h.textContent.trim().split(/[ \n-]+/).filter((mot) => {
+          const s = document.createElement('span'); s.style.cssText = 'position:absolute;white-space:nowrap'; s.textContent = mot; h.append(s); const w = s.offsetWidth; s.remove(); return w > h.clientWidth + 1; })),
+        eclate: [...document.querySelectorAll('.nb')].filter((x) => /flex|grid/.test(getComputedStyle(x.parentElement).display)).map((x) => x.textContent),
         faute: (document.querySelector('main').innerText.match(/.{0,20}(\p{L}'\p{L}|[^\s] [?!:;»€%]|« ).{0,12}/u) || [])[0] }));
       const ou = `/${u}${i ? ` question ${i + 1}` : ''}`;
       if (r.petit.length) errs.push(`${ou} : cibles de moins de 44 px : ${[...new Set(r.petit)].slice(0, 6)}`);
       if (r.small.length) errs.push(`${ou} : champs sous 16 px : ${[...new Set(r.small)]}`);
       if (r.w > 320 || r.head) errs.push(`${ou} : en-tête ou page à 320 px (${r.w}px, en-tête écrasé ${r.head})`);
       if (r.faute) errs.push(`${ou} : typographie : ${r.faute}`);
+      if (r.coupes.length) errs.push(`${ou} : mots de titre coupés : ${r.coupes}`);
+      if (r.eclate.length) errs.push(`${ou} : mot composé isolé dans une ligne flexible : ${r.eclate}`);
     }
   }
   await m.close(); step('champs de 16 px et en-tête à 320 px');
@@ -314,9 +319,15 @@ for (const s of ['lfm', 'manas', 'flavio-cipriano']) {
   if (!(e.estimation?.lignes[0]?.distance < 100)) errs.push(`devis ${s} à Melun : ${e.estimation?.lignes[0]?.distance} km`);
 }
 // menu mobile : s'ouvre en plein écran (régression : le flou de l'en-tête l'enfermait dans la barre)
-{ const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B); await m.click('.burger');
-  const h = await m.evaluate(() => document.querySelector('#menu').getBoundingClientRect().height);
-  const sw = await m.evaluate(() => document.documentElement.scrollWidth);
-  if (h < 300) errs.push(`menu mobile trop petit : ${h}px`); if (sw > 390) errs.push(`débordement horizontal mobile : ${sw}px`); await m.close(); }
+{ const m = await browser.newPage({ viewport: { width: 390, height: 844 } }); await m.goto(B);
+  await m.evaluate((s) => { localStorage.setItem('crx_devis', JSON.stringify({ items: [['x', 1]], t: Date.now() })); localStorage.setItem('crx_selection', JSON.stringify([{ slug: s, title: 'x' }])); }, sv.slug); await m.reload(); await m.click('.burger');
+  const [h, ecart, sw] = await m.evaluate(async () => { const menu = document.querySelector('#menu'); await Promise.all(menu.getAnimations().map((x) => x.finished)); const r = menu.getBoundingClientRect(); return [r.height, r.top - document.querySelector('.site-header').getBoundingClientRect().bottom, document.documentElement.scrollWidth]; });
+  if (h < 300) errs.push(`menu mobile trop petit : ${h}px`); if (sw > 390) errs.push(`débordement horizontal mobile : ${sw}px`);
+  if (!await m.locator('.rappel').isVisible() || Math.abs(ecart) > 1) errs.push(`menu mobile : à ${ecart}px de la barre quand un devis est rappelé`);
+  // un seul favori : son affiche prend toute la largeur ; catalogue imprimé : la couverture garde sa couleur, son titre est blanc
+  await m.goto(B + 'ma-selection/'); const favoris = await m.$$eval('[data-selection] > :not([hidden])', (l) => l.map((x) => x.offsetWidth)); if (favoris.length !== 1 || favoris[0] < 300) errs.push(`ma sélection : ${favoris}`);
+  await m.goto(B + 'spectacles/catalogue/'); await m.emulateMedia({ media: 'print' });
+  const papier = await m.$eval('.sheet-cover', (x) => { const c = getComputedStyle(x); return c.backgroundColor + ' ' + c.printColorAdjust; }); if (!/^rgb\(.*exact$/.test(papier)) errs.push('catalogue imprimé : couverture sans couleur, ' + papier);
+  await m.close(); step('menu, sélection et catalogue imprimé'); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);

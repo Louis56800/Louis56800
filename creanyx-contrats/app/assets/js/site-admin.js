@@ -284,8 +284,8 @@ async function viewOfferEditor(id) {
   const ta = (k, label, hint = '', rows = 4, ph = '') => `<label class="f full">${label}${hint ? `<span class="hint">${hint}</span>` : ''}<textarea data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(x[k] ?? '')}</textarea></label>`;
   const gear = o.kind === 'materiel';
   // Cadrage par image (object-position), rangé dans x.cadrage[src] = [horizontal %, vertical %].
-  const cadOf = (src) => (x.cadrage || {})[src] || [50, 50];
-  const cad = (src) => { const [h, v] = cadOf(src); const pre = { 15: 'Haut', 50: 'Centre', 85: 'Bas' };
+  const cadOf = (src) => (x.cadrage || {})[src] || [50, 25];
+  const cad = (src) => { const [h, v] = cadOf(src); const pre = { 25: 'Haut', 50: 'Centre', 85: 'Bas' };
     return `<span class="ph-cad" data-cad="${esc(src)}"><label>Cadrage vertical<select data-cadp>${Object.entries(pre).map(([p, l]) => `<option value="${p}" ${+p === v ? 'selected' : ''}>${l} (${p} %)</option>`).join('')}<option value="" ${pre[v] ? '' : 'selected'}>Autre</option></select></label>
       <label>Vertical (%)<input type="number" min="0" max="100" step="1" value="${v}" data-cadv></label><label>Horizontal (%)<input type="number" min="0" max="100" step="1" value="${h}" data-cadh></label></span>`; };
   const pos = (src) => { const [h, v] = cadOf(src); return `object-position:${h}% ${v}%`; };
@@ -363,9 +363,9 @@ async function viewOfferEditor(id) {
     const sel = w.querySelector('[data-cadp]'), vi = w.querySelector('[data-cadv]'), hi = w.querySelector('[data-cadh]');
     if (e.target === sel && sel.value !== '') vi.value = sel.value;
     const cl = (el) => Math.max(0, Math.min(100, Math.round(+el.value || 0)));
-    const v = vi.value === '' ? 50 : cl(vi), h = hi.value === '' ? 50 : cl(hi);
-    if (e.target !== sel) sel.value = ['15', '50', '85'].includes(String(v)) ? String(v) : '';
-    const c = { ...(x.cadrage || {}) }; if (v === 50 && h === 50) delete c[w.dataset.cad]; else c[w.dataset.cad] = [h, v];
+    const v = vi.value === '' ? 25 : cl(vi), h = hi.value === '' ? 50 : cl(hi);
+    if (e.target !== sel) sel.value = ['25', '50', '85'].includes(String(v)) ? String(v) : '';
+    const c = { ...(x.cadrage || {}) }; if (v === 25 && h === 50) delete c[w.dataset.cad]; else c[w.dataset.cad] = [h, v];
     set('cadrage', c); w.parentElement.querySelector('img').style.objectPosition = `${h}% ${v}%`;
   });
   app.querySelector('#save').onclick = async () => {

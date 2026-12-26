@@ -46,7 +46,7 @@ function view_offer(array $o): void {
     $similar = array_values(array_filter(site_shows(), fn($s) => $s['id'] !== $o['id'] && array_intersect($s['categories'], $o['categories'])));
     usort($similar, fn($a, $b) => count(array_intersect($b['categories'], $o['categories'])) <=> count(array_intersect($a['categories'], $o['categories'])));
     $similar = array_slice($similar, 0, 4);
-    $body = hero([$imgs[0] ?? '', $imgs ? site_img_pos($o, $imgs[0]) : '', ''], $o['title'], '<h1>' . e($o['title']) . '</h1><p class="lead">' . e(offer_accroche($o, 110)) . '</p>'
+    $body = hero([$imgs[0] ?? '', $imgs ? site_img_pos($o, $imgs[0]) : '', ''], $o['title'], '<h1>' . e($o['title']) . '</h1><p class="lead">' . e(offer_accroche($o, 145)) . '</p>'
             . '<div class="btns"><a class="btn btn-gold" href="#prix">Estimer le prix</a><button class="lien sel-btn" type="button" data-sel="' . $slug . '" data-title="' . e($o['title']) . '" aria-pressed="false">' . icon('coeur', 21) . ' <span>Ajouter à ma sélection</span></button></div>',
             ' fiche', $illus ? 'Visuel d\'illustration' : '')
         . '<section class="sec" id="prix"><div class="wrap duo"><div class="pile"><h2>Votre prix, tout de suite</h2><form class="form" action="/devis/" method="get" data-prix><input type="hidden" name="s" value="' . $slug . '">'
@@ -69,7 +69,7 @@ function view_offer(array $o): void {
 /** Image d'une feuille à imprimer ; sans photo, l'emblème sur la couleur de l'affiche. */
 function sheet_visual(array $o): string {
     $src = site_offer_images($o)[0] ?? null;
-    return '<div class="sheet-visual' . ($src ? '"' : ' sans-photo" style="background:' . e(site_offer_color($o)) . '"') . '><img src="' . e($src ?? '/assets/img/embleme-or.png') . '" alt="">' . ($src && offer_is_illustration($o) ? '<span class="legende">Visuel d\'illustration</span>' : '') . '</div>';
+    return '<div class="sheet-visual' . ($src ? '"' : ' sans-photo" style="background:' . e(site_offer_color($o)) . '"') . '><img src="' . e($src ?? '/assets/img/embleme-or.png') . '" alt=""' . ($src && ($pos = site_img_pos($o, $src)) ? ' style="object-position:' . e($pos) . '"' : '') . '>' . ($src && offer_is_illustration($o) ? '<span class="legende">Visuel d\'illustration</span>' : '') . '</div>';
 }
 
 /** Fiche d'une page, prête à imprimer ou à enregistrer en PDF (pièce jointe des mailings). */
@@ -87,12 +87,12 @@ function view_offer_sheet(array $o): void {
 <body class="sheet-page"><nav class="sheet-bar" aria-label="Fiche"><a href="/spectacles/<?= e($o['slug']) ?>/">Retour à la fiche</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
 <article class="sheet">
   <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p><?= e(site_cats($o['categories'], 6)) ?></p></header>
-  <div class="sheet-top"><?= sheet_visual($o) ?>
-    <div><h1><?= e($o['title']) ?></h1><?php if (!empty($x['accroche'])): ?><p class="lead"><?= e($x['accroche']) ?></p><?php endif; ?><ul class="sheet-facts"><?= $facts ?></ul></div></div>
+  <div class="sheet-top" style="--scene:<?= e(site_offer_color($o)) ?>"><?= sheet_visual($o) ?>
+    <div class="sheet-titre"><div><h1><?= e($o['title']) ?></h1><?php if (!empty($x['accroche'])): ?><p class="lead"><?= e($x['accroche']) ?></p><?php endif; ?></div><ul class="sheet-facts"><?= $facts ?></ul></div></div>
   <div class="sheet-text prose"><?= $text ?></div>
   <?php if (!empty($x['besoins'])): ?><div class="sheet-box"><h2>Besoins techniques</h2><div class="prose"><?= md((string)$x['besoins']) ?></div></div><?php endif; ?>
   <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', $url)) ?><br><?= e($c['email']) ?><?= $c['telephone'] ? '<br>' . e($c['telephone']) : '' ?></div>
-    <div class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></div></footer>
+    <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, licences L2&nbsp;<?= e($co['licence2']) ?> et L3&nbsp;<?= e($co['licence3']) ?></p></footer>
 </article></main></body></html><?php
     ob_end_flush();
 }
@@ -124,9 +124,9 @@ function view_supplier_sheet(): void {
     <?= $row('Site', e(preg_replace('~^https?://~', '', site_url('/')))) ?><?= $row('Délai de réponse', e($S['delaiReponse'])) ?>
   </ul></div>
   <div class="sheet-box"><h2>Facturation et paiement</h2><div class="prose"><?= md("- **Aucun acompte** demandé.\n- Collectivités : facture déposée sur **Chorus Pro** (indiquez-nous le code service et le numéro d'engagement), paiement par mandat administratif dans le délai global de 30 jours.\n- Autres clients : virement à 30 jours après la représentation, sur facture.\n- Un contrat de cession est signé pour chaque date, en ligne et en deux minutes.") ?></div></div>
-  <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><ul class="prose"><?= $docs ?></ul><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
+  <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><div class="prose"><ul><?= $docs ?></ul></div><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
   <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></div>
-    <div class="small">Fiche mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></div></footer>
+    <p class="small">Fiche mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></p></footer>
 </article></main></body></html><?php
     ob_end_flush();
 }
@@ -134,18 +134,20 @@ function view_supplier_sheet(): void {
 /** Catalogue imprimable de tous les spectacles (plaquette à envoyer ou imprimer). */
 function view_catalogue_sheet(): void {
     $c = site_contact(); $co = site_company(); $shows = site_shows();
+    $une = img_info((string)(site_page('accueil')['blocks'][0]['image'] ?? '')); // l'affiche du moment, celle de l'accueil
     header('Content-Type: text/html; charset=utf-8');
     header('X-Robots-Tag: noindex');
     ob_start('typo_fr');
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Catalogue des spectacles – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
 <body class="sheet-page"><nav class="sheet-bar" aria-label="Catalogue"><a href="/spectacles/">Retour aux spectacles</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
-<article class="sheet sheet-cover">
-  <img src="/assets/img/embleme-or.png" alt="" width="120">
+<article class="sheet sheet-cover"<?= $une ? ' style="--scene:' . e($une[2]) . '"' : '' ?>>
+  <?php if ($une): ?><div class="ph"><img src="<?= e($une[0]) ?>" alt=""<?= $une[1] ? ' style="object-position:' . e($une[1]) . '"' : '' ?>></div><?php endif; ?>
+  <div class="sheet-titre"><img src="/assets/img/embleme-or.png" alt="" width="120">
   <h1>Catalogue des spectacles <?= e(date('Y')) ?></h1>
   <p class="lead"><?= count($shows) ?> spectacles pour vos fêtes, saisons culturelles et événements : déambulations, scène, musique, magie, cirque. Un seul contrat, des artistes déclarés, une facture Chorus Pro pour les collectivités.</p>
   <p class="cover-cta">Votre estimation en deux minutes<br><strong><a href="<?= e(site_url('/devis/')) ?>"><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></a></strong><br><?= e($c['email']) ?><?= $c['telephone'] ? '<br>' . e($c['telephone']) : '' ?></p>
-  <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, <?= e($co['ville']) ?>, licences L2 <?= e($co['licence2']) ?> et L3 <?= e($co['licence3']) ?></p>
+  <p class="small"><?= e($co['forme'] . ' ' . $co['raisonSociale']) ?>, <?= e($co['ville']) ?>, licences L2&nbsp;<?= e($co['licence2']) ?> et L3&nbsp;<?= e($co['licence3']) ?></p></div>
 </article>
 <?php foreach (array_chunk($shows, 4) as $chunk): ?><article class="sheet sheet-cat">
 <?php foreach ($chunk as $o): $facts = array_slice(offer_facts($o), 0, 4); ?>

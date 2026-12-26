@@ -261,6 +261,26 @@ const SITE_TYPO_FIXES = [
     ['la force sur-humaine', 'la force surhumaine'],
     ['Ils nous ont fais confiance', 'Ils nous ont fait confiance'],
     ['assurances necessaire au bon', 'assurances nécessaires au bon'],
+    // Ajouts du nouveau design : points forts et textes affichés plus en vue.
+    ['Ce prete à tout vos évènements nocturne', 'Se prête à tous vos événements nocturnes'],
+    ['Nécéssite un sol plat', 'Nécessite un sol plat'],
+    ['Animation déambulatoir', 'Animation déambulatoire'], ['Animation déambulatoire', 'Animation déambulatoire'], // le plus long l'emporte : un texte déjà juste ne bouge pas
+    ['Idéal pour des vivre une expérience jamais vu auparavant', 'Idéal pour vivre une expérience jamais vue auparavant'],
+    ['Nécessite une espace scéniques', 'Nécessite un espace scénique'],
+    ['à toute vos thématiques', 'à toutes vos thématiques'],
+    ["atelier de fabrication de jouets\n", "atelier de fabrication de jouets.\n"],
+    ["digne du « music-hall »\n", "digne du « music-hall ».\n"],
+    ['A découvrir ou redécouvrir', 'À découvrir ou redécouvrir'],
+    ['paillettes à l’unison.', 'paillettes à l’unisson.'],
+    ['Un groupe de POP international pour tous les gouts', 'Un groupe de pop internationale pour tous les goûts'],
+    ['Chanteur et auteur compositeur,', 'Chanteur et auteur-compositeur,'],
+    ['Elmouth c’est aussi, un spectacle', 'Elmouth c’est aussi un spectacle'],
+    ['Rêve d’Orée, est un spectacle', 'Rêve d’Orée est un spectacle'],
+    ['Le premier beau parleur,', 'Le premier, beau parleur,'],
+    ['Vous serez à tous les coups, conquis', 'Vous serez, à tous les coups, conquis'],
+    ['quelques affaires : Des bulles', 'quelques affaires : des bulles'],
+    ['pour les petits animaux, …', 'pour les petits animaux…'],
+    ["\n\nDurée Modulable\n\nDéambulation", ''], // reste de l'ancienne mise en page, contraire à la durée de la fiche
 ];
 function site_fix_typos(string $s): string { return strtr($s, array_column(SITE_TYPO_FIXES, 1, 0)); }
 function site_typos_v11(PDO $db): void {
@@ -297,8 +317,18 @@ const AFFICHES_V16 = [
     'fantig-et-gyorgy-lutins-pas-trop-malins' => ['#951f39', 20, 20], 'flavio-cipriano' => ['#274a66', 52, 40], 'lfm' => ['#25418f', 60, 40], 'entre-nous' => ['#365a1e', 60, 30],
     'elmout' => ['', 50, 50], 'les-sisters-bubling' => ['', 50, 50], 'les-grandes-illusions' => ['', 50, 50],
 ];
+/** Photos livrées avec un cadre imprimé (marge blanche, filet noir) : sa largeur en pixels. */
+const PHOTOS_CADRE_V16 = ['9cefea1096e1a6a5' => 66, 'a419046a85de6d58' => 66, '167eda4d63863197' => 66, 'c91f14ea1004a4f3' => 66, 'b76cbd510cc0ceed' => 27, 'a7d5cd734c3556c5' => 10];
 /** Une couleur ou un cadrage déjà réglé dans l'outil est gardé, sauf l'ancien cadrage de Rémi (50, 15), qui coupait sa casquette. */
 function site_affiches_v16(PDO $db): void {
+    foreach (PHOTOS_CADRE_V16 as $nom => $b) { // copie recadrée sous un autre nom : l'original reste sur le serveur
+        $src = site_media_dir() . "/$nom.jpg"; $neuf = substr(sha1("$nom sans cadre"), 0, 16);
+        if (!is_file($src) || !($img = @imagecreatefromjpeg($src))) continue;
+        $img = imagecrop($img, ['x' => $b, 'y' => $b, 'width' => imagesx($img) - 2 * $b, 'height' => imagesy($img) - 2 * $b]);
+        if (!$img) continue;
+        imageinterlace($img, true);
+        if (imagejpeg($img, site_media_dir() . "/$neuf.jpg", 86)) $db->prepare('UPDATE offers SET extra = REPLACE(extra, ?, ?)')->execute([$nom, $neuf]);
+    }
     $up = $db->prepare('UPDATE offers SET title = ?, extra = ?, sort = ? WHERE id = ?'); $rang = array_flip(array_keys(AFFICHES_V16));
     $titres = ['Les kobolds' => 'Les Kobolds', 'Le chapardeur de doudous' => 'Le Chapardeur de doudous', 'Les nomades d’Alanis' => 'Les Nomades d’Alanis', 'Les sisters Bubl’ing' => 'Les Sisters Bubl’ing', 'Les grandes illusions' => 'Les Grandes Illusions'];
     foreach ($db->query('SELECT id, title, url, images, extra FROM offers')->fetchAll(PDO::FETCH_ASSOC) as $o) {
@@ -725,12 +755,12 @@ function site_offer_images(array $o): array {
     return array_values(array_unique($out));
 }
 
-/** Cadrage réglé pour une image d'une prestation (« x% y% »), vide au centre (50 % 50 %). */
+/** Cadrage réglé pour une image d'une prestation (« x% y% »), vide au cadrage habituel (50 % 25 %, dans la feuille de style : les têtes sont en haut des photos en hauteur). */
 function site_img_pos(array $o, string $src): string {
     $c = $o['extra']['cadrage'][$src] ?? null;
     if (!is_array($c) || count($c) !== 2) return '';
     [$px, $py] = array_map(fn($v) => max(0, min(100, (int)$v)), array_values($c));
-    return $px === 50 && $py === 50 ? '' : "$px% $py%";
+    return $px === 50 && $py === 25 ? '' : "$px% $py%";
 }
 
 /** Chemin de la variante réduite (160, 480 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
@@ -844,7 +874,7 @@ function site_offer_save(string $id, array $in): array {
             $v = array_values($v);
             if (!is_numeric($v[0]) || !is_numeric($v[1])) continue;
             $v = [max(0, min(100, (int)round($v[0]))), max(0, min(100, (int)round($v[1])))];
-            if ($v !== [50, 50]) $x['cadrage'][$src] = $v;
+            if ($v !== [50, 25]) $x['cadrage'][$src] = $v;
         }
     }
     $db->prepare('UPDATE offers SET extra = ?, updated_at = ? WHERE id = ?')->execute([json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), now(), $id]);

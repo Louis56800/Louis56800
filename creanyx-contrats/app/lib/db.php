@@ -258,9 +258,10 @@ SQL);
         $db->exec('PRAGMA user_version = 15');
     }
     if ($v < 16) {
-        // Site « L'affiche » : couleurs et cadrages des affiches, ordre du catalogue.
+        // Site « L'affiche » : couleurs et cadrages des affiches, ordre du catalogue, coquilles restantes.
         require_once __DIR__ . '/site.php';
         site_affiches_v16($db);
+        site_typos_v11($db);
         $db->exec('PRAGMA user_version = 16');
     }
 }
