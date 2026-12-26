@@ -291,6 +291,9 @@ step('bouton de l\'en-tête par métier');
   await m.setViewportSize({ width: 390, height: 664 }); await m.goto(B);
   const pied = await m.evaluate(() => [document.querySelector('.site-footer').offsetHeight, [...document.querySelectorAll('.site-footer :is(li, .f-bas) > a')].filter((a) => a.offsetHeight < 44).map((a) => a.textContent.trim())]);
   if (pied[0] > 800 || pied[1].length) errs.push(`pied de page sur téléphone : ${pied[0]} px, liens de moins de 44 px : ${pied[1]}`);
+  // liste à glisser : pas de conteneur mesuré dedans (régression : Safari l'ouvrait sur une affiche au hasard, ce que Chrome ne montre pas)
+  const mesures = await m.$$eval('.rail > *', (l) => l.filter((x) => getComputedStyle(x).containerType !== 'normal').length);
+  if (mesures) errs.push(`liste à glisser : ${mesures} affiches mesurées par conteneur`);
   await m.close(); step('champs de 16 px, en-tête à 320 px, pied de page court');
 }
 // photo de partage : une vraie photo sur toutes les pages, assez légère pour WhatsApp (600 Ko)

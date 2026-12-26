@@ -169,6 +169,7 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
 .rail { display: flex; gap: var(--f13); margin-inline: calc(var(--gut) * -1); padding-inline: var(--gut); scroll-padding-inline: var(--gut); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
 .rail > * { flex: 0 0 144px; scroll-snap-align: start; }
+@media (max-width: 899px) { .rail > .aff { --col: 144px; container-type: normal; } } /* sinon Safari ouvre la liste sur une affiche au hasard */
 .rail + .lien { margin-top: var(--f13); }
 
 /* ---------- listes */
