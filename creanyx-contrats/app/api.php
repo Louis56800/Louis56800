@@ -786,7 +786,7 @@ try {
             out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => array_map(fn($x) => $x + ['limite' => conseils_limites()[$x['id']] ?? null], conseils_actions()), 'calendrier' => conseils_calendrier(), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
         case 'semaine': // tout ce que l'écran « Cette semaine » ajoute aux conseils et aux contrats
             out(['radar' => radar_list(), 'avis' => veille_list()['avis'], 'veille' => meta_get('veille_last_run'), 'cron' => meta_get('last_cron'),
-                'campagnes' => $db->query('SELECT * FROM campaigns ORDER BY sent_on DESC')->fetchAll(), 'courriers' => courriers($db)]);
+                'campagnes' => $db->query('SELECT * FROM campaigns ORDER BY sent_on DESC')->fetchAll(), 'courriers' => courriers($db), 'visites' => courriers_visites($db)]);
         case 'courriers': out(courriers($db));
         case 'campaigns_list':
             out($db->query('SELECT * FROM campaigns ORDER BY sent_on DESC, created_at DESC')->fetchAll());

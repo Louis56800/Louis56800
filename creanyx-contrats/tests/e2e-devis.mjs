@@ -365,6 +365,7 @@ assert.match((await api('prog_get', espace)).offers[0].url, /\/spectacles\/[a-z-
 await api('prog_lead', { ...espace, name: 'Programmation du Test', email: 'prog@testville.test' });
 const noel = (await api('courriers')).find((c) => c.code === 'mairie-noel');
 assert.deepEqual([noel.visites, noel.demandes], [1, 1], 'espace programmateur compté comme le site');
+assert.deepEqual((await api('semaine')).visites.map((v) => [v.code, v.day, +v.n]).sort(), [['mairie-noel', jour(0), 1], ['pyro-14-juillet', jour(0), 5]], 'visites par jour : de quoi cocher seul les envois partis');
 step('résultat par courrier : visites, demandes, devis et contrats signés');
 
 // ------------------------------------------------------------------ téléphone, au doigt : menu en bas, rien ne dépasse, rien sous 44 px

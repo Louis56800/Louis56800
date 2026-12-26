@@ -172,11 +172,16 @@ const nb = (n) => Number(n || 0).toLocaleString('fr-FR');
 /** Première année du calendrier d'envoi : aucune étape n'est « en retard » avant. */
 const CALENDRIER_DEPUIS = 2027;
 
+/** En dessous, trop peu de visites pour savoir si une liste est partie. */
+const PETITE_LISTE = 500;
+
 /**
- * Calendrier d'envoi daté. Une étape en retard reste affichée jusqu'à la date limite du conseil ou, s'il n'en a pas, pendant un mois.
- * Elle est faite quand un envoi de la même liste (ou du même conseil, s'il a été noté à la main) a eu lieu, au plus tôt 100 jours avant.
+ * Calendrier d'envoi daté. Une étape en retard reste affichée jusqu'à la date limite du conseil ou, s'il n'en a pas, pendant un mois ; une semaine pour une petite liste.
+ * Elle est faite quand ses liens ont reçu assez de visites depuis le début de la période (0,5 % de la liste, 3 au moins),
+ * ou quand un envoi de la même liste (ou du même conseil, s'il a été noté à la main) a eu lieu, au plus tôt 100 jours avant.
+ * `visites` : [{ code, day, n }].
  */
-export function etapes(A, campagnes, now = new Date()) {
+export function etapes(A, campagnes, now = new Date(), visites = []) {
   const listeDe = (c) => /^\d{4}-\d\d-\d\d – (.+)$/.exec(c.note || '')?.[1];
   const toutes = A.calendrier.map((e) => {
     const a = A.actions.find((x) => x.id === e.action); const L = a.limite;
@@ -185,12 +190,16 @@ export function etapes(A, campagnes, now = new Date()) {
       const limite = L?.m ? new Date(L.m < du.getMonth() + 1 ? y + 1 : y, L.m - 1, L.j, 12) : new Date(+au + 30 * DAY);
       const fin = limite > au ? limite : au;
       if (fin >= now - DAY / 2) {
-        const fait = campagnes.find((c) => c.action_id === e.action && (listeDe(c) ?? e.liste) === e.liste && parseISO(c.sent_on) > du - 100 * DAY && parseISO(c.sent_on) <= fin);
+        // Même message envoyé juste avant à une autre liste : ses visites tardives ne prouvent rien tant que la période n'est pas finie.
+        const bis = A.calendrier.some((o) => o.action === e.action && o.du < e.du && parseISO(`${y}-${o.au}`) > du - 30 * DAY);
+        const vues = visites.reduce((t, v) => t + (v.code === e.action && parseISO(v.day) >= du - (bis ? 0 : 3) * DAY ? +v.n : 0), 0);
+        const fait = (vues >= Math.max(3, e.n / 200) && (!bis || now > au))
+          || campagnes.some((c) => c.action_id === e.action && (listeDe(c) ?? e.liste) === e.liste && parseISO(c.sent_on) > du - 100 * DAY && parseISO(c.sent_on) <= fin);
         return { ...e, a, du, au, fin, fait, fichier: `${y}-${e.du} – ${e.liste}` };
       }
     }
   }).sort((x, y) => x.du - y.du);
-  const cours = toutes.filter((e) => !e.fait && e.du - now < 3 * DAY);
+  const cours = toutes.filter((e) => !e.fait && e.du - now < 3 * DAY && (e.n >= PETITE_LISTE || now - e.au < 8 * DAY));
   return {
     toutes, suite: toutes.filter((e) => !e.fait && e.du - now >= 3 * DAY),
     // Parcs, campings et comités sont prévus deux fois par an : une seule fois à l'écran.
@@ -210,7 +219,7 @@ export const joindre = ({ telephone, email }, sujet, ouvrir = null) => (telephon
 
 /** Ce que les conseils ajoutent à l'écran « Aujourd'hui » : une carte par sorte au plus, puis le prochain envoi pour information. */
 export function conseils(A, W, D, now = new Date()) {
-  const { cours, suite: [s] } = etapes(A, W.campagnes, now), clients = toRecontact(D.contracts, D.requests, computeDates, now);
+  const { cours, suite: [s] } = etapes(A, W.campagnes, now, W.visites), clients = toRecontact(D.contracts, D.requests, computeDates, now);
   const marches = marchesOuverts(W.avis, now), groupes = groupesPrets(W.radar), semaine = '#/commercial/semaine';
   const liste = (l, max = 3) => new Intl.ListFormat('fr').format(l.length > max ? [...l.slice(0, max - 1), `${l.length - max + 1} autres`] : l);
   const out = [];
@@ -250,7 +259,7 @@ export async function conseilsDuJour(dash) {
 async function tabSemaine(box, ctx) {
   const [A, W, O, S, D] = await Promise.all([advice(), api('semaine'), api('offers_list'), api('showcases_list'), api('overview')]);
   const now = new Date();
-  const { cours, suite, toutes } = etapes(A, W.campagnes, now);
+  const { cours, suite, toutes } = etapes(A, W.campagnes, now, W.visites);
   const clients = toRecontact(D.contracts, D.requests, ctx.computeDates); const marches = marchesOuverts(W.avis);
   const E = W.radar.etat; const lu = (t) => (t ? fmtDT(t) : 'jamais');
   const periode = (e) => (e.au >= now - DAY / 2 ? ['envoye', `Du ${fmtShort(e.du)} au ${fmtShort(e.au)}`] : ['a_renvoyer', `En retard${e.a.limite?.m ? `, encore utile jusqu'au ${fmtShort(e.fin)}` : ''}`]);
@@ -288,7 +297,7 @@ async function tabSemaine(box, ctx) {
         <span class="grow">${esc(c.note || A.actions.find((a) => a.id === c.action_id)?.titre || '')}<br><span class="note">${nb(c.envoyes)} contacts : combien de réponses, de devis, de contrats ?</span></span></a>`).join('')}</div></section>` : ''}
       <section class="panel"><h2>Ce que vos courriers ont rapporté</h2>
         ${bilan.length ? `<div class="rows">${bilan.slice(0, 5).map(ligneBilan).join('')}</div>${bilan.length > 5 ? `<details><summary class="note">Voir les autres</summary><div class="rows">${bilan.slice(5).map(ligneBilan).join('')}</div></details>` : ''}` : ''}
-        <p class="note">${bilan.length ? 'Sur un an. ' : 'Dès le premier envoi : les visites, les demandes, les devis et les contrats de chaque courrier. '}L'outil reconnaît les liens de vos messages. Quelqu'un vous répond par e-mail ou par téléphone ? <a href="#/affaires/contact">Ajoutez le contact</a> et choisissez le courrier.</p></section>
+        <p class="note">${bilan.length ? 'Sur un an. ' : 'Dès le premier envoi : les visites, les demandes, les devis et les contrats de chaque courrier. '}L'outil reconnaît les liens de vos messages et coche seul les envois partis. Quelqu'un vous répond par e-mail ou par téléphone ? <a href="#/affaires/contact">Ajoutez le contact</a> et choisissez le courrier.</p></section>
       <section class="panel"><h2>D'où viennent ces conseils</h2>
         <p class="note">${cronRetard(W.cron) ? '' : 'Tout se met à jour seul. '}Registre des licences : chaque jour (dernière lecture : ${lu(E.compagnies.ok)}). Fêtes des communes : chaque semaine (${lu(E.fetes.ok)}). Marchés publics : chaque jour (${lu(W.veille)}). Adresses e-mail : chaque heure.</p>
         ${[E.compagnies, E.fetes].filter((x) => x.erreur).map((x) => `<div class="alert warn">${esc(x.erreur)}</div>`).join('')}

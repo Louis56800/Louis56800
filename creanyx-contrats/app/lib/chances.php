@@ -157,6 +157,10 @@ function chances_calc(array $segments, ?string $actionId, array $calib = [], arr
 const COURRIERS = ['organisateurs' => 'Nouveaux organisateurs de spectacles', 'fetes' => 'Communes qui refont une fête', 'fetes-noel' => 'Communes qui refont une fête de Noël',
     'licences' => 'Compagnies suivies par leur licence', 'licences-janvier' => 'Compagnies : envoi de janvier', 'presse-janvier' => 'Presse locale : envoi de janvier'];
 
+/** Visites venues des liens d'un courrier : adresses « ?c= » et espaces programmateur. */
+const COURRIERS_VISITES = "(SELECT substr(ref, 10) code, day, n FROM site_hits WHERE ref LIKE 'campagne:%'
+    UNION ALL SELECT advice_id, day, 1 FROM showcase_views JOIN showcases ON id = showcase_id WHERE advice_id > '')";
+
 /** Ce que chaque courrier a rapporté en un an, d'après le code « ?c= » de ses liens, son espace programmateur ou le courrier choisi en ajoutant un contact. Les plus utiles d'abord, ceux jamais partis à la fin. */
 function courriers(PDO $db): array {
     $depuis = gmdate('Y-m-d', time() - 365 * 86400);
@@ -169,8 +173,7 @@ function courriers(PDO $db): array {
     foreach (['envoyes' => 'SELECT action_id, SUM(envoyes) FROM campaigns WHERE sent_on >= ? GROUP BY 1',
         'demandes' => "SELECT campaign, COUNT(*) FROM leads WHERE campaign > '' AND created_at >= ? GROUP BY 1",
         'devis' => "SELECT campaign, COUNT(*) FROM quotes WHERE campaign > '' AND sent_at IS NOT NULL AND created_at >= ? GROUP BY 1",
-        'visites' => "SELECT code, SUM(n) FROM (SELECT substr(ref, 10) code, day, n FROM site_hits WHERE ref LIKE 'campagne:%'
-            UNION ALL SELECT advice_id, day, 1 FROM showcase_views JOIN showcases ON id = showcase_id WHERE advice_id > '') WHERE day >= ? GROUP BY 1 ORDER BY 2 DESC"] as $quoi => $sql) {
+        'visites' => 'SELECT code, SUM(n) FROM ' . COURRIERS_VISITES . ' WHERE day >= ? GROUP BY 1 ORDER BY 2 DESC'] as $quoi => $sql) {
         $s = $db->prepare($sql); $s->execute([$depuis]);
         foreach ($s->fetchAll(PDO::FETCH_NUM) as [$code, $n]) $ajoute((string)$code, $quoi, (int)$n);
     }
@@ -181,6 +184,14 @@ function courriers(PDO $db): array {
     }
     uasort($R, fn($a, $b) => array_intersect_key($b, $zero) <=> array_intersect_key($a, $zero) ?: $a['titre'] <=> $b['titre']);
     return array_map(fn($code, $r) => ['code' => (string)$code] + $r, array_keys($R), $R);
+}
+
+/** Visites par jour des messages du calendrier : l'écran en déduit seul les envois partis. */
+function courriers_visites(PDO $db): array {
+    $codes = array_values(array_unique(array_column(conseils_calendrier(), 'action')));
+    $s = $db->prepare('SELECT code, day, SUM(n) n FROM ' . COURRIERS_VISITES . ' WHERE day >= ? AND code IN (' . implode(',', array_fill(0, count($codes), '?')) . ') GROUP BY 1, 2');
+    $s->execute([gmdate('Y-m-d', time() - 150 * 86400), ...$codes]);
+    return $s->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /** Agrège les campagnes saisies : par conseil, et recalage global de chaque étape (vos taux réels / taux prévus). */

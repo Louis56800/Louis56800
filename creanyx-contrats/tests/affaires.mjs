@@ -1,7 +1,7 @@
 // Écran « Aujourd'hui » : ce qu'il y a à faire, dans quel ordre, sans navigateur : node tests/affaires.mjs
 import assert from 'node:assert/strict';
 import { aFaire, carte } from '../app/assets/js/affaires.js';
-import { conseils } from '../app/assets/js/commercial.js';
+import { conseils, etapes } from '../app/assets/js/commercial.js';
 
 // Tout est inventé. « Aujourd'hui » : samedi 26 décembre 2026, 9 h à Paris.
 process.env.TZ = 'Europe/Paris';
@@ -117,6 +117,22 @@ const tests = {
     assert.equal(l.at(-1).b, undefined); l.slice(0, -1).forEach((c) => assert.match(c.key, /^[\w:.-]{2,80}$/));
     const seul = conseils(A, { ...W, avis: [], radar: { groupes: {}, n: {} } }, { contracts: [passe('c1', 'Mairie A', '2026-06-13')], requests: [signe('c1')] }, new Date('2027-01-10T08:00:00Z'));
     assert.deepEqual(seul[0].b, ['Appeler', 'tel:0639980001']); assert.equal(seul[0].d, 'Mairie A a accueilli « Les Lanternes du Test » le 13 juin 2026. 06 39 98 00 01'); assert.equal(seul.length, 2, 'aucun envoi en cours : seulement le prochain');
+  },
+
+  "calendrier : un envoi se coche tout seul dès que ses liens sont visités"() {
+    const A = { actions: [{ id: 'feu', limite: { m: 4, j: 15 } }, { id: 'parc', limite: null }, { id: 'noel', limite: { m: 4, j: 15 } }],
+      calendrier: [{ action: 'feu', du: '01-05', au: '01-22', liste: '14 juillet', n: 2000 }, { action: 'parc', du: '01-25', au: '01-29', liste: 'Parcs', n: 118 },
+        { action: 'noel', du: '03-08', au: '03-16', liste: 'Noël 1', n: 1200 }, { action: 'noel', du: '03-17', au: '03-24', liste: 'Noël 2', n: 1000 }] };
+    const vu = (jour, ...visites) => etapes(A, [], new Date(`${jour}T09:00:00Z`), visites.map(([code, day, n]) => ({ code, day, n }))).cours.map((e) => e.liste);
+    assert.deepEqual(vu('2027-01-12', ['feu', '2027-01-05', 4], ['feu', '2027-01-07', 5], ['autre', '2027-01-07', 50]), ['14 juillet'], '9 visites pour 2 000 contacts : pas encore sûr');
+    assert.deepEqual(vu('2027-01-12', ['feu', '2027-01-05', 4], ['feu', '2027-01-07', 6]), [], '10 visites : parti');
+    assert.deepEqual(vu('2027-01-06', ['feu', '2026-12-30', 40]), ['14 juillet'], 'un essai fait avant la période ne compte pas');
+    assert.deepEqual(vu('2027-02-05'), ['14 juillet', 'Parcs'], 'grande liste sans visite : en retard');
+    assert.deepEqual(vu('2027-02-10'), ['14 juillet'], "une petite liste s'efface une semaine après sa période : trop peu de visites pour savoir");
+    assert.deepEqual(vu('2027-01-27', ['parc', '2027-01-25', 2]), ['14 juillet', 'Parcs']); assert.deepEqual(vu('2027-01-27', ['parc', '2027-01-25', 3]), ['14 juillet']);
+    const noel = (jour, ...v) => vu(jour, ['feu', '2027-01-07', 40], ...v);
+    assert.deepEqual(noel('2027-03-18', ['noel', '2027-03-10', 40], ['noel', '2027-03-17', 9]), ['Noël 2'], 'même message, seconde liste : les visites de la première ne la cachent pas');
+    assert.deepEqual(noel('2027-03-29', ['noel', '2027-03-10', 40]), ['Noël 2']); assert.deepEqual(noel('2027-03-29', ['noel', '2027-03-10', 40], ['noel', '2027-03-20', 5]), []);
   },
 
   'les textes venus des clients ne deviennent jamais du code'() {
