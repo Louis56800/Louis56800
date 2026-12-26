@@ -185,9 +185,11 @@ function ajouteContact(fait) {
   const champ = (nom, texte, type = 'text', attrs = '') => `<label class="f">${texte}<input type="${type}" name="${nom}" maxlength="200" autocomplete="off" ${attrs}></label>`;
   modal(`<h3>Ajouter un contact</h3><p class="note">Un appel, un e-mail, une réponse à un courrier : le contact apparaît dans « Aujourd'hui » jusqu'à ce que vous fassiez son devis ou le marquiez traité.</p>
     <form><div class="grid">${champ('org', 'Structure')}${champ('name', 'Personne')}${champ('phone', 'Téléphone', 'tel')}${champ('email', 'E-mail', 'email')}${champ('event_date', 'Date souhaitée', 'date')}${champ('place', 'Lieu')}
+      <label class="f full">Courrier auquel il répond<select name="campaign"><option value="">Aucun</option></select></label>
       <label class="f full">Ce qu'on vous a dit<textarea name="message" maxlength="4000"></textarea></label></div><div role="alert"></div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-close>Annuler</button><button class="btn gold">Ajouter</button></div></form>`, (m, close) => {
-    const f = m.querySelector('form');
+    const f = m.querySelector('form'), parti = (c) => c.envoyes || c.visites || c.demandes, choix = (nom, l) => (l.length ? `<optgroup label="${nom}">${l.map((c) => `<option value="${esc(c.code)}">${esc(c.titre)}</option>`).join('')}</optgroup>` : '');
+    api('courriers').then((C) => f.campaign.insertAdjacentHTML('beforeend', choix('Envoyés', C.filter(parti)) + choix('Autres', C.filter((c) => !parti(c))))).catch(() => {}); // sans la liste, le contact s'ajoute quand même
     f.addEventListener('submit', (e) => { e.preventDefault(); occupe(f.querySelector('.gold'), async () => {
       try { await api('lead_add', Object.fromEntries(new FormData(f))); } catch (err) { f.querySelector('[role=alert]').innerHTML = `<div class="alert err" style="margin-top:12px">${esc(err.message)}</div>`; return; }
       close(); toast('Contact ajouté'); await fait();

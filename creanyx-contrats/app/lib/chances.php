@@ -153,6 +153,35 @@ function chances_calc(array $segments, ?string $actionId, array $calib = [], arr
     ];
 }
 
+/** Codes « ?c= » des courriers qui ne viennent pas d'un conseil. */
+const COURRIERS = ['organisateurs' => 'Nouveaux organisateurs de spectacles', 'fetes' => 'Communes qui refont une fête', 'fetes-noel' => 'Communes qui refont une fête de Noël',
+    'licences' => 'Compagnies suivies par leur licence', 'licences-janvier' => 'Compagnies : envoi de janvier', 'presse-janvier' => 'Presse locale : envoi de janvier'];
+
+/** Ce que chaque courrier a rapporté en un an, d'après le code « ?c= » de ses liens ou le courrier choisi en ajoutant un contact. Les plus utiles d'abord, ceux jamais partis à la fin. */
+function courriers(PDO $db): array {
+    $depuis = gmdate('Y-m-d', time() - 365 * 86400);
+    $zero = array_fill_keys(['montant', 'contrats', 'devis', 'demandes', 'visites', 'envoyes'], 0);
+    $R = array_map(fn($t) => $zero + ['titre' => $t], array_column(conseils_actions(), 'titre', 'id') + COURRIERS);
+    $ajoute = function (string $code, string $quoi, int|float $n) use (&$R, $zero): void {
+        if (!isset($R[$code]) && count($R) >= 90) return; // n'importe qui peut inventer un code dans une adresse
+        $R[$code] ??= $zero + ['titre' => $code]; $R[$code][$quoi] += $n;
+    };
+    foreach (['envoyes' => 'SELECT action_id, SUM(envoyes) FROM campaigns WHERE sent_on >= ? GROUP BY 1',
+        'demandes' => "SELECT campaign, COUNT(*) FROM leads WHERE campaign > '' AND created_at >= ? GROUP BY 1",
+        'devis' => "SELECT campaign, COUNT(*) FROM quotes WHERE campaign > '' AND sent_at IS NOT NULL AND created_at >= ? GROUP BY 1",
+        'visites' => "SELECT substr(ref, 10), SUM(n) FROM site_hits WHERE ref LIKE 'campagne:%' AND day >= ? GROUP BY 1 ORDER BY 2 DESC"] as $quoi => $sql) {
+        $s = $db->prepare($sql); $s->execute([$depuis]);
+        foreach ($s->fetchAll(PDO::FETCH_NUM) as [$code, $n]) $ajoute((string)$code, $quoi, (int)$n);
+    }
+    $s = $db->prepare("SELECT data FROM contracts WHERE is_test = 0 AND status IN ('signe', 'avenant', 'avenant_envoye') AND created_at >= ?"); $s->execute([$depuis]);
+    foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $json) {
+        $d = json_decode($json, true); if (empty($d['campagne'])) continue;
+        $ajoute((string)$d['campagne'], 'contrats', 1); $ajoute((string)$d['campagne'], 'montant', (float)($d['prix']['montant'] ?? 0));
+    }
+    uasort($R, fn($a, $b) => array_intersect_key($b, $zero) <=> array_intersect_key($a, $zero) ?: $a['titre'] <=> $b['titre']);
+    return array_map(fn($code, $r) => ['code' => (string)$code] + $r, array_keys($R), $R);
+}
+
 /** Agrège les campagnes saisies : par conseil, et recalage global de chaque étape (vos taux réels / taux prévus). */
 function chances_all(PDO $db): array {
     $actions = conseils_actions();

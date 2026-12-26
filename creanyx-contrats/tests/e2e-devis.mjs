@@ -69,7 +69,7 @@ const page = await ctx.newPage(); watch(page, 'admin'); page.setDefaultTimeout(1
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-await page.goto(ADMIN);
+await page.goto(ADMIN); await page.waitForSelector('#code', { timeout: 60000 }); // première visite : la base se crée, avec ses 35 000 communes
 await page.fill('#code', 'TEST-CODE-1234'); await page.fill('#pw', PASSWORD); await page.fill('#pw2', PASSWORD);
 await page.click('button:has-text("Continuer")');
 await page.waitForSelector('text=Vos codes de secours'); await page.click('#next'); await page.click('#go');
@@ -341,6 +341,23 @@ await page.click('.etapes a:has-text("Accepté")'); await page.waitForSelector('
 await page.click('[data-cherche]'); await page.fill('.modal input', 'lanternes VILLE'); await page.waitForSelector('.modal .rows a'); assert.ok(await page.locator('.modal .rows a:has-text("Contrat")').count()); await page.fill('.modal input', 'zzz'); await page.waitForSelector('.modal >> text=Rien trouvé'); await page.fill('.modal input', `D-${an}-001`); await page.click('.modal .rows a'); await page.waitForSelector('#suivi'); assert.equal(await page.locator('.modal').count(), 0, 'la fenêtre se ferme en changeant de page');
 await page.goto(`${ADMIN}#/affaires/contact`); await page.waitForSelector('#neufContact'); await page.click('#neufContact'); await page.goBack(); await page.waitForSelector('#suivi'); assert.equal(await page.locator('.modal').count(), 0, 'un retour en arrière ferme la fenêtre');
 step('affaires en cours : étapes et totaux, contact ajouté, traité puis supprimé, recherche');
+
+// ------------------------------------------------------------------ ce que chaque courrier a rapporté
+const visite = (path, ref, n, day = jour(0)) => sql(`INSERT INTO site_hits(day, path, ref, n) VALUES('${day}', '${path}', '${ref}', ${n})`);
+visite('/feux-d-artifice/', 'campagne:pyro-14-juillet', 4); visite('/devis/', 'campagne:pyro-14-juillet', 1); visite('/devis/', 'campagne:pyro-14-juillet', 9, jour(-400)); visite('/', 'google.fr', 3);
+await api('campaign_save', { action_id: 'pyro-14-juillet', sent_on: jour(0), envoyes: 2140, attente: true });
+await page.goto(`${ADMIN}#/affaires/contact`); await page.click('#neufContact'); await page.waitForSelector('.modal [value=pyro-14-juillet]', { state: 'attached' });
+assert.deepEqual((await page.$$eval('.modal [name=campaign] option', (l) => l.map((x) => x.value))).slice(0, 3), ['', 'juillet-communes', 'pyro-14-juillet'], 'les courriers partis en premier');
+await page.fill('.modal [name=org]', 'Ville du Test'); await page.selectOption('.modal [name=campaign]', 'pyro-14-juillet'); await page.click('.modal .gold');
+await page.click('.act:has-text("Ville du Test") summary'); await page.click('.act:has-text("Ville du Test") [data-contract]'); await page.waitForSelector('#form [data-path="prix.montant"]', { state: 'attached' }); const c8 = page.url().split('/').pop();
+await page.goto('about:blank'); sql(`UPDATE contracts SET status = 'signe', data = json_set(data, '$.prix.montant', '2400') WHERE id = '${c8}'`); sql(`UPDATE contracts SET status = 'signe' WHERE id = '${c7}'`);
+await page.goto(`${ADMIN}#/commercial`); await page.waitForSelector('.panel:has-text("Ce que vos courriers ont rapporté")'); const bilan = Object.fromEntries((await api('courriers')).map(({ code, titre, ...x }) => [code, x]));
+assert.deepEqual(bilan['pyro-14-juillet'], { envoyes: 2140, visites: 5, demandes: 1, devis: 0, contrats: 1, montant: 2400 }, 'un an, sans les visites plus anciennes');
+assert.deepEqual(bilan['juillet-communes'], { envoyes: 0, visites: 0, demandes: 2, devis: 1, contrats: 1, montant: 4300 }, 'devis accepté puis contrat signé ; un brouillon ne compte pas');
+const rapport = plat(await page.innerText('.panel:has-text("Ce que vos courriers ont rapporté")'));
+assert.match(rapport, /juillet-communes\s+2 demandes, 1 devis, 1 contrat signé : 4 300 €/); assert.match(rapport, /2 140 contacts, 5 visites, 1 demande, 1 contrat signé : 2 400 €/);
+await page.locator('.panel:has-text("Ce que vos courriers ont rapporté")').screenshot({ path: `${OUT}/courriers.png` });
+step('résultat par courrier : visites, demandes, devis et contrats signés');
 
 // ------------------------------------------------------------------ téléphone, au doigt : menu en bas, rien ne dépasse, rien sous 44 px
 const doigt = await browser.newContext({ storageState: await ctx.storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const petit = await doigt.newPage(); watch(petit, 'au doigt');

@@ -91,7 +91,7 @@ function site_api(string $action): void {
             "Nouvelle demande de devis sur le site.\n\n" . implode("\n", $recap) . "\n\nDate : " . ($date ? date_fr($date) : 'non précisée') . "\nCommune : $place\nStructure : " . STRUCTURES[$structure]
             . "\nRepas fournis : " . ($payload['repasFournis'] ? 'oui' : 'non') . " · Hébergement fourni : " . ($payload['hebergementFourni'] ? 'oui' : 'non') . "\n$range"
             . ($est['manque'] ? "\nÀ compléter dans l'outil : " . implode(', ', $est['manque']) : '') . "\n\n$nom" . ($org ? " – $org" : '') . "\n$email" . ($tel ? " · $tel" : '') . ($camp ? "\nCampagne : $camp" : '') . ($msg ? "\n\nMessage :\n$msg" : '')
-            . "\n\nLa demande est dans l'outil : Commercial > Demandes.", $email);
+            . "\n\nLa demande est dans l'outil, écran « Aujourd'hui ».", $email);
         api_ack($email, $nom, 'Votre demande de devis – CREANYX',
             "Merci pour votre demande. Voici ce que nous avons bien reçu :\n\n" . implode("\n", $recap) . "\nDate : " . ($date ? date_fr($date) : 'à préciser') . ($place ? "\nCommune : $place" : '') . "\n$range\n\n"
             . "Cette estimation est indicative. Nous vérifions la disponibilité de la date et les conditions techniques, puis nous vous envoyons le devis définitif sous " . site_settings()['delaiReponse'] . '.');

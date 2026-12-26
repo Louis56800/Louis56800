@@ -65,8 +65,9 @@ async function createContract(test = false) {
 }
 
 /** Données d'un contrat ou d'un devis, pré-remplies depuis un client, un spectacle, un lieu. */
-function contractData({ org = {}, offer = null, lieu = '', note = '', patch = null }) {
+function contractData({ org = {}, offer = null, lieu = '', note = '', patch = null, campagne = '' }) {
   const data = newContractData(settings);
+  if (campagne) data.campagne = campagne; // pour le résultat de chaque courrier, jamais dans le texte du contrat
   Object.assign(data.org, Object.fromEntries(Object.entries(org).filter(([, v]) => v)));
   data.org.segment = guessSegment(data.org.nom);
   if (data.org.segment === 'mairie') data.org.type = 'public';

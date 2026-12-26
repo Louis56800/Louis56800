@@ -269,6 +269,9 @@ async function tabSemaine(box, ctx) {
       <dl class="kv"><dt>Message</dt><dd>${esc(g.objet)}</dd><dt>Pourquoi maintenant</dt><dd>${esc(g.pourquoi)}</dd>
         ${g.prochaine ? `<dt>Première échéance</dt><dd>${fmtLong(parseISO(g.prochaine))}</dd>` : ''}</dl>
       <div class="row"><a class="btn primary" href="#/commercial/contacts/${g.k}">Voir et préparer l'envoi</a></div></div></section>`;
+  const bilan = W.courriers.filter((c) => c.envoyes || c.visites || c.demandes || c.devis || c.contrats);
+  const ligneBilan = (c) => `<div class="r"><span class="grow"><b>${esc(c.titre)}</b><br><span class="note">${[[c.envoyes, 'contact', 'contacts'], [c.visites, 'visite', 'visites'], [c.demandes, 'demande', 'demandes'], [c.devis, 'devis', 'devis'], [c.contrats, 'contrat signé', 'contrats signés']]
+    .filter(([n]) => n).map(([n, un, des]) => `${nb(n)} ${n > 1 ? des : un}`).join(', ')}${c.montant ? ` : ${euros(c.montant).replace(',00', '')}` : ''}</span></span></div>`;
   const attente = W.campagnes.filter((c) => +c.attente && now - parseISO(c.sent_on) > 14 * DAY);
   box.innerHTML = `
     ${cronRetard(W.cron) ? `<div class="alert warn">${CRON_ALERTE} <a href="#/parametres">Ouvrir les réglages</a></div>` : ''}
@@ -283,6 +286,9 @@ async function tabSemaine(box, ctx) {
         <details><summary class="note">Voir les ${toutes.length} envois de l'année</summary><div class="rows">${toutes.map(ligne).join('')}</div></details></section>
       ${attente.length ? `<section class="panel"><h2>Résultats à noter</h2><div class="rows">${attente.map((c) => `<a href="#/commercial/chances"><span class="when">${fmtShort(parseISO(c.sent_on))}</span>
         <span class="grow">${esc(c.note || A.actions.find((a) => a.id === c.action_id)?.titre || '')}<br><span class="note">${nb(c.envoyes)} contacts : combien de réponses, de devis, de contrats ?</span></span></a>`).join('')}</div></section>` : ''}
+      <section class="panel"><h2>Ce que vos courriers ont rapporté</h2>
+        ${bilan.length ? `<div class="rows">${bilan.slice(0, 5).map(ligneBilan).join('')}</div>${bilan.length > 5 ? `<details><summary class="note">Voir les autres</summary><div class="rows">${bilan.slice(5).map(ligneBilan).join('')}</div></details>` : ''}` : ''}
+        <p class="note">${bilan.length ? 'Sur un an. ' : 'Dès le premier envoi : les visites, les demandes, les devis et les contrats de chaque courrier. '}L'outil reconnaît les liens de vos messages. Quelqu'un vous répond par e-mail ou par téléphone ? <a href="#/affaires/contact">Ajoutez le contact</a> et choisissez le courrier.</p></section>
       <section class="panel"><h2>D'où viennent ces conseils</h2>
         <p class="note">${cronRetard(W.cron) ? '' : 'Tout se met à jour seul. '}Registre des licences : chaque jour (dernière lecture : ${lu(E.compagnies.ok)}). Fêtes des communes : chaque semaine (${lu(E.fetes.ok)}). Marchés publics : chaque jour (${lu(W.veille)}). Adresses e-mail : chaque heure.</p>
         ${[E.compagnies, E.fetes].filter((x) => x.erreur).map((x) => `<div class="alert warn">${esc(x.erreur)}</div>`).join('')}
@@ -775,7 +781,7 @@ function leadPatch(l) {
 /** Demande reçue → client, spectacle, lieu et dates d'un contrat ou d'un devis. */
 export function leadOpts(l, offers) {
   const patch = leadPatch(l);
-  return { org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: offers.find((o) => o.id === l.offer_id) || null, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch };
+  return { org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: offers.find((o) => o.id === l.offer_id) || null, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch, campagne: l.campaign };
 }
 
 // ------------------------------------------------------------ prestations importées du site

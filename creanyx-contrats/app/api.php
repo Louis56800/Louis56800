@@ -266,7 +266,7 @@ try {
                     "Une demande vient d'arriver depuis l'espace programmateur « {$sc['title']} ».\n\n"
                     . "Structure : " . ($f('org') ?: '—') . "\nContact : $name\nE-mail : " . ($email ?: '—') . "\nTéléphone : " . ($phone ?: '—')
                     . "\nPrestation : " . ($offerTitle ?: '—') . "\nDate souhaitée : " . ($f('date', 60) ?: '—') . "\nLieu : " . ($f('place') ?: '—')
-                    . "\n\nMessage :\n" . ($f('message', 4000) ?: '—') . "\n\nRetrouvez-la dans l'outil, rubrique Commercial.", ['kind' => 'notification']);
+                    . "\n\nMessage :\n" . ($f('message', 4000) ?: '—') . "\n\nRetrouvez-la dans l'outil, écran « Aujourd'hui ».", ['kind' => 'notification']);
             } catch (Throwable $e) { error_log('[crx] lead mail: ' . $e->getMessage()); }
             out(true);
         }
@@ -785,7 +785,8 @@ try {
             out(['version' => CONSEILS_VERSION, 'segments' => conseils_segments(), 'actions' => array_map(fn($x) => $x + ['limite' => conseils_limites()[$x['id']] ?? null], conseils_actions()), 'calendrier' => conseils_calendrier(), 'sources' => conseils_sources(), 'chances' => chances_all($db)]);
         case 'semaine': // tout ce que l'écran « Cette semaine » ajoute aux conseils et aux contrats
             out(['radar' => radar_list(), 'avis' => veille_list()['avis'], 'veille' => meta_get('veille_last_run'), 'cron' => meta_get('last_cron'),
-                'campagnes' => $db->query('SELECT * FROM campaigns ORDER BY sent_on DESC')->fetchAll()]);
+                'campagnes' => $db->query('SELECT * FROM campaigns ORDER BY sent_on DESC')->fetchAll(), 'courriers' => courriers($db)]);
+        case 'courriers': out(courriers($db));
         case 'campaigns_list':
             out($db->query('SELECT * FROM campaigns ORDER BY sent_on DESC, created_at DESC')->fetchAll());
         case 'campaign_save':

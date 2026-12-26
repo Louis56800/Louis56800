@@ -82,7 +82,7 @@ export async function nouveauDevis(ctx, lead = null) {
 export function contratDepuisDevis(q, ctx) {
   const { org, presta, repr, vhr, paiement, note } = q.data;
   return ctx.createContractFrom({
-    org,
+    org, campagne: q.campaign,
     patch: (c) => {
       Object.assign(c.presta, presta); Object.assign(c.repr, repr); Object.assign(c.vhr, vhr); c.prix.montant = q.total;
       // la qualité indiquée ne vaut que pour la personne qui a donné l'accord
