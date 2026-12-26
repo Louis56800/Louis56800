@@ -9,7 +9,7 @@ import { sectionShell } from './outils.js?v=dev';
 const TABS = { '': 'Pages', prestations: 'Prestations', statistiques: 'Statistiques', reglages: 'Réglages du site' };
 let OV = null; // données de la rubrique (pages, blocs, prestations, réglages)
 const load = async (force = false) => (OV = !force && OV ? OV : await api('site_overview'));
-const euros = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
+const euros = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)}\u00a0€`);
 const fmtD = (iso) => (iso ? dateFr(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const pageUrl = (slug) => `${OV.siteUrl}${slug === 'accueil' ? '/' : `/${slug}/`}`;
 

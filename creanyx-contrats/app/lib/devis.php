@@ -277,10 +277,10 @@ function devis_public(string $action, string $token, array $in): ?array {
 // ------------------------------------------------------------------ e-mails et relances
 
 function devis_euros(float $v): string { return number_format($v, fmod($v, 1.0) ? 2 : 0, ',', "\u{a0}") . "\u{a0}€"; }
-/** « Les Kobolds », le 14 juillet 2027 */
+/** « Les Kobolds », prévu le 14 juillet 2027 */
 function devis_objet(array $q): string {
     $n = count(array_filter((array)(json_decode($q['data'], true)['repr']['dates'] ?? [])));
-    return '« ' . (json_decode($q['data'], true)['presta']['titre'] ?? '') . ' »' . ($q['event_date'] ? ($n > 1 ? ', à partir du ' : ', le ') . date_fr($q['event_date']) : '');
+    return '« ' . (json_decode($q['data'], true)['presta']['titre'] ?? '') . ' »' . ($q['event_date'] ? ($n > 1 ? ', prévu à partir du ' : ', prévu le ') . date_fr($q['event_date']) : '');
 }
 
 /** Objet et texte de chaque message au client. {lien} devient un bouton. */
@@ -299,7 +299,7 @@ function devis_texte(array $q, string $kind): array {
             "Je reviens vers vous une dernière fois au sujet du devis pour $quoi." . ($fin ? " Il est valable jusqu'au $fin, mais je ne peux pas garder la date tant que je n'ai pas votre accord." : '')
             . "\n\nSi le projet est toujours d'actualité, vous pouvez l'accepter ou me poser une question ici :\n\n{lien}\n\nSinon, un clic sur « Je ne donne pas suite » suffit.$deja"],
         'accord' => ["Votre accord est bien enregistré : $titre" . ($q['event_date'] ? ', ' . date_fr($q['event_date']) : ''),
-            "Merci ! Votre accord pour $quoi est bien enregistré : " . devis_euros((float)$q['total']) . ".\n\nLa suite : je vous envoie le contrat à signer en ligne. Votre devis accepté reste disponible ici :\n\n{lien}"],
+            "Merci ! Votre accord pour $quoi" . ($q['event_date'] ? ',' : '') . ' est bien enregistré : ' . devis_euros((float)$q['total']) . ".\n\nLa suite : je vous envoie le contrat à signer en ligne. Votre devis accepté reste disponible ici :\n\n{lien}"],
     };
     return [$subject, 'Bonjour' . ($nom !== '' ? " $nom" : '') . ",\n\n$body\n\nBien cordialement,\n" . ($s['president'] ?? 'Louis CALMEAU') . "\n" . ($s['raisonSociale'] ?? 'CREANYX')];
 }
@@ -307,7 +307,7 @@ function devis_texte(array $q, string $kind): array {
 function devis_mail(array $q, string $subject, string $text, string $kind, bool $copy = false): array {
     $s = settings_data(); $d = json_decode($q['data'], true); $url = devis_url($q); $from = smtp_config()['from'];
     $text = str_contains($text, '{lien}') ? str_replace('{lien}', $url, $text) : "$text\n\n$url";
-    $res = send_mail([$d['org']['email']], $subject, $text, email_html(trim(str_replace($url, '', $text)), $url, $kind === 'confirmation' ? 'Voir mon devis accepté' : 'Lire le devis et répondre', $s), [
+    $res = send_mail([$d['org']['email']], $subject, $text, email_html($text, $url, $kind === 'confirmation' ? 'Voir mon devis accepté' : 'Lire le devis et répondre', $s), [
         'replyTo' => $from ?: ($s['email'] ?? ''), 'bcc' => $copy ? [$from ?: ($s['emailNotification'] ?? '')] : [], 'log' => ['request_id' => $q['id'], 'kind' => $kind]]);
     if ($res['ok'] && $kind !== 'confirmation') db()->prepare($kind === 'envoi' ? 'UPDATE quotes SET emailed_at = ? WHERE id = ?' : 'UPDATE quotes SET last_reminder_at = ?, reminders = reminders + 1 WHERE id = ?')->execute([now(), $q['id']]);
     return $res;

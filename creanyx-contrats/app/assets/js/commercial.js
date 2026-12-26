@@ -732,15 +732,15 @@ function showcaseDialog(s, offers, done) {
 
 export const LEAD_SRC = { manuel: 'Ajouté par vous', espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
 const STRUCT = { commune: 'Commune ou collectivité', association: 'Association', entreprise: 'Entreprise ou CSE', particulier: 'Particulier', autre: 'Autre' };
-const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
+const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)}\u00a0€`);
 export function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
 function leadDetails(l) {
   const p = leadPayload(l), e = p.estimation;
   const bits = [];
   if (p.type === 'devis' && e) {
-    bits.push(e.lignes.map((x) => `<b>${esc(x.titre)}</b> : ${x.reps} représentation(s) par jour${x.jours > 1 ? `, ${x.jours} jours` : ''}${x.dateAConfirmer ? ' · <span class="badge a_renvoyer">date déjà prise</span>' : ''}`).join('<br>'));
+    bits.push(e.lignes.map((x) => `<b>${esc(x.titre)}</b> : ${plural(x.reps, 'représentation')} par jour${x.jours > 1 ? `, ${x.jours} jours` : ''}${x.dateAConfirmer ? ' · <span class="badge a_renvoyer">date déjà prise</span>' : ''}`).join('<br>'));
     bits.push(`${esc(STRUCT[p.structure] || '')} · repas ${p.repasFournis ? 'fournis' : 'à prévoir'} · hébergement ${p.hebergementFourni ? 'fourni' : 'à prévoir'}${e.lignes[0]?.distance != null ? ` · ${e.lignes[0].distance} km env.` : ''}`);
-    bits.push(e.bas ? `Fourchette affichée : <b>${eur0(e.bas)} – ${eur0(e.haut)}</b>` : 'Aucune fourchette affichée (tarifs à compléter)');
+    bits.push(e.bas ? `Fourchette affichée : <b>${eur0(e.bas)} à ${eur0(e.haut)}</b>` : 'Aucune fourchette affichée (tarifs à compléter)');
     if (e.manque?.length) bits.push(`<span class="note">Manquait : ${esc(e.manque.join(', '))}</span>`);
   }
   const extra = ['discipline', 'dates', 'budget'].filter((k) => p[k]).map((k) => `${k === 'dates' ? 'Dates par an' : k[0].toUpperCase() + k.slice(1)} : ${esc(p[k])}`);

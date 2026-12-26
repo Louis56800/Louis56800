@@ -450,7 +450,7 @@ function esign_invite(array $e, array $files, array $sg, string $kind = 'envoi',
     $url = esign_url($sg['token']);
     $text = str_replace('{lien}', $url, $text);
     $subject = esign_test_prefix($e) . ($kind === 'relance' ? 'Rappel – ' : '') . ($n > 1 ? 'Documents à signer – ' : 'Document à signer – ') . $e['title'];
-    $res = send_mail([$sg['email']], $subject, $text, email_html(trim(str_replace($url, '', $text)), $url, $n > 1 ? 'Lire et signer les documents' : 'Lire et signer le document', $s), [
+    $res = send_mail([$sg['email']], $subject, $text, email_html($text, $url, $n > 1 ? 'Lire et signer les documents' : 'Lire et signer le document', $s), [
         'replyTo' => smtp_config()['from'] ?: ($s['email'] ?? ''),
         'log' => ['request_id' => $e['id'], 'signer_id' => $sg['id'], 'kind' => $kind],
         'bcc' => $bcc,
@@ -488,7 +488,7 @@ function esign_after_signature(array $e, array $sg, bool $complete): void {
         $text = 'Bonjour' . (trim($x['name']) !== '' ? ' ' . trim($x['name']) : '') . ",\n\nMerci ! Tous les signataires ont signé :\n\n" . esign_doc_list($files)
             . "\n\nVos exemplaires signés, avec leur certificat de signature, sont disponibles à tout moment depuis ce lien :\n\n$url\n\n" . esign_sign_off($s);
         send_mail([$x['email']], esign_test_prefix($e) . "Signé – vos exemplaires – {$e['title']}", $text,
-            email_html(trim(str_replace($url, '', $text)), $url, 'Télécharger mes exemplaires signés', $s),
+            email_html($text, $url, 'Télécharger mes exemplaires signés', $s),
             ['replyTo' => smtp_config()['from'], 'log' => ['request_id' => $e['id'], 'signer_id' => $x['id'], 'kind' => 'confirmation']]);
     }
 }

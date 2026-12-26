@@ -10,9 +10,9 @@
   --sun-ink: #211608;
   --gold: #a8844f;
   --gold-soft: #f3ece1;
-  --ok: #2f7d4f;
+  --ok: #2d774b;
   --ok-soft: #e5f3ea;
-  --warn: #a86a12;
+  --warn: #965e10;
   --warn-soft: #fbf0dc;
   --err: #b3261e;
   --err-soft: #fbe6e4;
@@ -254,6 +254,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .act .btn:not(.gold) { background: var(--bg); border-color: var(--bg); }
 .act .btn.small { font-size: 14px; padding-inline: 13px; }
 .act summary { cursor: pointer; }
+summary { padding-block: 4px; }
 .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .tete b { font-weight: 800; white-space: nowrap; }
 .card-body .act { background: none; border-radius: 0; border-top: 1px solid var(--line); padding: 13px 0; } /* une fiche dans une partie repliée : un filet, pas un cadre de plus */

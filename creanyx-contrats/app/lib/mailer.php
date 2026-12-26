@@ -203,21 +203,23 @@ function sign_url(string $token): string { return public_base() . '#' . $token; 
 
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
-/** E-mail HTML sobre : texte (paragraphes) + bouton vers le lien de signature. */
+/** E-mail HTML sobre : le bouton prend la place du lien s'il est seul dans son paragraphe, sinon il vient à la fin. */
 function email_html(string $text, ?string $url, string $button, array $s): string {
+    require_once __DIR__ . '/site.php'; $s = array_filter($s) + site_company(); // réglages jamais enregistrés : l'identité par défaut
+    $btn = $url ? '<p style="margin:22px 0;text-align:center"><a href="' . h($url) . '" style="background:#e7b64a;color:#211608;text-decoration:none;padding:13px 26px;border-radius:10px;font-weight:600;display:inline-block">' . h($button) . '</a></p>' : '';
     $paras = '';
     foreach (preg_split('/\n\s*\n/', trim($text)) as $p) {
-        $p = h($p);
+        if ($btn && trim($p) === $url) { $paras .= $btn; $btn = ''; continue; }
+        $p = preg_replace('/ (?=[?!:;»€])|(?<=«) /u', "\u{a0}", h($p)); // jamais un « ? » seul en début de ligne
         $p = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#8a5a12">$1</a>', $p);
         $paras .= '<p style="margin:0 0 14px">' . nl2br($p) . '</p>';
     }
     $logo = public_base() ? public_base() . 'assets/img/logo.png' : '';
-    $btn = $url ? '<p style="margin:22px 0;text-align:center"><a href="' . h($url) . '" style="background:#b07a2a;color:#fff;text-decoration:none;padding:13px 26px;border-radius:10px;font-weight:600;display:inline-block">' . h($button) . '</a></p>' : '';
-    $foot = h(trim(($s['forme'] ?? 'SASU') . ' ' . ($s['raisonSociale'] ?? 'CREANYX') . ' – ' . ($s['adresse'] ?? '') . ', ' . ($s['cp'] ?? '') . ' ' . ($s['ville'] ?? '')));
+    $foot = h("{$s['forme']} {$s['raisonSociale']} – {$s['adresse']}, {$s['cp']} {$s['ville']}");
     return '<!DOCTYPE html><html lang="fr"><body style="margin:0;background:#f4f2ee;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a">'
         . '<div style="max-width:560px;margin:0 auto;padding:24px 14px"><div style="background:#fff;border-radius:14px;padding:26px 24px;font-size:15px;line-height:1.55">'
         . ($logo ? '<p style="text-align:center;margin:0 0 18px"><img src="' . h($logo) . '" alt="CREANYX" width="150" style="max-width:150px"></p>' : '')
-        . $paras . $btn . '</div><p style="font-size:11px;color:#888;text-align:center;margin:14px 0 0">' . $foot . '</p></div></body></html>';
+        . $paras . $btn . '</div><p style="font-size:12px;color:#5a5049;text-align:center;margin:14px 0 0">' . $foot . '</p></div></body></html>';
 }
 
 function snapshot_title(array $snap): string {
@@ -258,10 +260,9 @@ function send_sign_email(array $r, array $sg, string $subject, string $template,
     $name = trim((string)$sg['name']);
     $text = $name === '' ? str_replace([' {nom}', '{nom}'], '', $template) : str_replace('{nom}', $name, $template);
     $text = str_contains($text, '{lien}') ? str_replace('{lien}', $url, $text) : $text . "\n\n$url";
-    $htmlText = trim(str_replace($url, '', $text));
     $snap = json_decode($r['snapshot'], true) ?: [];
     $button = ($snap['kind'] ?? 'contrat') === 'avenant' ? "Lire et signer l'avenant" : 'Lire et signer le contrat';
-    $res = send_mail([$sg['email']], $subject, $text, email_html($htmlText, $url, $button, $s), $opt + [
+    $res = send_mail([$sg['email']], $subject, $text, email_html($text, $url, $button, $s), $opt + [
         'replyTo' => smtp_config()['from'] ?: ($s['email'] ?? ''),
         'log' => ['contract_id' => $r['contract_id'], 'request_id' => $r['id'], 'signer_id' => $sg['id'], 'kind' => $kind],
     ]);
@@ -355,7 +356,7 @@ function send_signed_copies(array $r): void {
         $url = sign_url($sg['token']);
         $text = str_replace('{lien}', $url, $body);
         send_mail([$sg['email']], 'Signé – votre exemplaire – ' . snapshot_title($snap), $text,
-            email_html(trim(str_replace($url, '', $text)), $url, 'Télécharger mon exemplaire signé', $s),
+            email_html($text, $url, 'Télécharger mon exemplaire signé', $s),
             ['replyTo' => smtp_config()['from'], 'log' => ['contract_id' => $r['contract_id'], 'request_id' => $r['id'], 'signer_id' => $sg['id'], 'kind' => 'confirmation']]);
     }
 }

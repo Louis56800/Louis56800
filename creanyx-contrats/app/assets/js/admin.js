@@ -416,7 +416,7 @@ async function viewEditor(id) {
         </form>
         <div class="row" style="margin-top:8px">${!signedContractReq || contract.is_test ? '<button class="btn danger small" id="del">Supprimer ce contrat</button>' : ''}<button class="btn small" id="dup">Dupliquer</button></div>
       </div>
-      <div class="preview-pane" id="previewPane">
+      <div class="preview-pane" id="previewPane" tabindex="0" role="region" aria-label="Aperçu du document">
         <button class="btn preview-close only-mobile" id="closePreview">✕ Fermer</button>
         <div id="preview"></div>
       </div>

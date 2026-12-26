@@ -104,7 +104,7 @@ export async function viewDevis(id, ctx) {
       <span class="badge ${couleur}">${etat}</span><span class="spacer"></span><span class="savestate" id="saveState" role="status"></span></div>
     <div class="editor">
       <div>${saisie ? demande : ''}<div id="corps"></div>${saisie ? '' : demande}</div>
-      <div class="preview-pane" id="previewPane"><button class="btn preview-close only-mobile" id="closePreview">✕ Fermer</button><div id="preview"></div></div>
+      <div class="preview-pane" id="previewPane" tabindex="0" role="region" aria-label="Aperçu du devis"><button class="btn preview-close only-mobile" id="closePreview">✕ Fermer</button><div id="preview"></div></div>
     </div>
     <div class="actionbar"><button class="btn only-mobile" id="openPreview">Aperçu</button><button class="btn" id="pdf">PDF</button>${saisie ? '<button class="btn gold" id="send">Envoyer le devis</button>' : ''}</div>`;
   const page = app.querySelector('#preview'), apercu = () => { page.innerHTML = devisHTML(vue(), logo); };

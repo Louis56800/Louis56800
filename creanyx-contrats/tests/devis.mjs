@@ -38,6 +38,10 @@ const tests = {
     assert.match(h, /Devis n° D-2027-001, version 3/); assert.match(h, /1 399,50 €/); assert.match(h, /2 × -50,25 €/); assert.match(h, /-100,50 €/);
     assert.match(h, /Six personnages &lt;b&gt;lumineux&lt;\/b&gt;/); assert.doesNotMatch(h, /<b>lumineux/);
   },
+  'page : aucun texte du devis ne devient du code'() {
+    const P = '"><img src=x>', piege = (v) => (typeof v === 'string' ? (/^\d{4}-/.test(v) ? v : P) : Array.isArray(v) ? v.map(piege) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, piege(x)])) : v);
+    for (const status of ['envoye', 'accepte']) { const h = devisHTML({ ...piege(devis({ closed_at: '2027-01-06T09:00:00Z', signer: { name: 'A', quality: 'B' } })), status }, P); assert.doesNotMatch(h, /<img src=x/); assert.ok(h.split('&lt;img src=x').length > 15); }
+  },
   'PDF : à signer sur papier, puis preuve de l\'accord une fois accepté'() {
     const avant = plat(textes(devisPDF(devis(), 'logo.png').content).join('\n'));
     for (const t of ['DEVIS N° D-2027-001', 'Mairie de Testville', 'SIRET : 901 897 371 00018', 'Bon pour accord', '1 399,50 €', 'TVA non applicable', 'PLATESV-D-2024-001109', 'à contact@creanyx.test']) assert.ok(avant.includes(t), t);

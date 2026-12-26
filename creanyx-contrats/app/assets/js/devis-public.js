@@ -32,7 +32,7 @@ function formulaire(titre, champs, bouton, envoyer) {
   });
 }
 
-const accepter = (p) => formulaire(`Accepter le devis ${esc(p.number)}`, `
+const accepter = (p) => formulaire(`Accepter le devis <span style="white-space:nowrap">${esc(p.number)}</span>`, `
   <label class="f">Votre nom et prénom<input name="name" autocomplete="name" required maxlength="200" value="${esc(p.data.org.representant)}"></label>
   <label class="f">Votre qualité <span class="hint">maire, présidente, responsable du CSE…</span><input name="quality" autocomplete="organization-title" maxlength="200" value="${esc(p.data.org.qualite)}"></label>
   <label class="check"><input type="checkbox" name="agree" required> J'accepte le devis ${esc(p.number)} d'un montant de ${prix(totalDevis(p.data.lignes))}, aux conditions indiquées.</label>

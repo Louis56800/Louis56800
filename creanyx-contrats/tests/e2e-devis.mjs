@@ -42,7 +42,7 @@ const smtp = net.createServer((sock) => {
         inData = false; const raw = cur.data.join('\n');
         const [text, html] = [...raw.matchAll(/Content-Transfer-Encoding: base64\n\n([A-Za-z0-9+/=\n]+)/g)].map((m) => Buffer.from(m[1].replace(/\n/g, ''), 'base64').toString('utf8'));
         const subject = ((raw.match(/^Subject: (.*)$/m) || [])[1] || '').replace(/=\?UTF-8\?B\?([^?]+)\?=/g, (_, b) => Buffer.from(b, 'base64').toString('utf8'));
-        mails.push({ rcpt: cur.rcpt, raw, text: plat(text || ''), html: plat(html || ''), subject: plat(subject) }); cur = { rcpt: [] }; say('250 OK'); continue;
+        mails.push({ rcpt: cur.rcpt, raw, text: plat(text || ''), html: plat(html || ''), brut: html || '', subject: plat(subject) }); cur = { rcpt: [] }; say('250 OK'); continue;
       }
       const u = line.toUpperCase();
       if (u.startsWith('EHLO')) sock.write('250-test\r\n250-AUTH LOGIN PLAIN\r\n250 OK\r\n');
@@ -69,7 +69,7 @@ const page = await ctx.newPage(); watch(page, 'admin'); page.setDefaultTimeout(1
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-await page.goto(ADMIN); await page.waitForSelector('#code', { timeout: 60000 }); // première visite : la base se crée, avec ses 35 000 communes
+await page.goto(ADMIN); await page.waitForSelector('#code', { timeout: 60000 }); // première visite : la base se crée et la liste des 35 000 communes se prépare (3,5 s, bien plus quand toutes les suites démarrent ensemble)
 await page.fill('#code', 'TEST-CODE-1234'); await page.fill('#pw', PASSWORD); await page.fill('#pw2', PASSWORD);
 await page.click('button:has-text("Continuer")');
 await page.waitForSelector('text=Vos codes de secours'); await page.click('#next'); await page.click('#go');
@@ -126,6 +126,8 @@ assert.equal(q1.status, 'envoye'); assert.ok(q1.emailed_at);
 const m1 = await waitMail((m) => m.rcpt.includes('mairie@testville.test'), 'devis');
 assert.match(m1.subject, /^Votre devis CREANYX : Les Lanternes du Test, /);
 assert.match(m1.text, /Bonjour Camille Durand,/); assert.match(m1.text, /1 400,25 €, valable jusqu'au .*\. Aucun acompte : vous réglez après la représentation\./); assert.ok(m1.text.includes(q1.url)); assert.ok(m1.html.includes(`href="${q1.url}"`));
+assert.ok(m1.html.indexOf(q1.url) < m1.html.indexOf('Bien cordialement'), 'le bouton prend la place du lien, avant la signature'); assert.equal(m1.html.split(q1.url).length, 2, 'un seul lien');
+assert.doesNotMatch(m1.brut, / [?!:;»€]|« /, 'aucun signe seul en début de ligne'); assert.match(m1.html, /SASU CREANYX – Le Clos Havard, 56800 Ploërmel/);
 assert.ok(m1.rcpt.includes('contact@creanyx.test'), 'copie cachée'); assert.ok(!/bcc/i.test(m1.raw));
 await refus(/déjà parti/, 'quote_save', { id: q1.id, data: donnees() });
 await refus(/Annulez d'abord/, 'quote_delete', { id: q1.id });
@@ -180,7 +182,7 @@ await refus(/Cochez/, 'devis_accept', { token: jeton(q1), version: 2, name: 'Cam
 const ok = await appel(client, 'devis_accept', { token: jeton(q1), version: 2, name: 'Camille Durand', quality: 'Adjointe', agree: true });
 assert.deepEqual([ok.data.status, ok.data.signer.name], ['accepte', 'Camille Durand']); assert.ok(!('ip' in ok.data.signer));
 assert.match((await waitMail((m) => /^Devis accepté – Mairie de Testville/.test(m.subject), 'avis à Louis')).text, /Camille Durand \(Adjointe\) vient d'accepter/);
-assert.match((await waitMail((m) => /^Votre accord est bien enregistré/.test(m.subject), 'confirmation')).text, /est bien enregistré : 1 500 €\./);
+assert.match((await waitMail((m) => /^Votre accord est bien enregistré/.test(m.subject), 'confirmation')).text, /Votre accord pour « Les Lanternes du Test », prévu le .* \d{4}, est bien enregistré : 1 500 €\./);
 await refus(/plus valable/, 'devis_accept', { token: jeton(q1), version: 2, name: 'Autre Personne', agree: true }, client);
 await refus(/repris/, 'quote_reopen', { id: q1.id });
 assert.throws(() => sql(`UPDATE quotes SET total = 1 WHERE id = '${q1.id}'`), /ne peut pas/);
@@ -248,7 +250,7 @@ assert.deepEqual(saisi, { 'org.nom': 'Commune de Testville', 'org.representant':
   'presta.titre': 'Les Lanternes du Test + Tambours et compagnie', 'repr.lieuNom': 'Parc du château', 'repr.lieuAdresse': '91000 Testville', 'repr.horaires': '21 h', 'repr.nbRepresentations': '6', 'repr.duree': '45 minutes ; Tambours et compagnie : 1 heure', 'vhr.hebergement': 'inclus',
   'lignes.0.titre': 'Les Lanternes du Test', 'lignes.0.detail': '2 représentations par jour, 2 jours', 'lignes.0.pu': '3000', 'lignes.1.detail': '1 représentation par jour, 2 jours', 'lignes.1.pu': '1100', 'lignes.2.titre': 'Frais de route, repas et hébergement', 'lignes.2.pu': '451', valable: jour(30) });
 assert.ok(await page.isChecked('[data-path="org.type"][value="public"]')); assert.deepEqual(await page.$$eval('#dates input', (l) => l.map((x) => x.value)), [jour(120), jour(121)]);
-assert.equal(await total(), '4 551,00 €'); assert.match(plat(await page.innerText('.demande')), /L'an dernier, il pleuvait\./, 'la demande reste sous les yeux');
+assert.equal(await total(), '4 551,00 €'); const demandeVue = plat(await page.innerText('.demande')); assert.match(demandeVue, /L'an dernier, il pleuvait\./, 'la demande reste sous les yeux'); assert.match(demandeVue, /Les Lanternes du Test : 2 représentations par jour, 2 jours/); assert.match(demandeVue, /4 550 € à 5 230 €/);
 const apercuTexte = plat(await page.innerText('#preview')); assert.match(apercuTexte, /Six personnages lumineux/); assert.match(apercuTexte, /réveille la rue/); assert.ok(!/Secrète|Cachée|pleuvait/.test(await page.innerHTML('#preview')), "l'aperçu ne montre ni les compagnies ni le message du client");
 assert.equal((await api('leads_list')).find((l) => l.id === 'L1').handled, 1, 'la demande quitte la liste à traiter'); await page.screenshot({ path: `${OUT}/devis-saisie.png` });
 await page.fill('[data-path="lignes.0.pu"]', '2800'); assert.equal(await total(), '4 351,00 €'); await enregistre();
