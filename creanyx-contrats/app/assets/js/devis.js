@@ -39,7 +39,7 @@ export function contenuDevis(p) {
     textes: [vhr.precisions, paiement, note].map((x) => (x || '').trim()).filter(Boolean),
     description: (presta.description || '').trim(), accord,
     lignes: lignes.map((l) => ({ ...l, montant: montantLigne(l) })), total: totalDevis(lignes), tva: s.mentionTVA,
-    client: buyerLines(org), vendeur: sellerLines(s), pied: pageFooter(s), email: s.email,
+    client: buyerLines(org), vendeur: sellerLines(s), pied: pageFooter(s).split(' – Licence')[0], email: s.email,
   };
 }
 
@@ -81,7 +81,7 @@ export function devisPDF(p, logo) {
     footer: pdfFooter(q.pied, `${p.number} v${p.version}`),
     ...(p.status === 'brouillon' ? { watermark: { text: 'BROUILLON', color: '#999999', opacity: 0.15, bold: true } } : {}),
     content: [
-      { columns: [{ width: '*', stack: [{ image: logo, width: 95, margin: [0, 0, 0, 8] }, ...q.vendeur.map(partie)] }, { width: 210, margin: [0, 40, 0, 0], stack: [{ text: 'Pour :', style: 'tiny' }, ...q.client.map(partie)] }], columnGap: 20 },
+      { columns: [{ width: '*', stack: [{ image: logo, width: 95, margin: [0, 0, 0, 8] }, ...q.vendeur.flatMap((l) => l.split(/(?: –)? (?=cat\. \d)/)).map(partie)] }, { width: 210, margin: [0, 40, 0, 0], stack: [{ text: 'Pour :', style: 'tiny' }, ...q.client.map(partie)] }], columnGap: 20 },
       { text: q.ref.toUpperCase(), style: 'title', margin: [0, 12, 0, 4] },
       { text: [q.etabli, q.valable].filter(Boolean).join('. '), style: 'tiny', alignment: 'center', margin: [0, 0, 0, 12] },
       ...recap([['Prestation', q.titre], ['Date', q.quand], ['Lieu', q.lieu]].filter(([, v]) => v), q.details),

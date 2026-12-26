@@ -271,7 +271,7 @@ async function tabSemaine(box, ctx) {
       <div class="row"><a class="btn primary" href="#/commercial/contacts/${g.k}">Voir et préparer l'envoi</a></div></div></section>`;
   const bilan = W.courriers.filter((c) => c.envoyes || c.visites || c.demandes || c.devis || c.contrats);
   const ligneBilan = (c) => `<div class="r"><span class="grow"><b>${esc(c.titre)}</b><br><span class="note">${[[c.envoyes, 'contact', 'contacts'], [c.visites, 'visite', 'visites'], [c.demandes, 'demande', 'demandes'], [c.devis, 'devis', 'devis'], [c.contrats, 'contrat signé', 'contrats signés']]
-    .filter(([n]) => n).map(([n, un, des]) => `${nb(n)} ${n > 1 ? des : un}`).join(', ')}${c.montant ? ` : ${euros(c.montant).replace(',00', '')}` : ''}</span></span></div>`;
+    .filter(([n]) => n).map(([n, un, des]) => `${nb(n)} ${n > 1 ? des : un}`).join(', ')}${c.montant ? ` : ${eur0(c.montant)}` : ''}</span></span></div>`;
   const attente = W.campagnes.filter((c) => +c.attente && now - parseISO(c.sent_on) > 14 * DAY);
   box.innerHTML = `
     ${cronRetard(W.cron) ? `<div class="alert warn">${CRON_ALERTE} <a href="#/parametres">Ouvrir les réglages</a></div>` : ''}

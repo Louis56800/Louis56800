@@ -49,6 +49,11 @@ const tests = {
     assert.match(apres, /Accepté en ligne le 6 janvier 2027 par Camille Durand, Adjointe/); assert.doesNotMatch(apres, /Bon pour accord/);
     assert.match(plat(textes(devisPDF(devis({ status: 'accepte', closed_at: '2027-01-06T09:00:00Z', signer: { name: null, quality: null } }), 'l').content).join('\n')), /Accord reçu le 6 janvier 2027/);
   },
+  'PDF : chaque numéro de licence tient sur sa ligne, le pied sur une seule'() {
+    const d = devisPDF(devis(), 'l'), lignes = d.content[0].columns[0].stack.map((x) => x.text);
+    assert.ok(lignes.includes('cat. 2 n° PLATESV-D-2024-001109') && lignes.includes('cat. 3 n° PLATESV-D-2024-001110'), lignes.join(' | '));
+    assert.equal(plat(d.footer(1, 1).columns[0].text), 'SASU CREANYX – Le Clos Havard, 56800 Ploërmel – SIRET 901 897 371 00018');
+  },
   'brouillon presque vide : rien ne casse'() {
     const v = devis({ sent_at: null, status: 'brouillon' }, { org: {}, presta: {}, repr: { dates: [''] }, vhr: {}, lignes: [], paiement: '', valable: '' });
     assert.match(devisHTML(v, 'l'), /Prestation à préciser/); assert.ok(devisPDF(v, 'l').content.length > 3);

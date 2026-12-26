@@ -262,7 +262,7 @@ function suivi(corps, q, ctx) {
     ${duo(...joindre)}
     ${q.status === 'envoye' && q.emailed_at ? duo(!q.replied_at ? marque('repondu', 'Il a répondu') : q.reminders < 2 && marque('relancer', 'Reprendre les relances'), '<button class="btn" id="modifier">Modifier le devis</button>') : q.status === 'envoye' ? duo('<button class="btn" id="modifier">Modifier le devis</button>') : ''}
     ${ouvert ? duo(marque('accepte', 'Il accepte'), marque('refuse', 'Sans suite')) : ''}
-    ${ouvert ? `<div class="linkbox"><input readonly value="${esc(q.url)}" aria-label="Lien du devis"><button class="btn" id="copier">Copier le lien</button></div>` : ''}
+    ${ouvert ? `<div class="linkbox"><input readonly value="${esc(q.url)}" aria-label="Lien du devis"><button class="btn" id="copier" aria-label="Copier le lien">Copier</button></div>` : ''}
     <div class="row">${clos ? '<button class="btn small danger" id="suppr">Supprimer</button>' : `<a class="btn small" href="${esc(q.url.replace('#', '?apercu#'))}" target="_blank" rel="noopener">Voir comme le client</a>`}${ouvert || (q.status === 'accepte' && !q.contract_id) ? '<button class="btn small danger" data-mark="annule">Retirer ce devis</button>' : ''}</div>
     ${journal.length ? `<details><summary class="note">Historique</summary><div class="sig-panel">${journal.map(([at, t]) => `<div class="req">${jour(at)} : ${esc(t)}</div>`).join('')}</div></details>` : ''}
   </div></div>`;
