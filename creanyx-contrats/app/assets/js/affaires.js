@@ -102,6 +102,7 @@ export function aFaire(D, avis = [], now = new Date()) {
   if (manque.length) add(10, 'doc:manque', `${pluriel(manque.length, 'document')} à ajouter au coffre-fort`, `${manque.map((a) => a.label).join(', ')}.`, coffre, { jours: 30 });
   if (D.reminders?.failed) add(8, 'relances', `${pluriel(D.reminders.failed, 'relance')} non envoyée${D.reminders.failed > 1 ? 's' : ''}`, "Votre boîte e-mail a refusé l'envoi : vérifiez sa configuration.", reglages);
   if (cronRetard(D.lastCron, now)) add(8, 'cron', 'Tâche automatique arrêtée', CRON_ALERTE, reglages);
+  if (D.copieErreur) add(8, 'copie', 'Copie de sécurité impossible', `La base n'a pas été copiée cette heure-ci (${D.copieErreur}). En attendant, exportez vos données dans Réglages, Sauvegarde.`, reglages);
   if (D.tarifsAlert) add(8, 'tarifs', D.tarifsAlert.t, D.tarifsAlert.d, ['Voir les tarifs', '#/outils/tarifs'], { jours: 30 });
   if (D.esignPending) suivi.push({ t: `${pluriel(D.esignPending, 'envoi')} de documents en attente de signature`, d: 'Outils, Signatures', href: '#/outils/signatures' });
   if (D.veilleNew) suivi.push({ t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils, Marchés publics', href: '#/outils/marches' });

@@ -14,6 +14,25 @@ function archive_dir(): string {
     return $d;
 }
 
+/**
+ * Copie de la base, refaite à chaque heure par cron.php (Hostinger ne sauvegarde qu'une fois par semaine).
+ * Une copie par jour et par version des tables, gardée 7 jours : celle d'avant une mise à jour n'est pas écrasée.
+ */
+function base_copier(): string {
+    $dir = data_dir() . '/copies';
+    if (!is_dir($dir)) mkdir($dir, 0700);
+    foreach (glob("$dir/*") as $f) if (filemtime($f) < strtotime('-7 days')) unlink($f);
+    $db = db();
+    $nom = sprintf('contrats-%s-v%d.sqlite', gmdate('Y-m-d'), $db->query('PRAGMA user_version')->fetchColumn());
+    $tmp = tempnam($dir, 'copie-'); // une copie coupée ne remplace jamais une bonne copie
+    try {
+        $db->exec('VACUUM INTO ' . $db->quote($tmp));
+        if ((new PDO("sqlite:$tmp"))->query('PRAGMA integrity_check')->fetchColumn() !== 'ok') throw new RuntimeException('Copie illisible.');
+    } catch (Throwable $e) { unlink($tmp); throw $e; }
+    rename($tmp, "$dir/$nom");
+    return $nom;
+}
+
 function archive_path(int $year): string { return archive_dir() . "/contrats-$year.zip"; }
 
 /** Dernière date de représentation (Y-m-d) ou, à défaut, date de création. */

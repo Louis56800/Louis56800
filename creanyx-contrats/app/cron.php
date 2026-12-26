@@ -1,5 +1,5 @@
 <?php
-// Tâche planifiée : relances automatiques des signataires, archivage annuel, marchés publics et structures à contacter.
+// Tâche planifiée : copie de la base, relances automatiques des signataires, archivage annuel, marchés publics et structures à contacter.
 // Hostinger (hPanel → Avancé → Tâches Cron), toutes les heures. Le type « PHP » ajoute lui-même /usr/bin/php et le dossier du compte :
 //   type « PHP »            :  domains/creanyx.fr/public_html/contrat/cron.php
 //   type « Personnalisé »   :  /usr/bin/php <chemin complet>/public_html/contrat/cron.php
@@ -23,6 +23,9 @@ if (PHP_SAPI !== 'cli') {
     if (!$key || !is_string($_GET['k'] ?? null) || !hash_equals($key, $_GET['k'])) { usleep(300000); http_response_code(404); exit('Introuvable.'); }
 }
 meta_set('last_cron', now());
+// La copie d'abord, avant tout changement. Si elle échoue, « Aujourd'hui » le signale.
+try { echo 'Copie de la base : ' . base_copier() . "\n"; meta_set('copie_erreur', null); }
+catch (Throwable $e) { echo 'Copie de la base : ' . $e->getMessage() . "\n"; meta_set('copie_erreur', $e->getMessage()); }
 $r = run_reminders();
 echo 'Relances envoyées : ' . $r['sent'] . ($r['failed'] ? " (échecs : {$r['failed']})" : '') . "\n";
 if (meta_get('last_archive_run') !== gmdate('Y-m-d') && class_exists('ZipArchive')) {

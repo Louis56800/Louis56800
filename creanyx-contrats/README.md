@@ -120,7 +120,7 @@ Prérequis : l'archive `creanyx-contrat.zip` et le **code d'installation** (four
 6. Sur l'iPad (s'il n'est pas sur le même compte iCloud) et sur le PC, connectez-vous puis allez dans **Réglages → Sécurité → Ajouter cet appareil**.
 7. Dans **Réglages**, vérifiez l'adresse de CREANYX et indiquez un **e-mail de notification**.
 8. **Réglages → E-mails et relances** : adresse @creanyx.fr et mot de passe de la boîte (serveur `smtp.hostinger.com`, port 465, SSL), puis « Envoyer un e-mail de test ».
-9. **Tâche planifiée** (relances, marchés publics, structures à contacter et leurs adresses) : hPanel → Avancé → **Tâches Cron** → type **Personnalisé**, toutes les heures, avec la commande affichée dans Réglages (`/usr/bin/php …/contrat/cron.php`, ou `wget` sur l'adresse secrète). Le type « PHP » ajoute lui-même `/usr/bin/php` et le dossier du compte : la commande complète y serait fausse.
+9. **Tâche planifiée** (copie de la base, relances, marchés publics, structures à contacter et leurs adresses) : hPanel → Avancé → **Tâches Cron** → type **Personnalisé**, toutes les heures, avec la commande affichée dans Réglages (`/usr/bin/php …/contrat/cron.php`, ou `wget` sur l'adresse secrète). Le type « PHP » ajoute lui-même `/usr/bin/php` et le dossier du compte : la commande complète y serait fausse.
 10. **Réglages → Agenda** : « S'abonner sur cet appareil » sur l'iPhone.
 
 WordPress n'est pas modifié : un dossier réel dans `public_html` est servi directement, avant WordPress.
@@ -141,7 +141,8 @@ La base de données et les archives sont conservées, car elles se trouvent hors
 ### Sauvegarde
 
 - **Réglages → Sauvegarde → Exporter** télécharge toutes les données (JSON).
-- Les sauvegardes Hostinger incluent aussi le fichier `creanyx-contrats-data/contrats.sqlite`, situé à côté de `public_html`.
+- Toutes les heures, la tâche planifiée copie la base dans `creanyx-contrats-data/copies/`, à côté de `public_html` : une copie par jour et par version des tables, gardée 7 jours. Pour en remettre une : supprimer `contrats.sqlite`, `contrats.sqlite-wal` et `contrats.sqlite-shm`, puis mettre la copie à leur place sous le nom `contrats.sqlite`.
+- Les sauvegardes Hostinger incluent aussi le dossier `creanyx-contrats-data`.
 
 ## Mise en ligne du site public
 
@@ -178,7 +179,7 @@ app/                        → devient public_html/contrat
   gestion/                  espace de gestion (renommé avec un nom secret par build.sh)
   api.php                   API (authentification, données, signatures, e-mails)
   agenda.php                abonnement agenda (.ics), protégé par clé
-  cron.php                  tâche planifiée : relances et archivage
+  cron.php                  tâche planifiée : copie de la base, relances et archivage
   doc.php                   téléchargement des documents du coffre-fort (session, lien client ou espace)
   programmation/            espace programmateur (page publique, lien secret)
   devis/                    page du devis, côté client (lien secret)
@@ -206,6 +207,7 @@ app/                        → devient public_html/contrat
 build.sh                    fabrique l'archive à installer
 tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans navigateur, moins d'une seconde)
 tests/affaires.mjs, devis.mjs  actions du jour et calcul des devis (sans navigateur)
+tests/base.mjs              copie horaire de la base (sans navigateur)
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)
@@ -249,7 +251,7 @@ ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
 node tests/e2e.mjs /tmp/crx/out
 # sans serveur ni navigateur : texte du contrat, calcul des devis, actions du jour
-node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs
+node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs && node tests/base.mjs
 # module Signatures (base vierge ; PDFLIB = chemin de pdf-lib.esm.js pour fabriquer les PDF de test)
 PDFLIB=…/pdf-lib.esm.js node tests/e2e-esign.mjs /tmp/crx/out
 ```

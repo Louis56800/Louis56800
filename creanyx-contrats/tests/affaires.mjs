@@ -30,7 +30,7 @@ const tests = {
         devis({ id: 'q2', status: 'accepte', closed_at: ilYa(1) }), devis({ id: 'q1', replied_at: ilYa(1), questions: [{ message: 'Et sous la pluie ?', created_at: ilYa(1) }] }), devis({ id: 'q9', status: 'accepte', contract_id: 'c2' }),
       ],
       leads: [demande(), demande({ id: 'l0', source: 'contact:general', org: '', name: 'Alix Martin', event_date: null, created_at: ilYa(3) })],
-      lastCron: null,
+      lastCron: null, copieErreur: 'disque plein',
     }, [{ key: 'envois:x', t: 'Écrire à 118 contacts', d: 'Parcs de loisirs.', b: ['Voir', '#/commercial/semaine'], jours: 7 }]);
     assert.deepEqual(vue(l), [
       'Contrat à faire signer : Mairie de Testville | 2 400 € | Les Lanternes du Test, 31 décembre 2026. Représentation dans 5 jours, contrat non signé.',
@@ -43,6 +43,7 @@ const tests = {
       'Rappeler la Mairie de Testville | 2 400 € | Devis envoyé il y a 12 jours, jamais ouvert. 06 39 98 00 01',
       'Relance automatique demain : Mairie de Testville | 2 400 € | Votre client vous a déjà répondu ? Dites-le ici : le message ne partira pas.',
       'Tâche automatique arrêtée | La tâche automatique de l\'hébergement ne tourne pas : marchés publics, registres et adresses ne se mettent plus à jour seuls.',
+      'Copie de sécurité impossible | La base n\'a pas été copiée cette heure-ci (disque plein). En attendant, exportez vos données dans Réglages, Sauvegarde.',
       'Écrire à 118 contacts | Parcs de loisirs.',
     ]);
     assert.equal(new Set(l.map((c) => c.key)).size, l.length, 'chaque carte se reporte seule'); l.forEach((c) => assert.match(c.key, /^[\w:.-]{2,80}$/, `clé acceptée par le serveur : ${c.key}`));
