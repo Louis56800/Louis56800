@@ -29,6 +29,7 @@ for (const [avant, apres] of [
   ["<script>a ? 'b' : c</script><textarea>d'ici !</textarea>", "<script>a ? 'b' : c</script><textarea>d'ici !</textarea>"],
   ['Sous 48 heures, 06 39 98 00 00', 'Sous 48\u00a0heures, 06\u00a039\u00a098\u00a000\u00a000'],
   ['2 × 45 min ou 3 × 30 min', '2\u00a0×\u00a045\u00a0min ou 3\u00a0×\u00a030\u00a0min'],
+  ['Préparer son 14 juillet, le 5 août 2027', 'Préparer son 14\u00a0juillet, le 5\u00a0août 2027'],
   ['<h2>Le rendez-vous</h2><p class="small">Tir F4-T2, L2 PLATESV-D-2024-000000</p>', '<h2>Le <span class="nb">rendez-vous</span></h2><p class="small">Tir <span class="nb">F4-T2</span>, L2 <span class="nb">PLATESV-D-2024-000000</span></p>'],
   ['<p>post-apocalyptique</p><summary>Peut-on venir</summary><a class="btn">Prendre rendez-vous</a>', '<p>post-apocalyptique</p><summary>Peut-on venir</summary><a class="btn">Prendre rendez-vous</a>'],
 ]) assert.equal(typo(avant), apres);

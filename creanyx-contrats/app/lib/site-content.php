@@ -305,7 +305,7 @@ function site_default_pages(): array {
             'description' => 'Plus de {{nbCostumes}} costumes historiques et fantastiques à louer pour le théâtre, le cinéma et l\'événementiel, {{costumesPrix}} le week-end. Tarifs semaine, mois et associations.',
             'blocks' => [
                 ['type' => 'hero', 'title' => 'Louez l\'histoire, vivez la scène', 'text' => 'Plus de {{nbCostumes}} costumes cousus main, du Moyen Âge au fantastique, prêts pour votre spectacle ou votre fête.', 'image' => '/assets/img/photos/atelier-robe-dentelle.jpg', 'buttons' => [site_btn('Réserver', '#demande'), site_btn('Voir les tarifs', '#formules', true)]],
-                ['type' => 'pricing', 'title' => 'Des formules pour chaque projet', 'items' => [
+                ['type' => 'pricing', 'title' => 'Une formule par projet', 'items' => [
                     ['title' => 'Le week-end', 'price' => '{{costumesPrix}}', 'text' => "Par costume complet.\n- idéal pour une fête, un festival, une soirée\n- livraison en sus"],
                     ['title' => 'Semaine et mois', 'price' => 'Sur devis', 'text' => "Pour les longues productions : théâtre, tournage, saison.\n- tarif dégressif selon le volume\n- conseil et ajustements compris"],
                     ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- 20 % de réduction sur présentation des statuts"],

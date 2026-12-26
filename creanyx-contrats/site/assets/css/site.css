@@ -367,6 +367,7 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
 @media (min-width: 600px) {
   .grille, .grid-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fields, .grid2, .filter-row, .gear-grid, .plan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .avec-photo { grid-row: span 3; } /* trois articles sans photo tiennent à côté d'un article illustré */
   .fields { align-items: end; } /* une étiquette sur deux lignes ne décale plus les champs d'une même rangée */
   .btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--f8) var(--f21); }
   .hero .btns { gap: var(--f8) var(--f21); }

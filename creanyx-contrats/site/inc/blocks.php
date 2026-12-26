@@ -192,7 +192,7 @@ function block_gear(array $b): string {
     foreach ($items as $k => $o) {
         $x = $o['extra']; $img = site_offer_images($o)[0] ?? null;
         $specs = array_filter(array_map('trim', explode("\n", (string)($x['caracteristiques'] ?? ''))));
-        $h .= '<article class="gear-card" id="' . e($o['slug']) . '" data-fam="' . e($x['famille'] ?? 'son') . '">'
+        $h .= '<article class="gear-card' . ($img ? ' avec-photo' : '') . '" id="' . e($o['slug']) . '" data-fam="' . e($x['famille'] ?? 'son') . '">'
             . ($img ? '<div class="gear-img">' . img_tag($img, $o['title'], '', $k > 2) . '</div>' : '')
             . '<p class="gear-fam">' . e(SITE_GEAR_FAMILIES[$x['famille'] ?? 'son'] ?? 'Son') . '</p><h3>' . e($o['title']) . '</h3>'
             . (!empty($x['accroche']) ? '<p>' . e($x['accroche']) . '</p>' : '')

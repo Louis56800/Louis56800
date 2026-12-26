@@ -82,7 +82,7 @@ function typo_fr(string $html): string {
         $t = preg_replace('/« ?/u', "«\u{A0}", $t);
         // « rendez-vous », « F4-T2 », numéro de licence : seulement au début d'un bloc de texte, un <span> couperait en deux un bouton ou une question
         if ($bloc) $t = preg_replace_callback('/[\pL\pN’]+(?:-[\pL\pN’]+)+/u', fn($c) => mb_strlen($c[0]) < 15 || preg_match('/\d/', $c[0]) ? "<span class=\"nb\">$c[0]</span>" : $c[0], $t);
-        return preg_replace('/(?<=[\d×]) (?=[\d×]|(?:h|heures?|jours?|min|km|m|cm)\b)/u', "\u{A0}", $t);
+        return preg_replace('/(?<=[\d×]) (?=[\d×]|(?:h|heures?|jours?|min|km|m|cm|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b)/u', "\u{A0}", $t);
     }, $html) ?? $html;
 }
 
