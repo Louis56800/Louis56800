@@ -316,16 +316,15 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
       <li><a href="mailto:<?= e($c['email']) ?>"><?= icon('mail', 21) ?> <?= e($c['email']) ?></a></li>
       <?php if ($S['googleAvis']): ?><li><a href="<?= e($S['googleAvis']) ?>" rel="noopener" target="_blank"><?= icon('etoile', 21) ?> Laisser un avis Google</a></li><?php endif; ?>
 
+      <?php if ($social): ?><li class="social"><?= $social ?></li><?php endif; ?>
+
     </ul>
     <ul class="f-liens"><li><a href="/zones-intervention/">Départements</a></li><li><a href="/references/">Références</a></li><li><a href="/guides/">Nos guides</a></li><li><a href="/a-propos/">À propos</a></li><li><a href="/contact/">Contact</a></li><li><a href="/ma-selection/">Ma sélection</a></li></ul>
-    <?php if ($social): ?><div class="social"><?= $social ?></div><?php endif; ?>
-
   </div>
   <div class="f-bas">
-    <p>© <?= date('Y') ?> CREANYX</p><a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/conditions-location/">Conditions de location</a><a href="/plan-du-site/">Plan du site</a>
-    <p>Ce site ne dépose aucun cookie.</p>
+    <a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/conditions-location/">Conditions de location</a><a href="/plan-du-site/">Plan du site</a>
 <?php $credits = []; foreach (SITE_PHOTO_CREDITS as $k => [$who, $url, $lic]) if (str_contains($body, "/photos/$k")) $credits[] = '<a href="' . e($url) . '" rel="noopener">' . e($who) . '</a> (' . $lic . ', Wikimedia Commons)';
-    if ($credits): ?><p class="credits">Photos d'illustration : <?= implode(', ', $credits) ?>.</p><?php endif; ?>
+?>    <p>© <?= date('Y') ?> CREANYX. Ce site ne dépose aucun cookie.<?php if ($credits): ?> Photos d'illustration : <?= implode(', ', $credits) ?>.<?php endif; ?></p>
 
   </div>
 </div></footer>

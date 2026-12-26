@@ -288,7 +288,10 @@ step('bouton de l\'en-tête par métier');
       if (r.eclate.length) errs.push(`${ou} : mot composé isolé dans une ligne flexible : ${r.eclate}`);
     }
   }
-  await m.close(); step('champs de 16 px et en-tête à 320 px');
+  await m.setViewportSize({ width: 390, height: 664 }); await m.goto(B);
+  const pied = await m.evaluate(() => [document.querySelector('.site-footer').offsetHeight, [...document.querySelectorAll('.site-footer :is(li, .f-bas) > a')].filter((a) => a.offsetHeight < 44).map((a) => a.textContent.trim())]);
+  if (pied[0] > 800 || pied[1].length) errs.push(`pied de page sur téléphone : ${pied[0]} px, liens de moins de 44 px : ${pied[1]}`);
+  await m.close(); step('champs de 16 px, en-tête à 320 px, pied de page court');
 }
 // photo de partage : une vraie photo sur toutes les pages, assez légère pour WhatsApp (600 Ko)
 {
