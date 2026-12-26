@@ -169,6 +169,14 @@ Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est 
 
 **Retour arrière (moins de 5 minutes)** : supprimer les fichiers du nouveau site dans `public_html` (sauf `contrat`), puis remettre ceux de `ancien-wordpress` à leur place. L'outil et ses données ne bougent pas. En dernier recours : restaurer la sauvegarde de l'étape 3.1.
 
+**Mettre à jour le site public** : `build.sh` range l'affichage dans `inc/<version>/` et `assets/<version>/`. Le serveur garde chaque fichier PHP 60 s en mémoire : attendre 65 s et ouvrir une page entre chaque étape.
+1. Les deux dossiers de la version, les nouvelles images et polices, puis `contrat/lib/site.php`. Rien ne change encore à l'écran.
+2. `contrat/lib/db.php` : la base se met à jour à la première visite.
+3. `index.php` : le site bascule.
+4. `contrat/lib/site-content.php`, puis le reste de `contrat/`.
+
+Pour revenir en arrière : remettre l'ancien `index.php`, puis l'ancien `site-content.php`. Ne supprimer un ancien dossier de version qu'une fois la nouvelle jugée bonne.
+
 **Après la bascule** : pendant la première semaine, regarder chaque jour **Site → Statistiques** (pages vues, étapes du créateur de devis, demandes) et les e-mails de demande. Une page en erreur affiche un message sobre ; le détail est noté dans le journal d'erreurs PHP de l'hébergement.
 
 ## Structure

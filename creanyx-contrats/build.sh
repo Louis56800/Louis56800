@@ -28,6 +28,14 @@ printf "<?php\nreturn '%s';\n" "$VER" > "$OUT/contrat/lib/version.php"
 mkdir -p "$OUT/www"
 cp -r site/. "$OUT/www/"
 rm -f "$OUT/www/config.php"
+# Affichage rangé par version : index.php est le seul fichier qui fait basculer le site, ou revenir à la version d'avant.
+# Sans cela, le serveur mélange anciens et nouveaux fichiers pendant l'envoi (cache PHP de 60 s) et des pages tombent en erreur.
+mkdir "$OUT/www/inc/$VER" "$OUT/www/assets/$VER"
+mv "$OUT"/www/inc/*.php "$OUT/www/inc/$VER/"
+mv "$OUT"/www/assets/css/* "$OUT"/www/assets/js/* "$OUT/www/assets/$VER/"
+rmdir "$OUT/www/assets/css" "$OUT/www/assets/js"
+sed -i "s#'/inc/#'/inc/$VER/#" "$OUT/www/index.php"
+sed -i -E "s#asset\('(css|js)/#asset('$VER/#g" "$OUT/www/inc/$VER/"*.php
 # Version installée, lisible sur /version.txt : permet de vérifier qu'une mise à jour est bien en place.
 echo "$(date +%Y-%m-%d) $(git rev-parse --short HEAD 2>/dev/null || echo inconnu)" > "$OUT/www/version.txt"
 cp -r "$OUT/contrat" "$OUT/www/contrat"

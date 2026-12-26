@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-const SITE_PHOTOS = __DIR__ . '/../assets/img/photos';
+const SITE_PHOTOS = SITE_DIR . '/assets/img/photos';
 /** Photos livrées avec le site : cadrage et couleur d'affiche choisis à la main (sinon photo centrée, couleur calculée). */
 const SITE_PHOTO_LOOK = ['atelier-corset-brode' => ['', '#5b2a3a'], 'atelier-tabard-medieval' => ['50% 40%', '#6d4a14'], 'graal-nef' => ['60% 60%', '#8a4f12'], 'feu-lugano' => ['50% 40%', '#7a2030']];
 
