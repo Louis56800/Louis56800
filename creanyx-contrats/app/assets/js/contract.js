@@ -88,8 +88,9 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     prix: { montant: '', delai: '30j' },
     vhr: { transport: 'inclus', repas: 'inclus', hebergement: 'na', precisions: '' },
     annulation: { j1: 30, pct1: 50, j2: 15, pct2: 100 },
-    // si les autorités interdisent la date : type 'report' (date) ou 'spectacle' (spectacle, prix) ; partie + part = ce qui est visé et sa part du prix, vides pour tout
-    planB: { type: '', date: '', spectacle: '', prix: '', partie: '', part: '' },
+    // si les autorités interdisent la date : type 'report' (date) ou 'forfait' (pct du prix dû) ; partie + part = ce qui est visé et sa part du prix, vides pour tout
+    // 'spectacle' (spectacle, prix) n'est plus proposé depuis le 26/12/2026 : il reste lu pour ne pas changer un contrat déjà fait
+    planB: { type: '', date: '', pct: '', partie: '', part: '' },
     captation: 'communication',
     clausesParticulieres: '',
     signataires: [], // signataires supplémentaires : { nom, qualite, email, partie: 'organisateur' | 'tiers', organisme, adresse, siret, role }
@@ -159,10 +160,11 @@ export function validate(d) {
     // shortcut: une seule date par contrat, à revoir si un contrat à plusieurs dates en a besoin
     if (c.dates.length > 1) ko('une seule date par contrat. Faites un contrat par date.');
     if (b.type === 'report' && !(parseISO(b.date) > c.last)) ko('date de report manquante, ou pas après la représentation.');
-    if (b.type === 'spectacle' && !(b.spectacle.trim() && Number(b.prix) > 0)) ko('spectacle de remplacement ou prix manquant.');
+    if (b.type === 'forfait' && !(Number(b.pct) > 0 && Number(b.pct) <= 100)) ko('indiquez le pourcentage à payer, de 1 à 100.');
+    if (b.type === 'spectacle' && !(b.spectacle?.trim() && Number(b.prix) > 0)) ko('spectacle de remplacement ou prix manquant.');
     if (Boolean(b.partie.trim()) !== part > 0 || part > Number(d.prix.montant)) ko('indiquez la partie visée et sa part du prix, ou laissez les deux champs vides.');
   } else if (/artifice|pyro|feux?\b|flamme|embrasement/i.test(`${d.presta.titre} ${d.presta.genre} ${d.presta.description}`)) {
-    warnings.push("Feu ou flammes : aucune solution prévue en cas d'interdiction par les autorités (rubrique 6).");
+    warnings.push("Feu ou flammes : en cas d'interdiction par les autorités, le client ne vous doit rien. Prévoyez un report ou un forfait (rubrique 6).");
   }
   (d.signataires || []).forEach((x, i) => {
     if (!(x.nom || '').trim()) errors.push(`Signataire supplémentaire n° ${i + 2} : nom manquant.`);
@@ -195,20 +197,32 @@ function clauseInterdiction(d) {
   if (!b.type) return [];
   const partie = b.partie.trim(), sapart = `la part du prix correspondante, soit ${euros(Number(b.part) || 0)}`;
   const prix = Number(b.prix) || 0, date = parseISO(b.date);
+  const interdite = `Le présent article s'applique si une décision des autorités (arrêté préfectoral ou municipal, refus d'autorisation) interdit ${partie || leSpectacle(d)} à la date prévue, quel qu'en soit le motif, notamment le risque d'incendie ou la sécheresse. Il ne s'applique pas si cette décision résulte de la faute de l'une des parties. La partie qui en a connaissance la transmet à l'autre par écrit, sans délai.`;
+  const reste = partie && `Le reste ${duSpectacle(d)} a lieu à la date prévue.`;
+  if (b.type === 'forfait') return [
+    interdite,
+    `Par dérogation à l'article « Force majeure », la prestation interdite est annulée et L'ORGANISATEUR verse à CREANYX ${b.pct || 0} % ${partie ? 'de la part du prix correspondante' : 'du prix de cession'}, soit ${euros(forfaitInterdiction(d))}, à titre de forfait pour les frais déjà engagés (préparation, démarches, artistes et matériel réservés). Aucune autre indemnité n'est due de part ni d'autre.`,
+    reste,
+  ].filter(Boolean);
   return [
-    `Le présent article s'applique si une décision des autorités (arrêté préfectoral ou municipal, refus d'autorisation) interdit ${partie || leSpectacle(d)} à la date prévue, quel qu'en soit le motif, notamment le risque d'incendie ou la sécheresse. Il ne s'applique pas si cette décision résulte de la faute de l'une des parties. La partie qui en a connaissance la transmet à l'autre par écrit, sans délai.`,
+    interdite,
     `Par dérogation aux articles « Modification, annulation et report » et « Force majeure », le contrat n'est alors ni suspendu ni résilié. La solution suivante s'applique d'elle-même, sans indemnité de part ni d'autre et sans qu'un avenant soit nécessaire.`,
     b.type === 'report'
       ? `La prestation interdite est reportée au ${date ? dateLongue(date) : '[date de report]'}, au même lieu, aux mêmes conditions et au même prix. Les délais d'annulation et de paiement courent à partir de cette nouvelle date${partie ? ` pour ${sapart}` : ''}.`
-      : `La prestation interdite est remplacée, à la même date et au même lieu, par « ${b.spectacle.trim() || '[spectacle de remplacement]'} », au prix forfaitaire de ${euros(prix)} (${eurosEnLettres(prix)}). Ce prix se substitue ${partie ? `à ${sapart}` : 'au prix de cession'}.`,
-    partie && `Le reste ${duSpectacle(d)} a lieu à la date prévue.`,
+      : `La prestation interdite est remplacée, à la même date et au même lieu, par « ${b.spectacle?.trim() || '[spectacle de remplacement]'} », au prix forfaitaire de ${euros(prix)} (${eurosEnLettres(prix)}). Ce prix se substitue ${partie ? `à ${sapart}` : 'au prix de cession'}.`,
+    reste,
     `Si cette solution est elle aussi interdite, l'article « Force majeure » s'applique.`,
     d.org.type === 'public' && `Le présent article est une clause de réexamen au sens de l'article R. 2194-1 du Code de la commande publique.`,
   ].filter(Boolean);
 }
+/** Forfait dû par l'organisateur : pourcentage de la part du prix visée, ou de tout le prix. */
+const forfaitInterdiction = ({ planB: b, prix }) => (Number(b.partie.trim() ? b.part : prix.montant) || 0) * (Number(b.pct) || 0) / 100;
 /** La même solution en une ligne, pour le récapitulatif. */
-function resumeInterdiction({ type, date, spectacle, prix, partie }) {
-  const quoi = type === 'report' ? `report au ${date ? dateCourte(parseISO(date)) : '—'}` : `« ${spectacle || '—'} » à la place, ${euros(Number(prix) || 0)}`;
+function resumeInterdiction(d) {
+  const { type, date, spectacle, prix, partie, pct } = d.planB;
+  const quoi = type === 'report' ? `report au ${date ? dateCourte(parseISO(date)) : '—'}`
+    : type === 'forfait' ? `annulation, ${pct || 0} % ${partie.trim() ? 'de sa part du prix' : 'du prix'} dus, soit ${euros(forfaitInterdiction(d))}`
+      : `« ${spectacle || '—'} » à la place, ${euros(Number(prix) || 0)}`;
   return capitalize(partie.trim() ? `${partie.trim()} : ${quoi}` : quoi);
 }
 
@@ -280,7 +294,7 @@ export function buildContract(d, s, meta = {}) {
     ['Repas', VHR[d.vhr.repas]],
     ['Hébergement', VHR[d.vhr.hebergement]],
   ];
-  if (d.planB?.type) recap.push(["En cas d'interdiction", resumeInterdiction(d.planB)]);
+  if (d.planB?.type) recap.push(["En cas d'interdiction", resumeInterdiction(d)]);
 
   const intro = [
     { h: 'Il est exposé ce qui suit :' },

@@ -256,7 +256,7 @@ function buildCSV(D, year, onlySigned) {
 
 // ------------------------------------------------------------ éditeur
 
-const PLAN_B_OPTS = { '': 'Rien de prévu (force majeure)', report: 'Report à une autre date', spectacle: 'Autre spectacle, même date' };
+const PLAN_B_OPTS = { '': 'Rien de prévu : le client ne doit rien', report: 'Report à une autre date, au même prix', forfait: 'Annulation : le client paie une part' };
 
 async function viewEditor(id) {
   let contract = await store.getContract(id);
@@ -391,15 +391,13 @@ async function viewEditor(id) {
               ${field('annulation.j2', 'À moins de (jours avant)', { type: 'number', attrs: 'min="0" inputmode="numeric"' })}
               ${field('annulation.pct2', 'Indemnité de (%)', { type: 'number', attrs: 'min="0" max="100" inputmode="numeric"' })}
               <div class="full computed" id="computedCancel"></div>
-              ${select('planB.type', 'Si le préfet ou le maire interdit la représentation (sécheresse, risque d\'incendie…)', PLAN_B_OPTS, { full: true })}
+              ${select('planB.type', 'Si le préfet ou le maire interdit la représentation (sécheresse, risque d\'incendie…)', d.planB.type === 'spectacle' ? { ...PLAN_B_OPTS, spectacle: 'Autre spectacle (choix retiré)' } : PLAN_B_OPTS, { full: true })}
               <div class="full" data-planb="report">${field('planB.date', 'Date de report', { type: 'date', hint: 'même lieu, même prix' })}</div>
-              <div class="full grid" data-planb="spectacle">
-                ${field('planB.spectacle', 'Spectacle de remplacement', { attrs: 'list="planbList"' })}
-                ${field('planB.prix', 'Son prix (€)', { type: 'number', attrs: 'min="0" step="0.01" inputmode="decimal"' })}
-                <datalist id="planbList">${siteOffers.map((o) => `<option value="${esc(o.title)}">`).join('')}</datalist>
-                <p class="note full">Réservez ce spectacle auprès des artistes avant d'envoyer le contrat : il doit pouvoir jouer ce jour-là.</p>
+              <div class="full" data-planb="forfait">
+                ${field('planB.pct', 'Part du prix à payer (%)', { type: 'number', attrs: 'min="1" max="100" inputmode="numeric"' })}
+                <p class="note">Pour vos frais déjà engagés. Avec une commune, restez proche de vos frais réels.</p>
               </div>
-              <div class="full grid" data-planb="report spectacle">
+              <div class="full grid" data-planb="report forfait">
                 ${field('planB.partie', 'Partie visée', { hint: 'vide : tout le spectacle', ph: 'le feu d\'artifice' })}
                 ${field('planB.part', 'Sa part du prix (€)', { type: 'number', attrs: 'min="0" step="0.01" inputmode="decimal"' })}
               </div>

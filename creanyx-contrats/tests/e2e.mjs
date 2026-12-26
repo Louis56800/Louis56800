@@ -290,8 +290,11 @@ step('contrat saisi, échéance calculée');
 // solution prévue si les autorités interdisent la date : champs affichés selon le choix, clause dans l'aperçu
 await page.locator('summary:has-text("Annulation et interdiction")').click();
 if (await page.isVisible('[data-path="planB.date"]') || await page.isVisible('[data-path="planB.partie"]')) throw new Error('champs du plan B affichés sans choix');
-await page.selectOption('[data-path="planB.type"]', 'spectacle');
-if (!(await page.isVisible('[data-path="planB.prix"]')) || await page.isVisible('[data-path="planB.date"]')) throw new Error('champs du spectacle de remplacement');
+await page.selectOption('[data-path="planB.type"]', 'forfait');
+if (await page.isVisible('[data-path="planB.date"]')) throw new Error('date de report affichée pour un forfait');
+await page.fill('[data-path="planB.pct"]', '50');
+await page.waitForFunction(() => /verse à CREANYX 50 % du prix de cession/.test(document.querySelector('#preview').textContent));
+await page.locator('details:has(#computedCancel)').screenshot({ path: `${OUT}/1c-forfait.png` });
 await page.selectOption('[data-path="planB.type"]', 'report');
 await page.fill('[data-path="planB.date"]', '2027-01-21');
 await page.fill('[data-path="planB.partie"]', 'le conte en plein air');

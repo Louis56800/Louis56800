@@ -24,7 +24,8 @@ const clause = (d) => {
 const erreurs = (planB, plus) => validate(contrat(planB, plus)).errors.filter((x) => x.includes('interdiction'));
 
 const REPORT = { type: 'report', date: '2027-12-18' };
-const SPECTACLE = { type: 'spectacle', spectacle: 'Les Pirates', prix: 1800 };
+const FORFAIT = { type: 'forfait', pct: 50 };
+const SPECTACLE = { type: 'spectacle', spectacle: 'Les Pirates', prix: 1800 }; // n'est plus proposé, encore lu
 const FEU = { partie: 'le feu d\'artifice', part: 4000 };
 
 const tests = {
@@ -54,22 +55,33 @@ const tests = {
     const d = contrat(REPORT); d.org.type = 'entreprise';
     assert.doesNotMatch(clause(d).texte, /commande publique/);
   },
-  'spectacle de remplacement : même date, nouveau prix'() {
+  'forfait : une part du prix reste due, sans parler de réexamen ni d\'absence d\'indemnité'() {
+    const { texte } = clause(contrat(FORFAIT));
+    assert.match(texte, /Par dérogation à l'article « Force majeure », la prestation interdite est annulée et L'ORGANISATEUR verse à CREANYX 50 % du prix de cession, soit 3 000,00 €/);
+    assert.match(texte, /frais déjà engagés \(.*\)\. Aucune autre indemnité n'est due/);
+    assert.doesNotMatch(texte, /sans indemnité|2194-1|elle aussi interdite|Le reste/);
+    assert.ok(build(contrat(FORFAIT)).recap.some(([k, v]) => k === 'En cas d\'interdiction' && plat(v) === 'Annulation, 50 % du prix dus, soit 3 000,00 €'));
+  },
+  'ancien contrat avec un spectacle de remplacement : son texte ne change pas'() {
     const { texte } = clause(contrat(SPECTACLE));
     assert.match(texte, /remplacée, à la même date et au même lieu, par « Les Pirates », au prix forfaitaire de 1 800,00 €/);
     assert.match(texte, /se substitue au prix de cession/);
+    assert.match(texte, /sans indemnité de part ni d'autre/);
   },
   'seul le feu est visé : le reste joue, seule sa part du prix change'() {
     const t = clause(contrat({ ...REPORT, ...FEU })).texte, u = clause(contrat({ ...SPECTACLE, ...FEU })).texte;
     assert.match(t, /interdit le feu d'artifice à la date prévue/);
     assert.match(t, /cette nouvelle date pour la part du prix correspondante, soit 4 000,00 €/);
     assert.match(u, /se substitue à la part du prix correspondante, soit 4 000,00 €/);
-    for (const x of [t, u]) assert.match(x, /Le reste du spectacle a lieu à la date prévue/);
+    const v = clause(contrat({ ...FORFAIT, ...FEU })).texte;
+    assert.match(v, /50 % de la part du prix correspondante, soit 2 000,00 €/);
+    for (const x of [t, u, v]) assert.match(x, /Le reste du spectacle a lieu à la date prévue/);
   },
   'contrôles avant envoi : solution incomplète refusée'() {
-    for (const ok of [{}, REPORT, SPECTACLE, { ...REPORT, ...FEU }]) assert.deepEqual(erreurs(ok), []);
+    for (const ok of [{}, REPORT, FORFAIT, SPECTACLE, { ...REPORT, ...FEU }, { ...FORFAIT, ...FEU }]) assert.deepEqual(erreurs(ok), []);
     for (const ko of [
       { type: 'report' }, { type: 'report', date: '2027-07-14' }, { type: 'spectacle', spectacle: 'Les Pirates' }, { type: 'spectacle', prix: 1800 },
+      { type: 'forfait' }, { ...FORFAIT, pct: 0 }, { ...FORFAIT, pct: 101 },
       { ...REPORT, partie: 'le feu' }, { ...REPORT, part: 4000 }, { ...REPORT, partie: 'le feu', part: 6001 },
     ]) assert.equal(erreurs(ko).length, 1, JSON.stringify(ko));
     const deux = contrat(REPORT); deux.repr.dates = ['2027-07-13', '2027-07-14'];
