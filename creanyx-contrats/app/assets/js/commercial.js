@@ -3,7 +3,7 @@
 
 import { api } from './store.js?v=dev';
 import { esc, euros, dateCourte, dateFr, capitalize, parseISO, todayISO, MOIS } from './util.js?v=dev';
-import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
+import { toast, modal, confirmBox, copyText, occupe } from './ui.js?v=dev';
 
 const app = () => document.getElementById('app');
 const DAY = 864e5;
@@ -704,7 +704,7 @@ function showcaseDialog(s, offers, done) {
 const LEAD_SRC = { espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
 const STRUCT = { commune: 'Commune ou collectivité', association: 'Association', entreprise: 'Entreprise ou CSE', particulier: 'Particulier', autre: 'Autre' };
 const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
-function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
+export function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
 function leadDetails(l) {
   const p = leadPayload(l), e = p.estimation;
   const bits = [];
@@ -718,6 +718,13 @@ function leadDetails(l) {
   if (p.video) extra.push(`<a href="${esc(p.video)}" target="_blank" rel="noopener">Vidéo</a>`);
   if (extra.length) bits.push(extra.join(' · '));
   return bits.length ? `<div class="lead-est">${bits.join('<br>')}</div>` : '';
+}
+/** Contact, date, lieu, contenu et message d'une demande reçue. */
+export function leadInfos(l) {
+  return `<p class="note">${esc(l.name)}${l.email ? ` · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}${l.phone ? ` · <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}
+    ${l.event_date ? `<br>Date souhaitée : ${esc(/^\d{4}-\d\d-\d\d$/.test(l.event_date) ? dateFr(new Date(l.event_date + 'T12:00'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
+    ${leadPayload(l).structure === 'particulier' ? '<div class="alert warn">Demande d\'un particulier : le site indique que vous ne travaillez qu\'avec des professionnels, des collectivités et des associations. Pour un particulier, il faudrait d\'abord un médiateur de la consommation.</div>' : ''}
+    ${leadDetails(l)}${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}`;
 }
 /** Contrat pré-rempli depuis une demande du créateur de devis : dates, représentations, VHR, prix estimé. */
 function leadPatch(l) {
@@ -742,15 +749,20 @@ function leadPatch(l) {
   };
 }
 
+/** Demande reçue → client, spectacle, lieu et dates d'un contrat ou d'un devis. */
+export function leadOpts(l, offers) {
+  const patch = leadPatch(l);
+  return { org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: offers.find((o) => o.id === l.offer_id) || null, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch };
+}
+
 async function tabLeads(box, ctx) {
   const L = await api('leads_list');
   box.innerHTML = `<p class="note">Demandes reçues par le site (créateur de devis, formulaires) et par vos espaces programmateurs. Vous êtes aussi prévenu par e-mail.</p>
     ${L.length ? L.map((l) => `<div class="card ${l.handled ? 'muted' : ''}"><div class="card-body" style="padding-top:12px">
       <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="badge ${l.source === 'devis' ? 'signe' : 'envoye'}">${esc(LEAD_SRC[l.source] || l.source || 'Espace programmateur')}</span>${l.campaign ? `<span class="badge">campagne ${esc(l.campaign)}</span>` : ''}<span class="note">${fmtDT(l.created_at)}</span></div>
-      <p class="note">${esc(l.name)}${l.email ? ` · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}${l.phone ? ` · <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}
-        ${l.event_date ? `<br>Date souhaitée : ${esc(/^\d{4}-\d\d-\d\d$/.test(l.event_date) ? dateFr(new Date(l.event_date + 'T12:00'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : l.event_date)}` : ''}${l.place ? ` · Lieu : ${esc(l.place)}` : ''}${l.showcase_title ? `<br>Depuis l'espace « ${esc(l.showcase_title)} »` : ''}</p>
-      ${leadDetails(l)}${l.message ? `<p style="white-space:pre-wrap">${esc(l.message)}</p>` : ''}
-      <div class="row">${String(l.source || '').startsWith('contact') && !l.offer_id ? `<a class="btn small primary" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Votre message à CREANYX')}">Répondre</a>` : `<button class="btn small primary" data-contract="${esc(l.id)}">Créer le contrat</button>`}
+      ${leadInfos(l)}
+      <div class="row">${String(l.source || '').startsWith('contact') && !l.offer_id ? `<a class="btn small primary" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Votre message à CREANYX')}">Répondre</a>` : `<button class="btn small" data-contract="${esc(l.id)}">Créer le contrat</button>`}
+        <button class="btn small gold" data-devis="${esc(l.id)}">Faire le devis</button>
         <label class="check"><input type="checkbox" data-done="${esc(l.id)}" ${l.handled ? 'checked' : ''}> Traitée</label>
         <span class="spacer"></span><button class="btn small danger" data-del="${esc(l.id)}">Supprimer</button></div>
     </div></div>`).join('') : '<div class="empty">Aucune demande pour l\'instant.</div>'}`;
@@ -761,11 +773,10 @@ async function tabLeads(box, ctx) {
   }));
   box.querySelectorAll('[data-contract]').forEach((b) => b.addEventListener('click', async () => {
     const l = L.find((x) => x.id === b.dataset.contract);
-    const O = l.offer_id ? (await api('offers_list')).offers.find((o) => o.id === l.offer_id) : null;
-    const patch = leadPatch(l);
-    await ctx.createContractFrom({ org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: O, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch });
+    await ctx.createContractFrom(leadOpts(l, (await api('offers_list')).offers));
     await api('lead_handled', { id: l.id, handled: true });
   }));
+  box.querySelectorAll('[data-devis]').forEach((b) => b.addEventListener('click', () => occupe(b, () => ctx.nouveauDevis(L.find((x) => x.id === b.dataset.devis)))));
 }
 
 // ------------------------------------------------------------ prestations importées du site

@@ -281,7 +281,7 @@ function run_reminders(bool $force = false): array {
     $done = ['sent' => 0, 'failed' => 0];
     if (!$force && (!heure_envoi() || (meta_get('last_reminder_run') && strtotime(meta_get('last_reminder_run')) > time() - 3000))) return $done + ['skipped' => true];
     meta_set('last_reminder_run', now());
-    if (!$cfg['actif'] || $cfg['max'] < 1 || !public_base()) return $done;
+    if (!$cfg['actif'] || !public_base()) return $done;
     $db = db();
     $rows = $db->query("SELECT s.*, r.snapshot, r.contract_id, r.expires_at, r.id AS rid FROM signers s JOIN sign_requests r ON r.id = s.request_id
         WHERE r.status = 'en_attente' AND s.status = 'en_attente' AND s.emailed_at IS NOT NULL AND s.reminders < " . (int)$cfg['max'])->fetchAll();

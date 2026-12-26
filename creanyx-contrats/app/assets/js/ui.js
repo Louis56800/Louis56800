@@ -38,6 +38,13 @@ export function confirmBox(message, okLabel = 'Confirmer') {
   });
 }
 
+/** Bouton désactivé pendant une action : un double clic n'agit qu'une fois. Une erreur s'affiche. */
+export async function occupe(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { toast(e.message); }
+  btn.disabled = false;
+}
+
 /** Copie dans le presse-papiers, avec repli pour les navigateurs anciens. */
 export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); } catch {
@@ -64,6 +71,13 @@ export function check(path, label) {
 }
 export function section(n, title, body, open = false) {
   return `<details class="card" ${open ? 'open' : ''}><summary><span class="num">${n}</span>${esc(title)}</summary><div class="card-body">${body}</div></details>`;
+}
+
+/** Aperçu en plein écran sur téléphone (éditeurs de contrat et de devis) ; `dessine` le remet à jour. */
+export function bindPreview(app, dessine) {
+  const montre = (oui) => { app.querySelector('#previewPane').classList.toggle('open', oui); document.body.style.overflow = oui ? 'hidden' : ''; };
+  app.querySelector('#openPreview').addEventListener('click', () => { dessine(); montre(true); });
+  app.querySelector('#closePreview').addEventListener('click', () => montre(false));
 }
 
 /** Lie les champs data-path d'un formulaire à l'objet `d`. Renvoie la fonction qui remplit les champs depuis `d`. */

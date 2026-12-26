@@ -51,7 +51,9 @@ function devis_next_reminder(array $q): ?int {
     $wait = DEVIS_RELANCES[(int)$q['reminders']] ?? null;
     if ($wait === null || devis_status($q) !== 'envoye' || !$q['emailed_at'] || $q['replied_at'] || !reminder_config()['actif']) return null;
     $at = strtotime($q['last_reminder_at'] ?: $q['emailed_at']) + $wait * 86400;
-    $day = gmdate('Y-m-d', $at);
+    $d = (new DateTime("@$at"))->setTimezone(new DateTimeZone('Europe/Paris')); $h = (int)$d->format('G');
+    if (!heure_envoi($h)) $at = $d->modify($h < 8 ? '8:00' : 'tomorrow 8:00')->getTimestamp(); // due la nuit, elle part à 8 h
+    $day = $d->format('Y-m-d');
     return ($q['expires_on'] && $day > $q['expires_on']) || ($q['event_date'] && $day > $q['event_date']) ? null : $at;
 }
 
@@ -69,13 +71,15 @@ function devis_list(bool $open = false): array {
     foreach (db()->query('SELECT quote_id, message, created_at FROM quote_messages WHERE handled = 0 ORDER BY id')->fetchAll() as $m) $questions[$m['quote_id']][] = $m;
     return array_map(fn($q) => devis_admin($q, $questions[$q['id']] ?? []), db()->query("SELECT * FROM quotes $where ORDER BY updated_at DESC")->fetchAll());
 }
-/** Un devis avec son lien, ses échanges et le texte d'envoi proposé. */
+/** Un devis avec son lien, ses échanges, la demande d'origine, ce qui manque avant l'envoi et le texte proposé. */
 function devis_get(string $id): array {
     $q = devis_row($id);
     $s = db()->prepare('SELECT message, handled, created_at FROM quote_messages WHERE quote_id = ? ORDER BY id'); $s->execute([$id]); $msgs = $s->fetchAll();
     $s = db()->prepare('SELECT at, kind, to_addr, ok, error FROM email_log WHERE request_id = ? ORDER BY at DESC LIMIT 50'); $s->execute([$id]);
+    $l = db()->prepare('SELECT * FROM leads WHERE id = ?'); $l->execute([$q['lead_id']]);
     return devis_admin($q, array_values(array_filter($msgs, fn($m) => !$m['handled'])))
-        + ['url' => devis_url($q), 'messages' => $msgs, 'emails' => $s->fetchAll(), 'mail' => array_combine(['subject', 'text'], devis_texte($q, 'envoi'))];
+        + ['url' => devis_url($q), 'messages' => $msgs, 'emails' => $s->fetchAll(), 'mail' => array_combine(['subject', 'text'], devis_texte($q, 'envoi')),
+            'lead' => $l->fetch() ?: null, 'manque' => devis_manque($q), 'company' => devis_client($q)['company']];
 }
 
 // ------------------------------------------------------------------ gestion (connecté)
@@ -128,15 +132,23 @@ function devis_save(array $in): array {
     return devis_get($id);
 }
 
+/** Ce qui empêche encore l'envoi ; vide quand le devis est prêt. */
+function devis_manque(array $q): array {
+    $d = json_decode($q['data'], true); $vide = fn($v) => trim((string)$v) === '';
+    return array_keys(array_filter([
+        'Indiquez le nom du client.' => $vide($d['org']['nom'] ?? ''),
+        'Indiquez le spectacle ou la prestation.' => $vide($d['presta']['titre'] ?? ''),
+        "Chaque ligne de prix a besoin d'un libellé et d'une quantité." => (bool)array_filter($d['lignes'], fn($l) => $l['titre'] === '' || $l['qte'] <= 0),
+        'Le total doit être supérieur à zéro.' => $q['total'] <= 0,
+        'La date de validité du devis est passée ou manquante.' => !$q['expires_on'] || $q['expires_on'] < devis_today(),
+    ]));
+}
+
 /** Envoi : le lien devient actif, par e-mail (email = true) ou à transmettre soi-même. */
 function devis_send(array $in): array {
     $id = (string)($in['id'] ?? ''); $q = devis_row($id); $d = json_decode($q['data'], true); $mail = !empty($in['email']);
     if ($q['status'] !== 'brouillon') throw new RuntimeException('Ce devis est déjà parti.');
-    if (trim((string)($d['org']['nom'] ?? '')) === '') throw new RuntimeException('Indiquez le nom du client.');
-    if (trim((string)($d['presta']['titre'] ?? '')) === '') throw new RuntimeException('Indiquez le spectacle ou la prestation.');
-    foreach ($d['lignes'] as $l) if ($l['titre'] === '' || $l['qte'] <= 0) throw new RuntimeException('Chaque ligne de prix a besoin d\'un libellé et d\'une quantité.');
-    if ($q['total'] <= 0) throw new RuntimeException('Le total doit être supérieur à zéro.');
-    if (!$q['expires_on'] || $q['expires_on'] < devis_today()) throw new RuntimeException('La date de validité du devis est passée ou manquante.');
+    if ($m = devis_manque($q)) throw new RuntimeException($m[0]);
     if ($mail && !filter_var($d['org']['email'] ?? '', FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Indiquez une adresse e-mail valide pour le client.');
     public_base(true);
     $s = db()->prepare("UPDATE quotes SET status = 'envoye', sent_at = ?, emailed_at = NULL, viewed_at = NULL, views = 0, reminders = 0, last_reminder_at = NULL, replied_at = NULL, updated_at = ? WHERE id = ? AND status = 'brouillon'");
@@ -278,7 +290,7 @@ function devis_texte(array $q, string $kind): array {
     $fin = $q['expires_on'] ? date_fr($q['expires_on']) : ''; $deja = "\n\nSi vous m'avez déjà répondu, ne tenez pas compte de ce message.";
     [$subject, $body] = match ($kind) {
         'envoi' => ["Votre devis CREANYX : $titre" . ($q['event_date'] ? ', ' . date_fr($q['event_date']) : ''),
-            "Voici votre devis pour $quoi : " . devis_euros((float)$q['total']) . ($fin ? ", valable jusqu'au $fin" : '') . '.' . (trim((string)($d['paiement'] ?? '')) !== '' ? ' ' . trim($d['paiement']) : '') . "\n\n"
+            ($q['version'] > 1 ? 'Voici la nouvelle version de votre devis' : 'Voici votre devis') . " pour $quoi : " . devis_euros((float)$q['total']) . ($fin ? ", valable jusqu'au $fin" : '') . '.' . (trim((string)($d['paiement'] ?? '')) !== '' ? ' ' . trim($d['paiement']) : '') . "\n\n"
             . "Vous pouvez le lire, le télécharger en PDF et l'accepter en ligne. Une question ? Posez-la sur la même page ou répondez à ce message.\n\n{lien}"],
         'relance1' => ["Votre devis pour « $titre »",
             ($q['viewed_at'] ? "Avez-vous pu regarder le devis pour $quoi ? Si un point vous gêne (horaire, durée, budget), dites-le-moi : on peut souvent l'adapter.\n\nVous pouvez l'accepter, me poser une question ou me dire que vous ne donnez pas suite :"

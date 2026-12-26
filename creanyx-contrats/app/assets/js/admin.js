@@ -12,11 +12,12 @@ import {
   urlToDataURL, uuid,
 } from './util.js?v=dev';
 import {
-  toast, modal, confirmBox, copyText, opt, field, select, check, section, bindForm, bindDates,
+  toast, modal, confirmBox, copyText, opt, field, select, check, section, bindForm, bindDates, bindPreview,
 } from './ui.js?v=dev';
 import {
   viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, cronRetard, CRON_ALERTE, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
+import { nouveauDevis, viewDevis } from './devis-admin.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
 import { viewSite } from './site-admin.js?v=dev';
 
@@ -66,8 +67,8 @@ async function createContract(test = false) {
   window.location.hash = `#/c/${c.id}`;
 }
 
-/** Nouveau contrat pré-rempli (demande reçue d'un espace programmateur). */
-async function createContractFrom({ org = {}, offer = null, lieu = '', note = '', patch = null }) {
+/** Données d'un contrat ou d'un devis, pré-remplies depuis un client, un spectacle, un lieu. */
+function contractData({ org = {}, offer = null, lieu = '', note = '', patch = null }) {
   const data = newContractData(settings);
   Object.assign(data.org, Object.fromEntries(Object.entries(org).filter(([, v]) => v)));
   data.org.segment = guessSegment(data.org.nom);
@@ -83,10 +84,26 @@ async function createContractFrom({ org = {}, offer = null, lieu = '', note = ''
   if (lieu) data.repr.lieuNom = lieu;
   if (note) data.repr.horaires = `Date souhaitée par le client : ${note}`;
   if (patch) patch(data); // demande du site : dates, VHR, prix estimé…
-  const c = await store.saveContract({ ref: await nextRef(false), status: 'brouillon', version: 1, is_test: false, data });
+  return data;
+}
+
+/** Nouveau contrat pré-rempli (demande reçue, devis accepté). `avant` : ce qui reste à faire avant de l'ouvrir. */
+async function createContractFrom({ avant = null, ...x }) {
+  const c = await store.saveContract({ ref: await nextRef(false), status: 'brouillon', version: 1, is_test: false, data: contractData(x) });
+  await avant?.(c);
   window.location.hash = `#/c/${c.id}`;
 }
-const commercialCtx = () => ({ settings, computeDates, createContractFrom });
+
+/** Clients des contrats passés, le plus récent d'abord : leurs coordonnées sont reprises quand on tape leur nom. */
+async function pastOrgs(saufContrat = '') {
+  const noms = new Set();
+  return (await store.listContracts()).filter((c) => c.id !== saufContrat && c.data.org?.nom && !noms.has(c.data.org.nom) && noms.add(c.data.org.nom)).map((c) => c.data.org);
+}
+
+function commercialCtx() {
+  const ctx = { settings, computeDates, createContractFrom, contractData, pastOrgs };
+  return Object.assign(ctx, { nouveauDevis: (demande) => nouveauDevis(ctx, demande) });
+}
 
 function signLink(token) {
   // Page publique de signature : dossier parent de l'espace de gestion.
@@ -137,9 +154,9 @@ function route() {
 async function drawPage() {
   const hash = window.location.hash.replace(/^#/, '') || '/';
   const [, view, id, arg] = hash.split('/');
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); document.body.style.overflow = ''; // aperçu resté ouvert au moment d'un retour en arrière
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'site') { setNav('site'); await viewSite(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'devis') { setNav('commercial'); await viewDevis(id, commercialCtx()); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'site') { setNav('site'); await viewSite(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
@@ -247,10 +264,7 @@ async function viewEditor(id) {
   const segments = await api('advice_get').then((r) => r.segments).catch(() => ({}));
   if (!contract) { app.innerHTML = '<div class="alert err">Contrat introuvable.</div><a class="btn" href="#/">Retour</a>'; return; }
   contract.data = { ...newContractData(settings), ...contract.data };
-  const all = await store.listContracts();
-  const pastOrgs = [];
-  const seen = new Set();
-  all.forEach((c) => { const o = c.data.org; if (o?.nom && !seen.has(o.nom) && c.id !== id) { seen.add(o.nom); pastOrgs.push(o); } });
+  const clients = await pastOrgs(id);
 
   const reqs0 = await store.listRequests(contract.id);
   const hasRequests = reqs0.length > 0;
@@ -302,7 +316,7 @@ async function viewEditor(id) {
             <div class="grid">
               <label class="f full">Nom de l'organisateur
                 <input data-path="org.nom" list="orgList" placeholder="Ex. Mairie de Chéronnac, Association…">
-                <datalist id="orgList">${pastOrgs.map((o) => `<option value="${esc(o.nom)}">`).join('')}</datalist>
+                <datalist id="orgList">${clients.map((o) => `<option value="${esc(o.nom)}">`).join('')}</datalist>
                 <span class="hint">Un client déjà connu ? Choisissez-le : ses coordonnées sont reprises.</span>
               </label>
               ${field('org.adresse', 'Adresse', { full: true })}
@@ -418,7 +432,7 @@ async function viewEditor(id) {
   // --- liaison formulaire <-> modèle
   const fillFields = bindForm(form, d, (path, v) => {
     if (path === 'org.nom') {
-      const known = pastOrgs.find((o) => o.nom === v);
+      const known = clients.find((o) => o.nom === v);
       if (known) { d.org = { ...deepClone(known) }; fillForm(); toast('Coordonnées du client reprises'); } else if (!d.org.segment) {
         const g = guessSegment(v);
         if (g && segments[g]) { d.org.segment = g; const sel = form.querySelector('[data-path="org.segment"]'); if (sel) sel.value = g; }
@@ -545,9 +559,7 @@ async function viewEditor(id) {
   });
 
   // --- aperçu mobile
-  const pane = app.querySelector('#previewPane');
-  app.querySelector('#openPreview').addEventListener('click', () => { renderPreview(); pane.classList.add('open'); document.body.style.overflow = 'hidden'; });
-  app.querySelector('#closePreview').addEventListener('click', () => { pane.classList.remove('open'); document.body.style.overflow = ''; });
+  bindPreview(app, renderPreview);
 
   // --- PDF (version non signée, avec logo + signature CREANYX)
   app.querySelector('#pdf').addEventListener('click', async () => {

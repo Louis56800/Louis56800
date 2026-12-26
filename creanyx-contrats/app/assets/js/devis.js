@@ -79,6 +79,7 @@ export function devisPDF(p, logo) {
     ...PDF_BASE,
     info: { title: `${q.ref} – ${q.titre}`, author: 'CREANYX' },
     footer: pdfFooter(q.pied, `${p.number} v${p.version}`),
+    ...(p.status === 'brouillon' ? { watermark: { text: 'BROUILLON', color: '#999999', opacity: 0.15, bold: true } } : {}),
     content: [
       { columns: [{ width: '*', stack: [{ image: logo, width: 95, margin: [0, 0, 0, 8] }, ...q.vendeur.map(partie)] }, { width: 210, margin: [0, 40, 0, 0], stack: [{ text: 'Pour :', style: 'tiny' }, ...q.client.map(partie)] }], columnGap: 20 },
       { text: q.ref.toUpperCase(), style: 'title', margin: [0, 12, 0, 4] },

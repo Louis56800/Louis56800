@@ -65,7 +65,7 @@ const watch = (p, tag) => {
   p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|404|409)/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
 };
-const page = await ctx.newPage(); watch(page, 'admin');
+const page = await ctx.newPage(); watch(page, 'admin'); page.setDefaultTimeout(10000);
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
@@ -143,13 +143,17 @@ const relance = () => php('devis_reminders()');
 const parti = (n) => mails.filter((m) => m.rcpt.includes('mairie@testville.test')).length === n;
 assert.deepEqual(await relance(), { sent: 0, failed: 0 });
 recule(q1.id, 'emailed_at', 2.9); assert.equal((await relance()).sent, 0, 'pas avant 3 jours');
-recule(q1.id, 'emailed_at', 3); recule(q1.id, 'sent_at', 3); assert.equal((await relance()).sent, 1);
+recule(q1.id, 'emailed_at', 4); recule(q1.id, 'sent_at', 4); assert.equal((await relance()).sent, 1);
 const r1 = mails.at(-1); assert.match(r1.subject, /^Votre devis pour « Les Lanternes du Test »$/); assert.match(r1.text, /Avez-vous pu regarder le devis/); assert.match(r1.text, /Si vous m'avez déjà répondu/); assert.ok(r1.text.includes(q1.url));
 assert.equal((await relance()).sent, 0, 'une seule fois');
 recule(q1.id, 'last_reminder_at', 6.9); assert.equal((await relance()).sent, 0, 'pas avant 10 jours');
-recule(q1.id, 'last_reminder_at', 7); assert.equal((await relance()).sent, 1);
+recule(q1.id, 'last_reminder_at', 8); assert.equal((await relance()).sent, 1);
 assert.match(mails.at(-1).subject, /^Dernier message/); assert.match(mails.at(-1).text, /je ne peux pas garder la date tant que je n'ai pas votre accord/); assert.ok(!/option/i.test(mails.at(-1).text + r1.text + m1.text), 'jamais « option »');
 recule(q1.id, 'last_reminder_at', 30); assert.equal((await relance()).sent, 0, 'jamais plus de deux'); assert.ok(parti(3));
+// 3 puis 10 jours exactement ; due la nuit, la relance attend 8 h, heure de Paris.
+const prochaine = async (emailed, reminders = 0, last = null) => { const at = await php(`devis_next_reminder(['status' => 'envoye', 'expires_on' => null, 'event_date' => null, 'replied_at' => null, 'emailed_at' => '${emailed}', 'reminders' => ${reminders}, 'last_reminder_at' => ${last ? `'${last}'` : 'null'}])`); return at && new Date(at * 1000).toISOString().slice(0, 16); };
+assert.deepEqual([await prochaine('2027-01-04T10:00:00Z'), await prochaine('2027-01-04T10:00:00Z', 1, '2027-01-07T10:00:00Z'), await prochaine('2027-01-04T21:30:00Z'), await prochaine('2027-01-04T04:30:00Z'), await prochaine('2027-01-04T10:00:00Z', 2, '2027-01-14T10:00:00Z')],
+  ['2027-01-07T10:00', '2027-01-14T10:00', '2027-01-08T07:00', '2027-01-07T07:00', null]);
 // Rien ne part quand le client a répondu, quand la date ou la validité est passée, ou si les relances sont coupées.
 const remet = () => sql(`UPDATE quotes SET reminders = 0, last_reminder_at = NULL, replied_at = NULL, emailed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-4 days') WHERE id = '${q1.id}'`);
 remet(); await api('quote_mark', { id: q1.id, what: 'repondu' }); assert.equal((await relance()).sent, 0, 'il a répondu');
@@ -220,6 +224,79 @@ await api('quote_reopen', { id: q6.id }); await ouvre(q6); await mob.waitForSele
 await ouvre({ url: `${ROOT}devis/#abc` }); await mob.waitForSelector('text=Lien incomplet'); await ouvre({ url: `${ROOT}devis/#${'x'.repeat(32)}` }); await mob.waitForSelector('text=Devis introuvable');
 for (const q of [q5, q6]) await api('quote_delete', { id: q.id });
 step('page du client : lire, télécharger, demander, accepter, refuser');
+
+// ------------------------------------------------------------------ écran de saisie : de la demande du site au contrat
+const spectacle = async (title, extra, fields) => { const o = await api('offer_save', { title, kind: 'spectacle', summary: 'Résumé.', categories: ['Déambulation'], extra }); await api('site_offer_save', { id: o.id, fields }); return o; };
+const lanternes = await spectacle('Les Lanternes du Test', { duree: '45 minutes', intervenants: 'Compagnie Secrète', sono: 'na' }, { accroche: 'Six personnages lumineux traversent la fête.', prix1: 900 });
+const tambours = await spectacle('Tambours et compagnie', { duree: '1 heure', intervenants: 'Compagnie Cachée' }, { accroche: 'La fanfare qui réveille la rue.', prix1: 550 });
+const demande = (id, payload, x = {}) => {
+  const l = { id, offer_id: lanternes.id, org: 'Commune de Testville', name: 'Camille Durand', email: 'fetes@testville.test', phone: '06 39 98 00 01', event_date: jour(120), place: 'Testville (91)', message: "L'an dernier, il pleuvait.", created_at: new Date().toISOString(), ip: '', source: 'devis', campaign: 'juillet-communes', payload: JSON.stringify(payload), ...x };
+  sql(`INSERT INTO leads(${Object.keys(l).join(', ')}) VALUES(${Object.values(l).map((v) => (v === null ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`)).join(', ')})`);
+};
+const estimation = { lignes: [
+  { id: lanternes.id, titre: 'Les Lanternes du Test', reps: 2, jours: 2, prix: 3000, voyage: 120.4, repas: 80, hebergement: null, distance: 60 },
+  { id: tambours.id, titre: 'Tambours et compagnie', reps: 1, jours: 2, prix: 1100, voyage: 60.3, repas: 40, hebergement: 150, distance: 60 }],
+commune: { nom: 'Testville', cp: '91000', dep: '91' }, bas: 4550, haut: 5230, complet: true, manque: [], tva: '' };
+demande('L1', { type: 'devis', structure: 'commune', jours: 2, repasFournis: false, hebergementFourni: false, commune: { code: '91999', ...estimation.commune }, estimation, lieuPrecis: 'Parc du château', horaires: '21 h' });
+const val = (path, p = page) => p.inputValue(`#form [data-path="${path}"]:not([type=radio])`);
+const enregistre = async () => { await page.waitForFunction(() => /^Enregistré/.test(document.querySelector('#saveState')?.textContent)); };
+const total = async () => plat(await page.innerText('#total'));
+await page.goto(`${ADMIN}#/commercial/demandes`); await page.click('[data-devis="L1"]'); await page.waitForSelector('#form [data-path="lignes.2.pu"]');
+const saisi = {};
+for (const k of ['org.nom', 'org.representant', 'org.email', 'org.telephone', 'org.ville', 'presta.titre', 'repr.lieuNom', 'repr.lieuAdresse', 'repr.horaires', 'repr.nbRepresentations', 'repr.duree', 'vhr.hebergement', 'lignes.0.titre', 'lignes.0.detail', 'lignes.0.pu', 'lignes.1.detail', 'lignes.1.pu', 'lignes.2.titre', 'lignes.2.pu', 'valable']) saisi[k] = await val(k);
+assert.deepEqual(saisi, { 'org.nom': 'Commune de Testville', 'org.representant': 'Camille Durand', 'org.email': 'fetes@testville.test', 'org.telephone': '06 39 98 00 01', 'org.ville': 'Testville',
+  'presta.titre': 'Les Lanternes du Test + Tambours et compagnie', 'repr.lieuNom': 'Parc du château', 'repr.lieuAdresse': '91000 Testville', 'repr.horaires': '21 h', 'repr.nbRepresentations': '6', 'repr.duree': '45 minutes ; Tambours et compagnie : 1 heure', 'vhr.hebergement': 'inclus',
+  'lignes.0.titre': 'Les Lanternes du Test', 'lignes.0.detail': '2 représentations par jour, 2 jours', 'lignes.0.pu': '3000', 'lignes.1.detail': '1 représentation par jour, 2 jours', 'lignes.1.pu': '1100', 'lignes.2.titre': 'Frais de route, repas et hébergement', 'lignes.2.pu': '451', valable: jour(30) });
+assert.ok(await page.isChecked('[data-path="org.type"][value="public"]')); assert.deepEqual(await page.$$eval('#dates input', (l) => l.map((x) => x.value)), [jour(120), jour(121)]);
+assert.equal(await total(), '4 551,00 €'); assert.match(plat(await page.innerText('.demande')), /L'an dernier, il pleuvait\./, 'la demande reste sous les yeux');
+const apercuTexte = plat(await page.innerText('#preview')); assert.match(apercuTexte, /Six personnages lumineux/); assert.match(apercuTexte, /réveille la rue/); assert.ok(!/Secrète|Cachée|pleuvait/.test(await page.innerHTML('#preview')), "l'aperçu ne montre ni les compagnies ni le message du client");
+assert.equal((await api('leads_list')).find((l) => l.id === 'L1').handled, 1, 'la demande quitte la liste à traiter'); await page.screenshot({ path: `${OUT}/devis-saisie.png` });
+await page.fill('[data-path="lignes.0.pu"]', '2800'); assert.equal(await total(), '4 351,00 €'); await enregistre();
+await page.reload(); await page.waitForSelector('#form [data-path="lignes.0.pu"]'); assert.equal(await val('lignes.0.pu'), '2800', 'enregistré tout seul');
+await page.click('#addLigne'); await page.fill('[data-path="lignes.3.titre"]', 'Remise fidélité'); await page.fill('[data-path="lignes.3.pu"]', '-51'); assert.equal(await total(), '4 300,00 €');
+await page.click('#addLigne'); await page.click('[data-retire="4"]'); assert.equal(await page.locator('.ligne').count(), 4);
+await page.click('summary:has-text("Client")'); await page.fill('[data-path="org.nom"]', ''); await page.click('#send'); await page.waitForSelector('.modal >> text=Indiquez le nom du client.'); await page.click('.modal [data-close]');
+await page.fill('[data-path="org.nom"]', 'Commune de Testville'); await page.click('#send'); await page.waitForSelector('.modal [name=email]');
+assert.equal(await page.inputValue('.modal [name=email]'), 'fetes@testville.test'); assert.match(plat(await page.inputValue('.modal [name=text]')), /Les Lanternes du Test \+ Tambours et compagnie.*4 300 €/s);
+await page.fill('.modal [name=email]', 'mairie2@testville.test'); await page.click('.modal [type=submit]');
+const m7 = await waitMail((m) => m.rcpt.includes('mairie2@testville.test'), 'devis envoyé depuis la saisie'); assert.match(m7.text, /4 300 €/);
+await page.waitForSelector('#suivi'); const suivi = async () => plat(await page.innerText('#suivi'));
+assert.match(await suivi(), /Envoyé le .*\. Pas encore ouvert\. Relance automatique le /);
+await page.click('[data-mark=repondu]'); await page.waitForSelector('#suivi >> text=Relances arrêtées'); await page.click('[data-mark=relancer]'); await page.waitForSelector('#suivi >> text=Relance automatique le');
+const id7 = page.url().split('/').pop(); assert.equal((await api('quote_get', { id: id7 })).campaign, 'juillet-communes', 'la campagne suit la demande');
+await page.click('#modifier'); await page.click('.modal #ok'); await page.waitForSelector('#form'); assert.match(await page.innerText('h1'), /version 2/); assert.equal(await val('org.email'), 'mairie2@testville.test');
+await page.click('#send'); await page.waitForSelector('.modal [name=text]'); assert.match(await page.inputValue('.modal [name=text]'), /nouvelle version de votre devis/); await page.click('.modal [data-lien]'); await page.waitForSelector('#suivi');
+assert.match(await suivi(), /vous envoyez le lien vous-même/); const q7 = await api('quote_get', { id: id7 }); assert.equal(await page.inputValue('#suivi .linkbox input'), q7.url);
+await appel(client, 'devis_question', { token: jeton(q7), message: 'Et sous la pluie ?' }); await page.reload(); await page.waitForSelector('#suivi >> text=Et sous la pluie ?'); await page.click('[data-mark=traite]'); await page.waitForFunction(() => !document.querySelector('[data-mark=traite]'));
+await appel(client, 'devis_accept', { token: jeton(q7), version: 2, name: 'Camille Durand', quality: 'Adjointe', agree: true });
+await page.reload(); await page.waitForSelector('#suivi >> text=/Accepté en ligne le .* par Camille Durand, Adjointe/'); await page.screenshot({ path: `${OUT}/devis-accepte.png` });
+await page.click('#contrat'); await page.waitForSelector('#form [data-path="prix.montant"]', { state: 'attached' });
+const contrat = {}; for (const k of ['org.nom', 'org.representant', 'org.qualite', 'presta.titre', 'presta.intervenants', 'prix.montant', 'repr.lieuNom', 'repr.nbRepresentations', 'vhr.hebergement']) contrat[k] = await val(k);
+assert.deepEqual(contrat, { 'org.nom': 'Commune de Testville', 'org.representant': 'Camille Durand', 'org.qualite': 'Adjointe', 'presta.titre': 'Les Lanternes du Test + Tambours et compagnie', 'presta.intervenants': 'Compagnie Secrète, Compagnie Cachée', 'prix.montant': '4300', 'repr.lieuNom': 'Parc du château', 'repr.nbRepresentations': '6', 'vhr.hebergement': 'inclus' });
+assert.ok((await val('clausesParticulieres')).startsWith(`Devis n° ${q7.number}, version 2, accepté le `)); assert.deepEqual(await page.$$eval('#dates input', (l) => l.map((x) => x.value)), [jour(120), jour(121)]);
+const c7 = page.url().split('/').pop(); assert.equal((await api('quote_get', { id: id7 })).contract_id, c7);
+await page.goto(`${ADMIN}#/devis/${id7}`); await page.waitForSelector('#suivi'); assert.equal(await page.getAttribute('#contrat', 'href'), `#/c/${c7}`, 'le devis mène à son contrat');
+step('demande du site : devis pré-rempli, envoyé, modifié, accepté, contrat rempli sans rien recopier');
+
+// demandes incomplètes : sans commune ni prix, venue d'un particulier, ou contact saisi à la main
+demande('L2', { type: 'devis', structure: 'particulier', jours: 1, repasFournis: true, hebergementFourni: true, commune: { code: '' }, estimation: { lignes: [{ id: 'effacé', titre: 'Spectacle retiré', reps: 1, jours: 1, prix: null, voyage: null, repas: null, hebergement: null, distance: null }], commune: null, bas: null, haut: null, manque: ['tarif'], tva: '' }, lieuPrecis: '', horaires: '' }, { place: '', event_date: '', campaign: null });
+const ouvreDemande = async (id) => { await page.goto(`${ADMIN}#/commercial/demandes`); await page.click(`[data-devis="${id}"]`); await page.waitForSelector('#form [data-path="lignes.0.pu"]'); };
+await ouvreDemande('L2'); assert.deepEqual([await val('presta.titre'), await val('lignes.0.pu'), await val('vhr.repas'), await page.locator('.ligne').count()], ['Spectacle retiré', '', 'organisateur', 1]); assert.match(plat(await page.innerText('.demande')), /particulier/i);
+assert.match(plat(await page.innerText('main')), /médiateur de la consommation/);
+await page.selectOption('#fromCatalogue', { label: 'Tambours et compagnie' }); assert.deepEqual([await val('presta.titre'), await val('lignes.1.titre'), await val('lignes.1.pu')], ['Spectacle retiré + Tambours et compagnie', 'Tambours et compagnie', '550']);
+await enregistre(); await page.click('#send'); await page.waitForSelector('.modal >> text=/Spectacle retiré.* 0 €/'); await page.keyboard.press('Escape');
+const l3 = await api('lead_add', { org: 'Camping du Test', name: 'Alix Martin', event_date: 'un samedi de juin' });
+await ouvreDemande(l3.id); assert.deepEqual([await val('org.nom'), await val('repr.horaires'), await page.locator('.ligne').count()], ['Camping du Test', '', 1]); assert.match(plat(await page.innerText('.demande')), /un samedi de juin/);
+// supprimer un brouillon remet la demande dans la liste
+await page.click('#suppr'); await page.click('.modal #ok'); await page.waitForFunction(() => !window.location.hash.startsWith('#/devis/')); assert.equal((await api('leads_list')).find((l) => l.id === l3.id).handled, 0);
+// téléphone : rien ne dépasse, l'aperçu s'ouvre et se ferme, la page reste défilable après un retour en arrière
+await page.goto(`${ADMIN}#/devis/${id7}`); await page.waitForSelector('#suivi'); await ouvreDemande(l3.id);
+for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `saisie du devis à ${w} px`); }
+await page.screenshot({ path: `${OUT}/devis-saisie-390.png`, fullPage: true });
+await page.click('#openPreview'); await page.waitForSelector('.preview-pane.open .dv'); await page.goBack(); await page.waitForFunction(() => window.location.hash.startsWith('#/commercial')); assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'la page suivante défile');
+await page.goto(`${ADMIN}#/devis/${id7}`); await page.waitForSelector('#suivi'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'suivi du devis sur téléphone'); await page.screenshot({ path: `${OUT}/devis-suivi-390.png`, fullPage: true });
+await page.setViewportSize({ width: 1280, height: 900 });
+step('demandes incomplètes, contact saisi à la main, téléphone');
 
 await browser.close(); smtp.close();
 assert.deepEqual(errors, []);

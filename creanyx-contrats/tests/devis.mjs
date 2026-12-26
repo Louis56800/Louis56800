@@ -46,8 +46,9 @@ const tests = {
     assert.match(plat(textes(devisPDF(devis({ status: 'accepte', closed_at: '2027-01-06T09:00:00Z', signer: { name: null, quality: null } }), 'l').content).join('\n')), /Accord reçu le 6 janvier 2027/);
   },
   'brouillon presque vide : rien ne casse'() {
-    const v = devis({ sent_at: null }, { org: {}, presta: {}, repr: { dates: [''] }, vhr: {}, lignes: [], paiement: '', valable: '' });
+    const v = devis({ sent_at: null, status: 'brouillon' }, { org: {}, presta: {}, repr: { dates: [''] }, vhr: {}, lignes: [], paiement: '', valable: '' });
     assert.match(devisHTML(v, 'l'), /Prestation à préciser/); assert.ok(devisPDF(v, 'l').content.length > 3);
+    assert.equal(devisPDF(v, 'l').watermark.text, 'BROUILLON'); assert.ok(!devisPDF(devis(), 'l').watermark);
   },
 };
 
