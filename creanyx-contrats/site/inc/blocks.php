@@ -151,7 +151,7 @@ function offer_card(array $o, bool $lazy = true, string $h = 'h3'): string {
 }
 
 /** Spectacles du catalogue : grille (avec ou sans filtres) ou bande à faire glisser. « choix » : les fiches à montrer, dans l'ordre. */
-function block_offers(array $b, int $i = 0): string {
+function block_offers(array $b, int $i, array $page): string {
     $choix = array_filter(array_map('trim', explode(',', $b['choix'] ?? '')));
     $shows = $choix ? array_values(array_filter(array_map('site_offer_by_slug', $choix), fn($o) => $o && $o['visible'])) : offers_for($b['theme'] ?? '');
     if (!empty($b['une'])) usort($shows, fn($a, $c) => (int)!empty($c['extra']['aLaUne']) <=> (int)!empty($a['extra']['aLaUne']));
@@ -169,8 +169,9 @@ function block_offers(array $b, int $i = 0): string {
             . '<select data-lieu aria-label="Lieu"><option value="">Intérieur et extérieur</option><option value="interieur">Intérieur</option><option value="exterieur">Extérieur</option></select></div>'
             . '<p class="count sr" data-count aria-live="polite"></p></div>';
     }
-    // photos chargées d'emblée seulement si la grille suit le bandeau : plus bas, elles retardaient la photo du bandeau
-    $cartes = array_map(fn($k, $o) => offer_card($o, $i > 1 || $k > 3, $b['title'] === '' ? 'h2' : 'h3'), array_keys($shows), $shows);
+    // photos chargées d'emblée seulement si la page s'ouvre sur la grille : sous une grande photo, elles la retardaient
+    $tard = $i > 1 || !empty($page['blocks'][0]['image']);
+    $cartes = array_map(fn($k, $o) => offer_card($o, $tard || $k > 3, $b['title'] === '' ? 'h2' : 'h3'), array_keys($shows), $shows);
     $h .= ($rail ? '<div class="rail" style="--n:' . min(5, count($shows)) . '">' . implode('', $cartes) . '</div>' : grille($cartes)) . ($rail ? '<a class="lien" href="/spectacles/">Voir les ' . count(site_shows()) . ' spectacles</a>' : '<p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>');
     return section($b['title'], $b['intro'], $h, $b['title'] === '' ? 'serre' : '', '', false) . (!empty($b['filters']) ? why_creanyx() : '');
 }

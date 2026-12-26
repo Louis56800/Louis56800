@@ -11,7 +11,7 @@
    Téléphone d'abord ; un seul palier à 900 px (le menu se déplie à 1 280 px, quand ses six noms et le bouton tiennent sur une ligne). */
 
 @font-face { font-family: Affiche; font-weight: 400; font-display: swap; src: url(../fonts/affiche.woff2) format('woff2'); }
-@font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 900; font-display: swap; src: url(../fonts/schibsted-grotesk-fr.woff2) format('woff2'); }
+@font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 800; font-display: swap; src: url(../fonts/schibsted-grotesk-fr.woff2) format('woff2'); }
 
 :root {
   --f3: 3px; --f5: 5px; --f8: 8px; --f13: 13px; --f21: 21px; --f34: 34px; --f55: 55px; --f89: 89px; --f144: 144px;
