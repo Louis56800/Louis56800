@@ -292,7 +292,7 @@ await page.locator('summary:has-text("Annulation et interdiction")').click();
 if (await page.isVisible('[data-path="planB.date"]') || await page.isVisible('[data-path="planB.partie"]')) throw new Error('champs du plan B affichés sans choix');
 await page.selectOption('[data-path="planB.type"]', 'forfait');
 if (await page.isVisible('[data-path="planB.date"]')) throw new Error('date de report affichée pour un forfait');
-await page.fill('[data-path="planB.pct"]', '50');
+if (await page.inputValue('[data-path="planB.pct"]') !== '50') throw new Error('part à payer non pré-remplie à 50 %');
 await page.waitForFunction(() => /verse à CREANYX 50 % du prix de cession/.test(document.querySelector('#preview').textContent));
 await page.locator('details:has(#computedCancel)').screenshot({ path: `${OUT}/1c-forfait.png` });
 await page.selectOption('[data-path="planB.type"]', 'report');

@@ -62,6 +62,10 @@ const tests = {
     assert.doesNotMatch(texte, /sans indemnité|2194-1|elle aussi interdite|Le reste/);
     assert.ok(build(contrat(FORFAIT)).recap.some(([k, v]) => k === 'En cas d\'interdiction' && plat(v) === 'Annulation, 50 % du prix dus, soit 3 000,00 €'));
   },
+  'part à payer pré-remplie à 50 %, et le client ne doit toujours rien tant que rien n\'est choisi'() {
+    assert.match(clause(contrat({ type: 'forfait' })).texte, /verse à CREANYX 50 % du prix de cession/);
+    assert.equal(clause(contrat({})), null);
+  },
   'ancien contrat avec un spectacle de remplacement : son texte ne change pas'() {
     const { texte } = clause(contrat(SPECTACLE));
     assert.match(texte, /remplacée, à la même date et au même lieu, par « Les Pirates », au prix forfaitaire de 1 800,00 €/);
@@ -81,7 +85,7 @@ const tests = {
     for (const ok of [{}, REPORT, FORFAIT, SPECTACLE, { ...REPORT, ...FEU }, { ...FORFAIT, ...FEU }]) assert.deepEqual(erreurs(ok), []);
     for (const ko of [
       { type: 'report' }, { type: 'report', date: '2027-07-14' }, { type: 'spectacle', spectacle: 'Les Pirates' }, { type: 'spectacle', prix: 1800 },
-      { type: 'forfait' }, { ...FORFAIT, pct: 0 }, { ...FORFAIT, pct: 101 },
+      { ...FORFAIT, pct: '' }, { ...FORFAIT, pct: 0 }, { ...FORFAIT, pct: 101 },
       { ...REPORT, partie: 'le feu' }, { ...REPORT, part: 4000 }, { ...REPORT, partie: 'le feu', part: 6001 },
     ]) assert.equal(erreurs(ko).length, 1, JSON.stringify(ko));
     const deux = contrat(REPORT); deux.repr.dates = ['2027-07-13', '2027-07-14'];

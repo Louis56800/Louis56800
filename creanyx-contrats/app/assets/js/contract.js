@@ -90,7 +90,7 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     annulation: { j1: 30, pct1: 50, j2: 15, pct2: 100 },
     // si les autorités interdisent la date : type 'report' (date) ou 'forfait' (pct du prix dû) ; partie + part = ce qui est visé et sa part du prix, vides pour tout
     // 'spectacle' (spectacle, prix) n'est plus proposé depuis le 26/12/2026 : il reste lu pour ne pas changer un contrat déjà fait
-    planB: { type: '', date: '', pct: '', partie: '', part: '' },
+    planB: { type: '', date: '', pct: 50, partie: '', part: '' }, // 50 % : choix de Louis du 26/12/2026, modifiable contrat par contrat
     captation: 'communication',
     clausesParticulieres: '',
     signataires: [], // signataires supplémentaires : { nom, qualite, email, partie: 'organisateur' | 'tiers', organisme, adresse, siret, role }
