@@ -75,6 +75,7 @@ h2.section { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; 
 /* ------------------------------------------------------------ liste */
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .toolbar input[type=search] { flex: 1; min-width: 200px; }
+.toolbar > p.note, .row > p.note { min-width: min(100%, 240px); }
 .list + .card { margin-top: 8px; }
 .list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .item {

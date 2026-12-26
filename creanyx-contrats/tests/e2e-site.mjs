@@ -47,6 +47,11 @@ for (const [h, sel, f] of [['#/site', 'text=Pages', 'site-pages'], ['#/site/pres
   await page.screenshot({ path: `${OUT}/${f}.png`, fullPage: true });
 }
 step('onglets Site affichés');
+// sur téléphone, l'explication passe au-dessus des boutons (régression : colonne de 79 px, une phrase sur 15 lignes)
+{ const vp = page.viewportSize(); await page.setViewportSize({ width: 390, height: 664 }); await page.goto(ADMIN + '#/site'); await page.waitForSelector('.toolbar .note');
+  const w = await page.$eval('.toolbar .note', (e) => e.offsetWidth); if (w < 240) throw new Error(`explication écrasée sur téléphone : ${w} px`);
+  if (vp) await page.setViewportSize(vp); }
+step('écran Site lisible sur téléphone');
 // édition d'une page
 await page.goto(ADMIN + '#/site/page/' + encodeURIComponent('a-propos')); await page.waitForSelector('#blocks'); await page.waitForTimeout(400);
 await page.screenshot({ path: `${OUT}/site-page-edit.png`, fullPage: true });
