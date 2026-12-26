@@ -23,10 +23,12 @@ function why_creanyx(): string {
     return section('Pourquoi passer par CREANYX ?', '', '<ul class="list">' . implode('', array_map(fn($p) => '<li>' . e($p) . '</li>', $pts)) . '</ul>', 'fond');
 }
 
-/** Texte de la fiche : les lignes « ▸ » importées du site actuel deviennent des intertitres. */
-function offer_body_html(array $o): string {
+/** Texte de la fiche : les lignes « ▸ » importées du site actuel deviennent des intertitres ; le premier paragraphe n'est pas répété s'il ouvre déjà la page. */
+function offer_body_html(array $o, string $ouverture = ''): string {
     $t = str_replace("\r", '', offer_text($o));
     if (empty($o['extra']['texte'])) $t = preg_replace('/\n+/', "\n\n", $t); // texte importé : une ligne = un paragraphe
+    [$debut, $suite] = explode("\n\n", trim($t), 2) + [1 => ''];
+    if ($suite !== '' && preg_replace('/\s+/u', ' ', $debut) === $ouverture) $t = $suite;
     $t = preg_replace('/^▸\s*(.+)$/mu', '### $1', $t);
     return md($t);
 }
@@ -36,7 +38,7 @@ function view_offer(array $o): void {
     $rows = array_map(fn($f) => [e($f[0]), e($f[1])], offer_facts($o));
     if ($o['features']) $rows[] = ['Points forts', '<ul class="list">' . implode('', array_map(fn($p) => '<li>' . e($p) . '</li>', array_slice($o['features'], 0, 4))) . '</ul>'];
     if (trim((string)($x['besoins'] ?? '')) !== '') $rows[] = ['Besoins techniques', md((string)$x['besoins'])];
-    $rows[] = ['Compris', 'Contrat de cession signé en ligne, artistes déclarés par CREANYX, facture Chorus Pro pour les collectivités. Aucun acompte.'];
+    $rows[] = ['Compris', 'Contrat signé en ligne, artistes déclarés, facture ou Chorus Pro. Aucun acompte.'];
     $videos = '';
     $n = 0;
     foreach ($o['videos'] as $v) {
@@ -46,13 +48,14 @@ function view_offer(array $o): void {
     $similar = array_values(array_filter(site_shows(), fn($s) => $s['id'] !== $o['id'] && array_intersect($s['categories'], $o['categories'])));
     usort($similar, fn($a, $b) => count(array_intersect($b['categories'], $o['categories'])) <=> count(array_intersect($a['categories'], $o['categories'])));
     $similar = array_slice($similar, 0, 4);
-    $body = hero([$imgs[0] ?? '', $imgs ? site_img_pos($o, $imgs[0]) : '', ''], $o['title'], '<h1>' . e($o['title']) . '</h1><p class="lead">' . e(offer_accroche($o, 145)) . '</p>'
+    $ouverture = offer_accroche($o, 145);
+    $body = hero([$imgs[0] ?? '', $imgs ? site_img_pos($o, $imgs[0]) : '', ''], $o['title'], '<h1>' . e($o['title']) . '</h1><p class="lead">' . e($ouverture) . '</p>'
             . '<div class="btns"><a class="btn btn-gold" href="#prix">Estimer le prix</a><button class="lien sel-btn" type="button" data-sel="' . $slug . '" data-title="' . e($o['title']) . '" aria-pressed="false">' . icon('coeur', 21) . ' <span>Ajouter à ma sélection</span></button></div>',
             ' fiche', $illus ? 'Visuel d\'illustration' : '')
         . '<section class="sec" id="prix"><div class="wrap duo"><div class="pile"><h2>Votre prix, tout de suite</h2><form class="form" action="/devis/" method="get" data-prix><input type="hidden" name="s" value="' . $slug . '">'
         . '<div class="ac"><label class="field"><span>Commune de l\'événement</span><input name="commune" placeholder="Nom ou code postal" autocomplete="off" required></label></div><label class="field"><span>Date</span><input type="date" name="date" min="' . date('Y-m-d', time() + 7 * 86400) . '"></label>'
         . '<button class="btn btn-gold" type="submit">Voir la fourchette</button><p class="note">Voyages et repas compris. Vos coordonnées ne sont demandées qu\'à la fin.</p></form></div><div>' . faits($rows) . '</div></div></section>'
-        . section('Le spectacle', '', '<div class="pile"><div class="prose">' . offer_body_html($o) . '</div>' . $videos . '<a class="lien" href="/spectacles/' . $slug . '/fiche/" rel="nofollow">Fiche à imprimer</a></div>')
+        . section('Le spectacle', '', '<div class="pile"><div class="prose">' . offer_body_html($o, $ouverture) . '</div>' . $videos . '<a class="lien" href="/spectacles/' . $slug . '/fiche/" rel="nofollow">Fiche à imprimer</a></div>')
         . (count($imgs) > 1 ? section('En images', '', galerie(array_slice($imgs, 1, 8), fn($s) => site_img_pos($o, $s), $o['title']) . ($illus ? '<p class="credit-line">Visuels d\'illustration.</p>' : ''), '', '', false) : '')
         . why_creanyx()
         . ($similar ? section('Dans le même esprit', '', '<div class="rail" style="--n:4">' . implode('', array_map('offer_card', $similar)) . '</div>', '', '', false) : '');

@@ -56,6 +56,12 @@ assert.equal(accroche('Un homme arrive avec sa remorque et sourit au public.' + 
 assert.equal(accroche('Un homme, un brin original mais classique, arrive, sourit, puis ouvre enfin sa remorque devant les passants.' + suite, 80), 'Un homme, un brin original mais classique, arrive, sourit…');
 assert.equal(accroche('Voici un texte sans aucune virgule ni point pour couper la phrase au bon endroit' + suite, 60), 'Voici un texte sans aucune virgule ni point pour couper la…');
 
+// fiche : le paragraphe qui ouvre déjà la page n'est pas répété en tête du texte ; un texte d'un seul paragraphe reste entier
+const corps = (texte, ouverture) => php(`const SITE_DIR = ''; require_once '${rendu}'; foreach (['blocks', 'views'] as $f) require_once dirname('${rendu}') . "/$f.php"; echo offer_body_html(['extra' => ['texte' => ${JSON.stringify(texte)}]], '${ouverture}');`);
+assert.equal(corps('Trois  pirates en fuite.\n\nIls ont volé un coffre.', 'Trois pirates en fuite.'), '<p>Ils ont volé un coffre.</p>');
+assert.equal(corps('Trois pirates en fuite. Un coffre volé.\n\nLa suite.', 'Trois pirates en fuite.'), '<p>Trois pirates en fuite. Un coffre volé.</p><p>La suite.</p>');
+assert.equal(corps('Trois pirates en fuite.', 'Trois pirates en fuite.'), '<p>Trois pirates en fuite.</p>');
+
 // coquilles : corrigées une fois, sans effet sur un texte déjà juste
 assert.equal(php('echo json_encode(array_values(array_filter(SITE_TYPO_FIXES, fn($p) => site_fix_typos($p[0]) !== $p[1] || site_fix_typos($p[1]) !== $p[1])));'), '[]');
 

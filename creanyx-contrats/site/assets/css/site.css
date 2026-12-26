@@ -1,4 +1,4 @@
-/* Hallmark · theme: custom · idea: "chaque page est une affiche : un carré de photo, un rectangle de titre" · vibe: "affiche de spectacle, franche, colorée, lisible" · paper: ivoire clair · accent: or, réservé à l'action principale · faces: Affiche (titres, tirée de Basteleur), Schibsted Grotesk (textes et prix) · hero: une photo de spectacle et un panneau de sa couleur, 5 parts pour 8 sur ordinateur · posture: la couleur vient de la photo, comme une affiche imprimée · axes: clair/display-serif/or */
+/* Hallmark · theme: custom · idea: "chaque page est une affiche : un carré de photo, un rectangle de titre" · vibe: "affiche de spectacle, franche, colorée, lisible" · paper: ivoire clair · accent: or, réservé à l'action principale · faces: Affiche (titres, tirée de Basteleur), Schibsted Grotesk (textes et prix) · hero: une photo de spectacle et un panneau de sa couleur, 5 parts pour 8 sur ordinateur · posture: la couleur vient de la photo, comme une affiche imprimée · axes: clair/display-serif/or · hero-review: in-thread · 2 findings · 2 resolved · finish-review: in-thread · 6 findings · 5 resolved 1 unresolved · gap: 58 sur les fiches, dont le texte vient de CREANYX, et sur la liste à cocher du devis */
 /* Hallmark · pre-emit critique: P5 H5 E4 S4 R4 V4 · weakest: E, la page dépend de la qualité des photos ; les petites photos restent à leur taille nette */
 /* Hallmark · waive 39b · boutons et champs de 55 px · un bouton pour demander un devis reste sous le pouce, dans l'échelle 3, 5, 8, 13, 21, 34, 55 voulue par CREANYX */
 /* Hallmark · waive 3 · rangées d'affiches de spectacles · une affiche de spectacle est une photo et un titre, le cœur posé dessus garde un favori */
@@ -19,7 +19,7 @@
   --gold: #e7b64a; --gold-ink: #211608; --scene: #8b112a; --voile: rgb(25 18 14 / .72); --ombre: rgb(25 18 14 / .25); --trait: rgb(255 255 255 / .3);
   --ok: #2d774b; --err: #a3241c; --todo: #ffe58a; --todo-ink: #4a3800; --bureau: #ddd5c6;
   --display: Affiche, Georgia, serif; --text: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --petit: 15px; --corps: 17px; --moyen: 21px; --second: clamp(21px, 2.4vw, 34px); --titre: clamp(min(34px, 8.7vw), 3.2vw, 55px); --grand: clamp(min(34px, 8.7vw), 4.6vw, 89px); --prix: clamp(34px, 10.5vw, 55px); --chiffre: 144px;
+  --petit: 15px; --corps: 17px; --moyen: 21px; --second: clamp(21px, 2.4vw, 34px); --titre: clamp(min(34px, 8.7vw), 3.2vw, 46px); --grand: clamp(min(34px, 8.7vw), 4.6vw, 66px); --prix: clamp(34px, 10.5vw, 55px); --chiffre: 144px;
   --r: 3px; --rappel: 0px; --gut: 21px; --wrap: 1248px; --bar: 55px; --foyer: var(--ink); --vite: cubic-bezier(.23, 1, .32, 1);
   --z-carte: 1; --z-liste: 10; --z-barre: 300; --z-tete: 400; --z-avis: 600;
 }
@@ -379,7 +379,7 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
   .header-actions .btn { display: flex; min-height: 48px; }
   .tel-link, .colle, .header-actions .sel-btn { display: none; }
   .hero .sel-btn { display: inline-flex; }
-  .hero, .hero.fiche, .hero.fin { grid-template: auto / minmax(min-content, 5fr) minmax(0, 8fr); min-height: clamp(560px, calc(100svh - var(--bar) - var(--rappel)), 61.8vw); }
+  .hero, .hero.fiche, .hero.fin { grid-template: auto / minmax(min-content, max(5 / 13 * 100%, 50% - var(--wrap) / 2 + (var(--wrap) - var(--f55)) * 5 / 13)) minmax(0, 1fr); min-height: clamp(560px, calc(100svh - var(--bar) - var(--rappel)), 61.8vw); } /* 5 parts de couleur, 8 de photo ; au-delà de 1 440 px, la photo s'agrandit et le texte garde sa largeur */
   .hero .ph { order: 2; }
   .hero .tx { gap: var(--f21); padding: var(--f34) var(--f34) var(--f34) var(--gut); padding-left: max(var(--gut), calc((100cqw - var(--wrap)) / 2)); font-size: var(--moyen); line-height: 1.45; }
   .hero .btn { padding-inline: var(--f34); }

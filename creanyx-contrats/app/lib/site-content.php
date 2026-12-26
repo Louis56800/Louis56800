@@ -151,12 +151,12 @@ function site_default_pages(): array {
                 ['type' => 'hero', 'title' => '{{nbSpectacles}} spectacles prêts à jouer', 'text' => '', 'image' => '', 'buttons' => []],
                 ['type' => 'offers', 'title' => '', 'intro' => '', 'style' => 'grille', 'choix' => '', 'theme' => '', 'limit' => '', 'filters' => true, 'une' => false],
                 ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'style' => 'liens', 'items' => [
-                    ['title' => 'Le catalogue à imprimer', 'text' => 'Toutes les fiches en PDF, pour votre réunion', 'href' => '/spectacles/catalogue/', 'image' => ''],
-                    ['title' => 'Une fête d\'été complète', 'text' => 'Animations de jour, spectacle du soir et feu d\'artifice', 'href' => '/fetes-ete-14-juillet/', 'image' => ''],
-                    ['title' => 'Un événement sur mesure', 'text' => 'Imaginé pour vous, avec les artistes et les techniciens qu\'il faut', 'href' => '/creation-evenements/', 'image' => ''],
+                    ['title' => 'Le catalogue à imprimer', 'text' => 'Toutes les fiches en PDF', 'href' => '/spectacles/catalogue/', 'image' => ''],
+                    ['title' => 'Une fête d\'été complète', 'text' => 'Animations, concert, feu d\'artifice', 'href' => '/fetes-ete-14-juillet/', 'image' => ''],
+                    ['title' => 'Un événement sur mesure', 'text' => 'Imaginé pour votre lieu', 'href' => '/creation-evenements/', 'image' => ''],
                 ]],
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
-                    ['q' => 'Le prix affiché par le créateur de devis est-il définitif ?', 'a' => 'C\'est une estimation, calculée à partir du prix du spectacle et des frais de voyage, de repas et d\'hébergement selon la distance. Le devis définitif vous est envoyé après vérification de la date et des conditions techniques.'],
+                    ['q' => 'Le prix affiché est-il définitif ?', 'a' => 'C\'est une estimation, calculée à partir du prix du spectacle et des frais de voyage, de repas et d\'hébergement selon la distance. Le devis définitif vous est envoyé après vérification de la date et des conditions techniques.'],
                     ['q' => 'Faut-il verser un acompte ?', 'a' => 'Non. Conformément aux usages de la profession, aucun acompte n\'est demandé. Le règlement intervient après la représentation, par virement ou par mandat administratif pour les collectivités.'],
                     ['q' => 'Qui déclare les artistes ?', 'a' => 'CREANYX, employeur des artistes et techniciens, verse les cachets et s\'acquitte des cotisations sociales. Vous signez un contrat de cession avec une structure licenciée.'],
                     ['q' => 'Et les droits d\'auteur (SACEM, SACD) ?', 'a' => 'Comme pour tout spectacle, l\'organisateur déclare l\'événement aux sociétés d\'auteurs. Nous vous indiquons ce qu\'il faut déclarer pour chaque spectacle.'],
@@ -259,22 +259,16 @@ function site_default_pages(): array {
             'blocks' => [
                 ['type' => 'hero', 'title' => 'Vous créez, nous gérons', 'text' => 'Contrats, factures et paie de vos artistes, sous nos licences L2 et L3.', 'image' => 'offer:flavio-cipriano', 'buttons' => [site_btn('Confier ma production', '#confier'), site_btn('Calculer ma part', '#ma-part', true)]],
                 ['type' => 'part', 'title' => 'Calculez votre part', 'intro' => ''],
-                ['type' => 'split', 'title' => 'Sans licence ou sans administrateur ?', 'body' => "Compagnies, artistes, associations : vous jouez, vous vendez vos dates, mais l'administratif vous prend un temps précieux, ou vous n'avez pas de licence d'entrepreneur de spectacles pour signer vos contrats.\n\nCREANYX devient votre producteur : nous établissons les contrats avec les organisateurs, facturons, et salarions vos artistes en respectant la convention collective. Vous gardez la main sur votre spectacle et vos choix artistiques.", 'image' => '', 'reverse' => false, 'buttons' => []],
+                ['type' => 'split', 'title' => 'Sans licence ou sans administrateur ?', 'body' => "CREANYX, titulaire des licences d'entrepreneur de spectacles, devient votre producteur : nous signons les contrats, facturons et salarions vos artistes.\n\nVous gardez la main sur votre spectacle.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'pricing', 'title' => 'Un tarif clair', 'items' => [
-                    ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession adaptés à chaque organisateur\n- devis et factures, dépôt Chorus Pro pour les collectivités\n- paie et déclarations de vos artistes\n- signature électronique et relances automatiques"],
-                    ['title' => 'Diffusion', 'price' => '20 %', 'text' => "des montants des dates que nous vendons pour vous, en option.\nVotre spectacle présenté dans nos mailings aux communes, nos espaces programmateurs et le catalogue du site. Aucun chiffre de ventes n'est promis."],
-                ]],
-                ['type' => 'cards', 'title' => 'Ce qui fait la différence', 'intro' => '', 'items' => [
-                    ['title' => 'Deux licences', 'text' => 'Licences L2 (producteur) et L3 (diffuseur) : nous pouvons produire et diffuser vos spectacles.'],
-                    ['title' => 'Des outils de pro', 'text' => 'Contrats conformes selon le type de client, signature électronique, relances automatiques, calcul des minima de la convention collective.'],
-                    ['title' => 'Prêts pour les mairies', 'text' => 'Facturation Chorus Pro et documents administratifs à jour dans un coffre-fort, envoyés en un clic.'],
-                    ['title' => 'Un interlocuteur unique', 'text' => 'Un seul contact, joignable, qui connaît votre spectacle et vos organisateurs.'],
+                    ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession et signature électronique\n- devis, factures, Chorus Pro et relances\n- paie, déclarations, calcul des minima conventionnels\n- documents administratifs pour les mairies\n- un seul interlocuteur"],
+                    ['title' => 'Diffusion', 'price' => '20 %', 'text' => "des montants des dates vendues par CREANYX, en option.\n- mailings aux communes, espaces programmateurs\n- catalogue du site\nAucun chiffre de ventes n'est promis."],
                 ]],
                 ['type' => 'steps', 'title' => 'Comment ça marche', 'intro' => '', 'items' => [
-                    ['title' => 'Premier échange', 'text' => 'Nous découvrons votre spectacle, votre équipe et vos dates prévues.'],
-                    ['title' => 'Convention signée en ligne', 'text' => 'Une convention de production d\'un an, renouvelée automatiquement, fixe notre rôle et nos taux.'],
-                    ['title' => 'Pour chaque date', 'text' => 'Nous établissons le contrat avec l\'organisateur, la facture et la paie de vos artistes.'],
-                    ['title' => 'Le reversement', 'text' => 'L\'organisateur nous règle ; nous reversons la part de la compagnie dans les 15 jours, avec un relevé détaillé.'],
+                    ['title' => 'Premier échange', 'text' => 'Votre spectacle, votre équipe, vos dates.'],
+                    ['title' => 'Convention signée en ligne', 'text' => 'Notre rôle et nos taux, pour un an, renouvelée automatiquement.'],
+                    ['title' => 'Pour chaque date', 'text' => 'Contrat, facture et paie de vos artistes.'],
+                    ['title' => 'Le reversement', 'text' => 'Dans les 15 jours après le paiement de l\'organisateur, avec un relevé.'],
                 ]],
                 ['type' => 'faq', 'title' => 'Vos questions', 'items' => [
                     ['q' => 'Qui est l\'employeur des artistes ?', 'a' => 'CREANYX, en tant que producteur du spectacle pour les dates gérées : nous établissons les contrats de travail, versons les salaires et déclarons les cotisations.'],
