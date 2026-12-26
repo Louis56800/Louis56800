@@ -12,35 +12,35 @@ function site_btn(string $label, string $href, bool $secondary = false): array {
 
 function site_guarantees(): array {
     return ['type' => 'cards', 'title' => 'Ce que vous signez avec CREANYX', 'intro' => 'Une seule structure s\'occupe de tout : vous n\'avez qu\'un contrat, une facture et un interlocuteur.', 'items' => [
-        ['icon' => 'licence', 'title' => 'Licences L2 et L3', 'text' => 'Entrepreneur de spectacles licencié pour produire et diffuser : numéros sur chaque contrat.'],
-        ['icon' => 'contrat', 'title' => 'Contrat de cession conforme', 'text' => 'Rédigé selon votre statut (commune, association, entreprise), signé en ligne en deux minutes.'],
-        ['icon' => 'paie', 'title' => 'Artistes déclarés', 'text' => 'Cachets et cotisations gérés par CREANYX, employeur des artistes, selon la convention collective.'],
-        ['icon' => 'mairie', 'title' => 'Collectivités', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif, aucun acompte demandé.'],
+        ['title' => 'Licences L2 et L3', 'text' => 'Entrepreneur de spectacles licencié pour produire et diffuser : numéros sur chaque contrat.'],
+        ['title' => 'Contrat de cession conforme', 'text' => 'Rédigé selon votre statut (commune, association, entreprise), signé en ligne en deux minutes.'],
+        ['title' => 'Artistes déclarés', 'text' => 'Cachets et cotisations gérés par CREANYX, employeur des artistes, selon la convention collective.'],
+        ['title' => 'Collectivités', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif, aucun acompte demandé.'],
     ]];
 }
 
-/** Départements prioritaires : slug, nom, numéro, « en/dans … », villes, voisins, phrase sur la proximité du dépôt. */
+/** Départements prioritaires : slug, nom, numéro, « en/dans … », villes, voisins, phrase sur la proximité du dépôt, trajet, photo d'ouverture. */
 function site_zones(): array {
     $proche = 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.';
     return [
-        ['seine-et-marne', 'Seine-et-Marne', '77', 'en Seine-et-Marne', 'Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours', 'Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret', $proche, 'de Meaux à Fontainebleau'],
-        ['eure-et-loir', 'Eure-et-Loir', '28', 'en Eure-et-Loir', 'Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers', 'Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne', $proche, 'de Chartres à Châteaudun'],
-        ['essonne', 'Essonne', '91', 'en Essonne', 'Évry-Courcouronnes, Corbeil-Essonnes, Massy, Palaiseau, Étampes, Dourdan, Arpajon', 'Yvelines, Hauts-de-Seine, Val-de-Marne, Seine-et-Marne, Loiret et Eure-et-Loir', 'Notre dépôt de matériel et de costumes est en Essonne même, à {{depot}} : le matériel arrive vite et à moindre frais.', 'd\'Étampes à Massy'],
-        ['yvelines', 'Yvelines', '78', 'dans les Yvelines', 'Versailles, Saint-Germain-en-Laye, Mantes-la-Jolie, Rambouillet, Poissy, Saint-Quentin-en-Yvelines', 'Val-d\'Oise, Hauts-de-Seine, Essonne, Eure-et-Loir et Eure', $proche, 'de Rambouillet à Mantes-la-Jolie'],
-        ['loiret', 'Loiret', '45', 'dans le Loiret', 'Orléans, Montargis, Pithiviers, Gien, Fleury-les-Aubrais, Olivet', 'Eure-et-Loir, Essonne, Seine-et-Marne, Yonne, Nièvre, Cher et Loir-et-Cher', $proche, 'd\'Orléans à Montargis'],
+        ['seine-et-marne', 'Seine-et-Marne', '77', 'en Seine-et-Marne', 'Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours', 'Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret', $proche, 'de Meaux à Fontainebleau', 'offer:kalyoumkha-les-gardiens-de-leveil'],
+        ['eure-et-loir', 'Eure-et-Loir', '28', 'en Eure-et-Loir', 'Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers', 'Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne', $proche, 'de Chartres à Châteaudun', 'offer:entre-nous'],
+        ['essonne', 'Essonne', '91', 'en Essonne', 'Évry-Courcouronnes, Corbeil-Essonnes, Massy, Palaiseau, Étampes, Dourdan, Arpajon', 'Yvelines, Hauts-de-Seine, Val-de-Marne, Seine-et-Marne, Loiret et Eure-et-Loir', 'Notre dépôt de matériel et de costumes est en Essonne même, à {{depot}} : le matériel arrive vite et à moindre frais.', 'd\'Étampes à Massy', 'offer:elmout'],
+        ['yvelines', 'Yvelines', '78', 'dans les Yvelines', 'Versailles, Saint-Germain-en-Laye, Mantes-la-Jolie, Rambouillet, Poissy, Saint-Quentin-en-Yvelines', 'Val-d\'Oise, Hauts-de-Seine, Essonne, Eure-et-Loir et Eure', $proche, 'de Rambouillet à Mantes-la-Jolie', 'offer:lhomme-fort'],
+        ['loiret', 'Loiret', '45', 'dans le Loiret', 'Orléans, Montargis, Pithiviers, Gien, Fleury-les-Aubrais, Olivet', 'Eure-et-Loir, Essonne, Seine-et-Marne, Yonne, Nièvre, Cher et Loir-et-Cher', $proche, 'd\'Orléans à Montargis', 'offer:ankou-lexperience'],
     ];
 }
 
 function site_zone_page(array $z, array $devisCta): array {
-    [, $nom, $num, $en, $villes, $voisins, $proche, $de] = $z;
+    [, $nom, $num, $en, $villes, $voisins, $proche, $de, $photo] = $z;
     return ['title' => "Spectacles et animations $en", 'group' => 'Zones d\'intervention',
         'description' => "Spectacles de rue, déambulations, animations médiévales et fêtes de village $en ($num) : CREANYX organise tout, devis immédiat en ligne.",
         'blocks' => [
-            ['type' => 'hero', 'variant' => 'page', 'kicker' => "$nom ($num)", 'title' => "Spectacles et animations $en", 'text' => "Fêtes de village, 14 juillet, festivals : un spectacle clés en main, $de.", 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
+            ['type' => 'hero', 'title' => "Spectacles et animations $en", 'text' => "Fêtes de village, 14 juillet, festivals : un spectacle clés en main, $de.", 'image' => $photo, 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
             ['type' => 'cards', 'title' => "Pourquoi CREANYX $en", 'intro' => '', 'items' => [
-                ['icon' => 'lieu', 'title' => 'Un dépôt tout proche', 'text' => $proche],
-                ['icon' => 'contrat', 'title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
-                ['icon' => 'mairie', 'title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
+                ['title' => 'Un dépôt tout proche', 'text' => $proche],
+                ['title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
+                ['title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
             ]],
             ['type' => 'offers', 'title' => "Spectacles à programmer $en", 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
             ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
@@ -55,9 +55,9 @@ function site_zone_page(array $z, array $devisCta): array {
 
 /** Pages par occasion : chacune montre les spectacles d'une catégorie du catalogue. */
 function site_occasion_pages(array $devisCta): array {
-    $p = fn(string $title, string $desc, string $kicker, string $h1, string $lead, string $theme, string $offersTitle, array $faq, string $filtre) => ['title' => $title, 'group' => 'Spectacles et événements', 'description' => $desc,
+    $p = fn(string $title, string $desc, string $h1, string $lead, string $theme, string $offersTitle, array $faq, string $filtre, string $photo) => ['title' => $title, 'group' => 'Spectacles et événements', 'description' => $desc,
         'blocks' => [
-            ['type' => 'hero', 'variant' => 'page', 'kicker' => $kicker, 'title' => $h1, 'text' => $lead, 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Tout le catalogue', $filtre, true)]],
+            ['type' => 'hero', 'title' => $h1, 'text' => $lead, 'image' => $photo, 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Tout le catalogue', $filtre, true)]],
             ['type' => 'offers', 'title' => $offersTitle, 'intro' => 'Chaque fiche donne la durée, le format, les besoins techniques et un devis immédiat.', 'theme' => $theme, 'limit' => '', 'filters' => false, 'une' => false],
             ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => $faq],
             site_guarantees(),
@@ -66,32 +66,32 @@ function site_occasion_pages(array $devisCta): array {
     $commun = ['q' => 'Intervenez-vous près de chez nous ?', 'a' => 'Partout en France, et en priorité en Seine-et-Marne, Eure-et-Loir, Essonne, Yvelines et Loiret : voir nos [zones d\'intervention](/zones-intervention/).'];
     return [
         'spectacle-de-rue' => $p('Spectacles de rue et déambulations', 'Spectacles de rue et déambulations pour fêtes de village, festivals, marchés et inaugurations : artistes déclarés, contrat clés en main, devis immédiat.',
-            'Spectacles de rue', 'Spectacles de rue et déambulations', 'Des artistes qui vont à la rencontre du public, dans les rues, sur les places et les marchés.', 'deambulation', 'Déambulations à programmer', [
+            'Spectacles de rue et déambulations', 'Des artistes qui vont à la rencontre du public, dans les rues, sur les places et les marchés.', 'deambulation', 'Déambulations à programmer', [
                 ['q' => 'Qu\'est-ce qu\'une déambulation ?', 'a' => 'Un spectacle mobile : les artistes se déplacent parmi le public au lieu de jouer sur une scène. Idéal pour animer un centre-ville, un marché ou une fête de village.'],
                 ['q' => 'Faut-il une scène ou une sonorisation ?', 'a' => 'Le plus souvent non. Les besoins techniques de chaque spectacle sont indiqués sur sa fiche.'],
                 $commun,
-            ], '/spectacles/?theme=deambulation'),
+            ], '/spectacles/?theme=deambulation', 'offer:reve-doree'),
         'animation-medievale' => $p('Animations et spectacles médiévaux', 'Spectacles et animations médiévales pour fêtes médiévales, journées du patrimoine et fêtes de village : chevaliers, contes, combats, costumes d\'époque.',
-            'Fêtes médiévales', 'Animations et spectacles médiévaux', 'Chevaliers, légendes et costumes d\'époque pour vos fêtes médiévales et journées du patrimoine.', 'historique', 'Spectacles historiques à programmer', [
+            'Animations et spectacles médiévaux', 'Chevaliers, légendes et costumes d\'époque pour vos fêtes médiévales et journées du patrimoine.', 'historique', 'Spectacles historiques à programmer', [
                 ['q' => 'Pour quels événements ?', 'a' => 'Fêtes médiévales, journées européennes du patrimoine, animations de château ou de centre historique, fêtes de village à thème.'],
                 ['q' => 'Pouvez-vous fournir des costumes pour les bénévoles ?', 'a' => 'Oui : notre atelier loue des costumes d\'époque. Voir la [location de costumes](/costumes/location/).'],
                 $commun,
-            ], '/spectacles/?theme=historique'),
+            ], '/spectacles/?theme=historique', '/assets/img/photos/atelier-tabard-medieval.jpg'),
         'spectacle-marche-de-noel' => $p('Spectacles et animations de Noël', 'Spectacles et animations de Noël pour marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année : déambulations, contes, spectacles jeune public.',
-            'Noël', 'Spectacles et animations de Noël', 'Pour vos marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année.', 'noel', 'Spectacles de Noël à programmer', [
+            'Spectacles et animations de Noël', 'Pour vos marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année.', 'noel', 'Spectacles de Noël à programmer', [
                 ['q' => 'Proposez-vous des spectacles pour un arbre de Noël de CSE ?', 'a' => 'Oui : spectacles jeune public et animations en salle. Le contrat est établi au nom de votre CSE ou de votre entreprise.'],
                 ['q' => 'Peut-on ajouter un feu d\'artifice ?', 'a' => 'Oui, dès 18 h, quand les enfants sont encore là : voir [les feux d\'hiver](/feux-hiver-voeux-du-maire/).'],
                 ['q' => 'Quand réserver ?', 'a' => 'Les dates de décembre partent vite : le plus tôt est le mieux. Le [créateur de devis](/devis/) vous donne une fourchette immédiate.'],
                 $commun,
-            ], '/spectacles/?theme=noel'),
+            ], '/spectacles/?theme=noel', 'offer:le-chapardeur-de-doudous'),
     ];
 }
 
 /** Guides pour les organisateurs. Uniquement des informations générales et vérifiables, sans montant inventé. */
 function site_guides(): array {
     $g = fn(string $title, string $desc, string $lead, string $body) => ['title' => $title, 'description' => $desc, 'blocks' => [
-        ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Guide', 'title' => $title, 'text' => $lead, 'image' => '', 'buttons' => []],
-        ['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => $body],
+        ['type' => 'hero', 'title' => $title, 'text' => $lead, 'image' => '', 'buttons' => []],
+        ['type' => 'text', 'title' => '', 'body' => $body],
     ]];
     return [
         'guide-organiser-fete-de-village' => $g('Organiser une fête de village : le guide',
@@ -120,51 +120,41 @@ function site_default_pages(): array {
         'accueil' => ['title' => 'Spectacles clés en main et production d\'artistes', 'group' => 'Accueil',
             'description' => 'CREANYX, producteur de spectacles vivants licencié (L2 et L3) : spectacles clés en main pour les communes et les événements partout en France, gestion de production pour les compagnies, location de costumes et feux d\'artifice.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'accueil', 'kicker' => 'Producteur de spectacles vivants · partout en France', 'title' => 'Des spectacles qui font vivre vos événements',
-                    'text' => 'Spectacles clés en main pour les communes, comités des fêtes, entreprises et CSE. Gestion de production pour les artistes et compagnies. Contrats, sécurité et démarches : c\'est pour nous.',
-                    'image' => '', 'buttons' => [site_btn('J\'organise un événement', '/spectacles/'), site_btn('Je suis artiste ou compagnie', '/production-artistes/', true)]],
-                ['type' => 'doors', 'title' => 'Vous êtes…', 'style' => 'photos', 'items' => [
-                    ['title' => 'Une mairie ou un comité des fêtes', 'text' => 'Spectacles clés en main, facture sur Chorus Pro, paiement par mandat administratif, sans acompte.', 'href' => '/collectivites/', 'label' => 'Programmer un spectacle', 'image' => 'offer:reve-doree'],
-                    ['title' => 'Une entreprise ou un CSE', 'text' => 'Fête du personnel, soirée, arbre de Noël : un événement monté pour vous, avec un seul contrat.', 'href' => '/creation-evenements/', 'label' => 'Créer mon événement', 'image' => '/assets/img/photos/huawei-scene.jpg'],
-                    ['title' => 'Une association ou un festival', 'text' => 'Des spectacles prêts à jouer et un devis immédiat, voyages et repas compris.', 'href' => '/spectacles/', 'label' => 'Voir le catalogue', 'image' => 'offer:elmout'],
-                    ['title' => 'Un artiste ou une compagnie', 'text' => 'Contrats, factures et paie sous nos licences, pour {{commission}} % des montants facturés.', 'href' => '/production-artistes/', 'label' => 'Confier ma production', 'image' => 'offer:remi-arteur-chantiste'],
+                ['type' => 'hero', 'title' => 'Des spectacles qui font vivre vos événements', 'text' => 'Clés en main, partout en France, pour communes, entreprises et associations.', 'image' => 'offer:remi-arteur-chantiste',
+                    'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Je suis artiste ou compagnie', '/production-artistes/', true)]],
+                ['type' => 'doors', 'title' => 'Que fêtez-vous ?', 'style' => 'photos', 'items' => [
+                    ['title' => 'Une fête d\'été', 'text' => 'Formules clés en main pour votre commune', 'href' => '/fetes-ete-14-juillet/', 'image' => 'offer:les-nomades-dalanis'],
+                    ['title' => 'Noël', 'text' => 'Marchés et arbres de Noël', 'href' => '/spectacle-marche-de-noel/', 'image' => 'offer:winter-bjorn'],
+                    ['title' => 'Une fête médiévale', 'text' => 'Déambulations, contes et costumes', 'href' => '/animation-medievale/', 'image' => '/assets/img/photos/atelier-tabard-medieval.jpg'],
+                    ['title' => 'Un événement d\'entreprise', 'text' => 'Soirée, CSE, fête du personnel', 'href' => '/creation-evenements/', 'image' => 'offer:eva-viktor'],
+                    ['title' => 'Un feu d\'artifice', 'text' => 'Artificier certifié F4-T2, démarches comprises', 'href' => '/feux-artifice/', 'image' => '/assets/img/photos/feu-lugano.jpg'],
                 ]],
-                ['type' => 'figures', 'title' => 'CREANYX en quelques chiffres', 'items' => [
-                    ['value' => '2021', 'label' => 'année de création'],
-                    ['value' => '20 à 40', 'label' => 'spectacles produits chaque année'],
-                    ['value' => 'Toute la France', 'label' => 'de 20 à 40 communes et organisateurs chaque année'],
-                    ['value' => 'Plus de {{nbCostumes}}', 'label' => 'costumes à l\'atelier'],
+                ['type' => 'offers', 'title' => 'À l\'affiche', 'intro' => '', 'style' => 'rail', 'choix' => 'les-pirates-et-le-coffre-maudit, le-chapardeur-de-doudous, reve-doree, les-kobolds, ankou-lexperience', 'theme' => '', 'limit' => '5', 'filters' => false, 'une' => false],
+                ['type' => 'split', 'title' => 'Vous créez, nous gérons', 'chiffre' => '{{commission}} %', 'body' => 'Contrats, factures et paie de vos artistes, sous nos licences, pour {{commission}} % des montants facturés.', 'image' => '', 'reverse' => false, 'buttons' => [site_btn('Calculer ma part', '/production-artistes/#ma-part', true)]],
+                ['type' => 'doors', 'title' => 'Aussi chez nous', 'style' => 'affiches', 'items' => [
+                    ['title' => 'Costumes', 'text' => '{{nbCostumes}} pièces et du sur-mesure', 'href' => '/costumes/', 'image' => '/assets/img/photos/atelier-corset-brode.jpg'],
+                    ['title' => 'Matériel', 'text' => 'Son, lumière, micros, consoles', 'href' => '/location-materiel/', 'image' => '/assets/img/photos/graal-nef.jpg'],
                 ]],
-                ['type' => 'doors', 'title' => 'Cinq univers, un seul interlocuteur', 'style' => 'photos', 'items' => [
-                    ['title' => 'Spectacles', 'text' => 'Déambulations, magie, cirque, contes, musique : un catalogue prêt à jouer chez vous.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => 'offer:auto'],
-                    ['title' => 'Feux d\'artifice', 'text' => 'Conception et tir par un artificier certifié F4-T2, démarches en préfecture comprises.', 'href' => '/feux-artifice/', 'label' => 'Préparer mon feu', 'image' => '/assets/img/photos/feu-florence.jpg'],
-                    ['title' => 'Fêtes d\'été et événements', 'text' => 'Des formules clés en main pour votre fête, ou un événement imaginé pour vous.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => 'offer:les-sisters-bubling'],
-                    ['title' => 'Location de matériel', 'text' => 'Louez son, lumière, micros et consoles pour vos cérémonies, fêtes et spectacles, livrés et installés si besoin.', 'href' => '/location-materiel/', 'label' => 'Louer du matériel', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2'],
-                    ['title' => 'Costumes', 'text' => 'Plus de {{nbCostumes}} pièces à louer et des créations sur mesure, nées dans notre atelier.', 'href' => '/costumes/', 'label' => 'Découvrir l\'atelier', 'image' => '/assets/img/photos/atelier-corsage-rouge.jpg'],
+                ['type' => 'cards', 'title' => 'Un contrat, une facture, un interlocuteur', 'intro' => '', 'items' => [
+                    ['title' => 'Licences L2 et L3', 'text' => 'Numéros inscrits sur chaque contrat'],
+                    ['title' => 'Contrat signé en ligne', 'text' => 'Conforme à votre statut'],
+                    ['title' => 'Artistes déclarés', 'text' => 'CREANYX est leur employeur'],
+                    ['title' => 'Mairies', 'text' => 'Chorus Pro, mandat, aucun acompte'],
                 ]],
-                ['type' => 'steps', 'title' => 'Votre devis en trois étapes', 'intro' => 'Pas de formulaire interminable : la fourchette de prix s\'affiche avant même que vous laissiez vos coordonnées.', 'items' => [
-                    ['title' => 'Choisissez', 'text' => 'Un ou plusieurs spectacles du catalogue, ajoutés à votre sélection.'],
-                    ['title' => 'Indiquez la date et la commune', 'text' => 'Voyages, repas et hébergement sont estimés automatiquement selon la distance.'],
-                    ['title' => 'Recevez la fourchette', 'text' => 'Puis le devis définitif après vérification de la date, sous {{delai}}.'],
-                ]],
-                ['type' => 'offers', 'title' => 'À programmer pour la saison qui vient', 'intro' => 'Une sélection de spectacles du catalogue. Chaque fiche donne la durée, le format, les besoins techniques et un devis immédiat.', 'theme' => 'saison', 'limit' => '6', 'filters' => false, 'une' => true],
-                site_guarantees(),
-                ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
-                $devisCta,
+                ['type' => 'interlocuteur', 'title' => 'Parlons de votre date', 'name' => 'Louis', 'text' => 'Réponse sous {{delai}}.', 'image' => '/assets/img/photos/interlocuteur.jpg'],
             ]],
 
         // ============================================================ SPECTACLES
         'spectacles' => ['title' => 'Spectacles et animations pour vos événements', 'group' => 'Spectacles et événements',
             'description' => 'Catalogue de spectacles clés en main pour communes, comités des fêtes, CSE et entreprises : déambulations, magie, cirque, contes, musique, Noël. Devis immédiat partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Spectacles et événements', 'title' => 'Des spectacles clés en main, partout en France', 'text' => 'Choisissez, créez votre devis en deux minutes : contrats, sécurité et démarches sont pour nous.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Catalogue à imprimer (PDF)', '/spectacles/catalogue/', true)]],
-                ['type' => 'offers', 'title' => 'Le catalogue', 'intro' => '', 'theme' => '', 'limit' => '', 'filters' => true, 'une' => false],
-                ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'items' => [
-                    ['title' => 'Fêtes d\'été et 14 juillet', 'text' => 'Animations de jour, spectacles du soir et feu d\'artifice : le programme complet de votre fête.', 'href' => '/fetes-ete-14-juillet/', 'label' => 'Préparer l\'été', 'image' => ''],
-                    ['title' => 'Création d\'événements', 'text' => 'Un événement imaginé pour vous, avec les artistes et techniciens qu\'il faut.', 'href' => '/creation-evenements/', 'label' => 'En savoir plus', 'image' => ''],
-                    ['title' => 'Location de matériel technique', 'text' => 'Enceintes, micros, consoles et lumière pour vos cérémonies, fêtes et spectacles.', 'href' => '/location-materiel/', 'label' => 'Voir le matériel', 'image' => ''],
+                ['type' => 'hero', 'title' => '{{nbSpectacles}} spectacles prêts à jouer', 'text' => '', 'image' => '', 'buttons' => []],
+                ['type' => 'offers', 'title' => '', 'intro' => '', 'style' => 'grille', 'choix' => '', 'theme' => '', 'limit' => '', 'filters' => true, 'une' => false],
+                ['type' => 'doors', 'title' => 'Besoin d\'autre chose ?', 'style' => 'liens', 'items' => [
+                    ['title' => 'Le catalogue à imprimer', 'text' => 'Toutes les fiches en PDF, pour votre réunion', 'href' => '/spectacles/catalogue/', 'image' => ''],
+                    ['title' => 'Une fête d\'été complète', 'text' => 'Animations de jour, spectacle du soir et feu d\'artifice', 'href' => '/fetes-ete-14-juillet/', 'image' => ''],
+                    ['title' => 'Un événement sur mesure', 'text' => 'Imaginé pour vous, avec les artistes et les techniciens qu\'il faut', 'href' => '/creation-evenements/', 'image' => ''],
                 ]],
-                site_guarantees(),
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
                     ['q' => 'Le prix affiché par le créateur de devis est-il définitif ?', 'a' => 'C\'est une estimation, calculée à partir du prix du spectacle et des frais de voyage, de repas et d\'hébergement selon la distance. Le devis définitif vous est envoyé après vérification de la date et des conditions techniques.'],
                     ['q' => 'Faut-il verser un acompte ?', 'a' => 'Non. Conformément aux usages de la profession, aucun acompte n\'est demandé. Le règlement intervient après la représentation, par virement ou par mandat administratif pour les collectivités.'],
@@ -172,13 +162,12 @@ function site_default_pages(): array {
                     ['q' => 'Et les droits d\'auteur (SACEM, SACD) ?', 'a' => 'Comme pour tout spectacle, l\'organisateur déclare l\'événement aux sociétés d\'auteurs. Nous vous indiquons ce qu\'il faut déclarer pour chaque spectacle.'],
                     ['q' => 'Que se passe-t-il en cas de pluie ?', 'a' => 'Pour un spectacle en plein air, prévoyez si possible une solution de repli couverte. Des intempéries rendant la représentation impossible ou dangereuse constituent un cas de force majeure : la décision est prise d\'un commun accord sur place.'],
                 ]],
-                $devisCta,
             ]],
 
         'fetes-ete-14-juillet' => ['title' => 'Spectacles pour les fêtes d\'été et le 14 juillet', 'group' => 'Spectacles et événements',
             'description' => 'Fête de village, 14 juillet, fête de la musique, marché nocturne : animations de jour, spectacles du soir et feux d\'artifice pour les communes et comités des fêtes, partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre fête d\'été, clés en main', 'text' => 'Artistes, programme et démarches : un seul contrat, de l\'après-midi jusqu\'au bouquet final.', 'image' => 'offer:les-sisters-bubling', 'buttons' => [site_btn('Voir les formules', '#formules'), site_btn('Créer mon devis', '/devis/', true)]],
+                ['type' => 'hero', 'title' => 'Votre fête d\'été, clés en main', 'text' => 'Artistes, programme et démarches : un seul contrat, de l\'après-midi jusqu\'au bouquet final.', 'image' => 'offer:les-nomades-dalanis', 'buttons' => [site_btn('Voir les formules', '#formules'), site_btn('Créer mon devis', '/devis/', true)]],
                 ['type' => 'pricing', 'title' => 'Trois formules, à composer à votre goût', 'items' => [
                     ['title' => 'Fête de village', 'price' => 'À partir de 2 800 €', 'text' => "Exemple de déroulé :\n- 15 h : déambulation dans les rues\n- 16 h 30 : spectacle jeune public\n- 21 h 30 : concert\nCompris : artistes déclarés, contrat de cession, sonorisation et technicien. Frais de déplacement en plus. Prix net : TVA non applicable."],
                     ['title' => 'Soirée guinguette du 13 juillet', 'price' => 'À partir de 5 200 €', 'text' => "Exemple de déroulé :\n- 19 h : déambulation à l'heure de l'apéritif\n- 20 h : guinguette : concert de musique populaire, jeux anciens, buvette\n- 22 h 15 : deuxième passage de la déambulation\n- 23 h : feu d'artifice\nCompris : artistes, sonorisation et technicien, artificier F4-T2, déclarations du feu. Frais de déplacement en plus. Prix net : TVA non applicable."],
@@ -192,9 +181,9 @@ function site_default_pages(): array {
                 ]],
                 ['type' => 'offers', 'title' => 'Spectacles pour l\'été', 'intro' => '', 'theme' => 'ete', 'limit' => '9', 'filters' => false, 'une' => false],
                 ['type' => 'cards', 'title' => 'Pensé pour les communes', 'intro' => '', 'items' => [
-                    ['icon' => 'calendrier', 'title' => 'Avant le vote du budget', 'text' => 'Une fourchette chiffrée tout de suite, un devis définitif sous {{delai}} pour l\'inscrire au budget.'],
-                    ['icon' => 'mairie', 'title' => 'Chorus Pro', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif à 30 jours, sans acompte.'],
-                    ['icon' => 'securite', 'title' => 'Sécurité', 'text' => 'Besoins techniques et espace de jeu précisés sur chaque fiche, pour préparer l\'arrêté et l\'accueil du public.'],
+                    ['title' => 'Avant le vote du budget', 'text' => 'Une fourchette chiffrée tout de suite, un devis définitif sous {{delai}} pour l\'inscrire au budget.'],
+                    ['title' => 'Chorus Pro', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif à 30 jours, sans acompte.'],
+                    ['title' => 'Sécurité', 'text' => 'Besoins techniques et espace de jeu précisés sur chaque fiche, pour préparer l\'arrêté et l\'accueil du public.'],
                 ]],
                 ['type' => 'faq', 'title' => 'Les questions des comités des fêtes', 'items' => [
                     ['q' => 'Peut-on mélanger les formules ?', 'a' => 'Oui. Chaque formule est un point de départ : composez votre programme avec le créateur de devis, spectacle par spectacle.'],
@@ -209,12 +198,12 @@ function site_default_pages(): array {
         'creation-evenements' => ['title' => 'Création d\'événements sur mesure', 'group' => 'Spectacles et événements',
             'description' => 'CREANYX imagine et produit votre événement : inauguration, fête du personnel, soirée de gala, festival, Noël. Artistes, costumes, technique et feux d\'artifice sous un même toit.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'title' => 'Votre événement, imaginé de A à Z', 'text' => 'Artistes, costumes, son et lumière, feu d\'artifice : une seule maison pour tout créer, et un seul contrat.', 'image' => 'offer:eva-viktor', 'buttons' => [site_btn('Parler de mon projet', '#demande'), site_btn('Voir les formats', '#formules', true)]],
+                ['type' => 'hero', 'title' => 'Votre événement, imaginé de A à Z', 'text' => 'Artistes, costumes, son et lumière, feu d\'artifice : une seule maison pour tout créer, et un seul contrat.', 'image' => 'offer:eva-viktor', 'buttons' => [site_btn('Parler de mon projet', '#demande'), site_btn('Voir les formats', '#formules', true)]],
                 ['type' => 'cards', 'title' => 'Ce que nous savons faire sous un même toit', 'intro' => 'Là où il faut d\'ordinaire quatre prestataires, vous n\'en avez qu\'un.', 'items' => [
-                    ['icon' => 'etoile', 'title' => 'Les artistes', 'text' => 'Déambulations, magie, cirque, musique : notre catalogue et nos réseaux.'],
-                    ['icon' => 'costume', 'title' => 'Les costumes', 'text' => 'Notre atelier habille artistes, figurants et équipes selon le thème de votre événement.'],
-                    ['icon' => 'musique', 'title' => 'La technique', 'text' => 'Son, micros et consoles de notre parc, installés et réglés pour votre lieu.'],
-                    ['icon' => 'feu', 'title' => 'Les feux', 'text' => 'Un feu d\'artifice ou un final pyrotechnique tiré par notre artificier certifié F4-T2.'],
+                    ['title' => 'Les artistes', 'text' => 'Déambulations, magie, cirque, musique : notre catalogue et nos réseaux.'],
+                    ['title' => 'Les costumes', 'text' => 'Notre atelier habille artistes, figurants et équipes selon le thème de votre événement.'],
+                    ['title' => 'La technique', 'text' => 'Son, micros et consoles de notre parc, installés et réglés pour votre lieu.'],
+                    ['title' => 'Les feux', 'text' => 'Un feu d\'artifice ou un final pyrotechnique tiré par notre artificier certifié F4-T2.'],
                 ]],
                 ['type' => 'steps', 'title' => 'Notre méthode en quatre temps', 'intro' => '', 'items' => [
                     ['title' => 'L\'écoute', 'text' => 'Votre public, votre lieu, votre budget, ce que vous voulez que vos invités retiennent.'],
@@ -241,7 +230,7 @@ function site_default_pages(): array {
         'location-materiel' => ['title' => 'Location de matériel technique', 'group' => 'Spectacles et événements',
             'description' => 'Location d\'enceintes, de consoles, de micros et de lumière pour vos cérémonies, fêtes et spectacles : prix au week-end, retrait près d\'Angerville ou livraison calculée en ligne.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'title' => 'Le matériel de vos événements, à louer', 'text' => 'Son et lumière : le matériel de nos spectacles, loué au week-end pour vos cérémonies, fêtes et concerts.', 'image' => 'offer:enceinte-colonne-elokance-line-pro-2', 'buttons' => [site_btn('Voir le matériel', '#materiel'), site_btn('Demander un devis', '#demande', true)]],
+                ['type' => 'hero', 'title' => 'Le matériel de vos événements, à louer', 'text' => 'Son et lumière : le matériel de nos spectacles, loué au week-end pour vos cérémonies, fêtes et concerts.', 'image' => '/assets/img/photos/graal-nef.jpg', 'buttons' => [site_btn('Voir le matériel', '#materiel'), site_btn('Demander un devis', '#demande', true)]],
                 ['type' => 'gear', 'title' => 'Le matériel à louer', 'intro' => 'Prix au week-end, du vendredi au lundi, et à la semaine. La caution est rendue au retour du matériel.'],
                 ['type' => 'pricing', 'title' => 'Des packs selon votre événement', 'items' => [
                     ['title' => 'Cérémonie et discours', 'price' => '75 €', 'text' => "Le week-end.\n- 1 enceinte colonne Elokance Line Pro 2\n- 1 micro sans fil HF\nPour une inauguration, des vœux ou une cérémonie en plein air."],
@@ -250,9 +239,9 @@ function site_default_pages(): array {
                     ['title' => 'Lumière de soirée', 'price' => '225 €', 'text' => "Le week-end.\n- 8 projecteurs PAR LED\n- 2 barres LED\n- 1 lyre motorisée\n- 1 interface DMX USB\nPour une piste de danse, une scène ou une façade mise en couleurs."],
                 ]],
                 ['type' => 'cards', 'title' => 'En option', 'intro' => 'Un pack coûte 10 % de moins que ses articles loués séparément.', 'items' => [
-                    ['icon' => 'lieu', 'title' => 'Livraison', 'text' => 'Nous livrons et reprenons le matériel sur le lieu de votre événement. Le prix dépend de la distance depuis notre dépôt : calculez-le ci-dessus. Le retrait au dépôt est gratuit.'],
-                    ['icon' => 'outil', 'title' => 'Installation', 'text' => 'Notre technicien monte et règle le matériel avant votre événement, puis le démonte. Elle est comprise dans l\'option technicien.'],
-                    ['icon' => 'contact', 'title' => 'Technicien', 'text' => 'Un technicien son et lumière reste sur place toute la journée : {{cachetTechnicien}} par jour (1 cachet), plus ses repas, et sa nuit si l\'événement est loin.'],
+                    ['title' => 'Livraison', 'text' => 'Nous livrons et reprenons le matériel sur le lieu de votre événement. Le prix dépend de la distance depuis notre dépôt : calculez-le ci-dessus. Le retrait au dépôt est gratuit.'],
+                    ['title' => 'Installation', 'text' => 'Notre technicien monte et règle le matériel avant votre événement, puis le démonte. Elle est comprise dans l\'option technicien.'],
+                    ['title' => 'Technicien', 'text' => 'Un technicien son et lumière reste sur place toute la journée : {{cachetTechnicien}} par jour (1 cachet), plus ses repas, et sa nuit si l\'événement est loin.'],
                 ]],
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
                     ['q' => 'Où récupérer le matériel ?', 'a' => 'Notre dépôt se trouve en Eure-et-Loir, près d\'Angerville, entre Chartres, Étampes et Orléans. Le lieu exact vous est communiqué après la réservation, pour la sécurité de nos locaux.'],
@@ -268,18 +257,18 @@ function site_default_pages(): array {
         'production-artistes' => ['title' => 'Production d\'artistes : nous gérons, vous créez', 'group' => 'Production d\'artistes',
             'description' => 'Gestion de production pour compagnies et artistes : contrats, devis, factures et paie sous licences L2 et L3, pour {{commission}} % des montants facturés.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'kicker' => 'Pour les artistes et les compagnies', 'title' => 'Vous créez, nous gérons', 'text' => 'Contrats, devis, factures et paie de vos artistes, par une structure licenciée (L2 et L3). Un seul tarif, annoncé d\'emblée : {{commission}} % des montants facturés.', 'image' => '', 'buttons' => [site_btn('Calculer ma part', '#ma-part'), site_btn('Confier ma production', '#confier', true)]],
-                ['type' => 'split', 'kicker' => 'Pour qui ?', 'title' => 'Compagnies, artistes et associations sans licence ou sans administrateur', 'body' => "Vous jouez, vous vendez vos dates, mais l'administratif vous prend un temps précieux — ou vous n'avez pas de licence d'entrepreneur de spectacles pour signer vos contrats.\n\nCREANYX devient votre producteur : nous établissons les contrats avec les organisateurs, facturons, et salarions vos artistes en respectant la convention collective. Vous gardez la main sur votre spectacle et vos choix artistiques.", 'image' => '', 'reverse' => false, 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Vous créez, nous gérons', 'text' => 'Contrats, factures et paie de vos artistes, sous nos licences L2 et L3.', 'image' => 'offer:flavio-cipriano', 'buttons' => [site_btn('Confier ma production', '#confier'), site_btn('Calculer ma part', '#ma-part', true)]],
+                ['type' => 'part', 'title' => 'Calculez votre part', 'intro' => ''],
+                ['type' => 'split', 'title' => 'Sans licence ou sans administrateur ?', 'body' => "Compagnies, artistes, associations : vous jouez, vous vendez vos dates, mais l'administratif vous prend un temps précieux, ou vous n'avez pas de licence d'entrepreneur de spectacles pour signer vos contrats.\n\nCREANYX devient votre producteur : nous établissons les contrats avec les organisateurs, facturons, et salarions vos artistes en respectant la convention collective. Vous gardez la main sur votre spectacle et vos choix artistiques.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'pricing', 'title' => 'Un tarif clair', 'items' => [
                     ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession adaptés à chaque organisateur\n- devis et factures, dépôt Chorus Pro pour les collectivités\n- paie et déclarations de vos artistes\n- signature électronique et relances automatiques"],
                     ['title' => 'Diffusion', 'price' => '20 %', 'text' => "des montants des dates que nous vendons pour vous, en option.\nVotre spectacle présenté dans nos mailings aux communes, nos espaces programmateurs et le catalogue du site. Aucun chiffre de ventes n'est promis."],
                 ]],
-                ['type' => 'part', 'title' => 'Calculez votre part', 'intro' => 'Pour chaque date que vous vendez et que nous gérons.'],
                 ['type' => 'cards', 'title' => 'Ce qui fait la différence', 'intro' => '', 'items' => [
-                    ['icon' => 'licence', 'title' => 'Deux licences', 'text' => 'Licences L2 (producteur) et L3 (diffuseur) : nous pouvons produire et diffuser vos spectacles.'],
-                    ['icon' => 'outil', 'title' => 'Des outils de pro', 'text' => 'Contrats conformes selon le type de client, signature électronique, relances automatiques, calcul des minima de la convention collective.'],
-                    ['icon' => 'mairie', 'title' => 'Prêts pour les mairies', 'text' => 'Facturation Chorus Pro et documents administratifs à jour dans un coffre-fort, envoyés en un clic.'],
-                    ['icon' => 'contact', 'title' => 'Un interlocuteur unique', 'text' => 'Un seul contact, joignable, qui connaît votre spectacle et vos organisateurs.'],
+                    ['title' => 'Deux licences', 'text' => 'Licences L2 (producteur) et L3 (diffuseur) : nous pouvons produire et diffuser vos spectacles.'],
+                    ['title' => 'Des outils de pro', 'text' => 'Contrats conformes selon le type de client, signature électronique, relances automatiques, calcul des minima de la convention collective.'],
+                    ['title' => 'Prêts pour les mairies', 'text' => 'Facturation Chorus Pro et documents administratifs à jour dans un coffre-fort, envoyés en un clic.'],
+                    ['title' => 'Un interlocuteur unique', 'text' => 'Un seul contact, joignable, qui connaît votre spectacle et vos organisateurs.'],
                 ]],
                 ['type' => 'steps', 'title' => 'Comment ça marche', 'intro' => '', 'items' => [
                     ['title' => 'Premier échange', 'text' => 'Nous découvrons votre spectacle, votre équipe et vos dates prévues.'],
@@ -301,7 +290,7 @@ function site_default_pages(): array {
         'costumes' => ['title' => 'Costumes de scène : location et création sur mesure', 'group' => 'Costumes',
             'description' => 'L\'atelier CREANYX : costumes cousus main, plus de {{nbCostumes}} pièces à louer pour le théâtre, le cinéma et l\'événementiel, et des créations sur mesure.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'plein', 'title' => 'L\'atelier où naissent les personnages', 'text' => 'Costumes cousus main, à louer ou créés sur mesure pour la scène, le cinéma et vos événements.', 'image' => '/assets/img/photos/atelier-kimono-eventail.jpg', 'buttons' => [site_btn('Louer un costume', '/costumes/location/'), site_btn('Créer sur mesure', '/costumes/creation/', true)]],
+                ['type' => 'hero', 'title' => 'L\'atelier où naissent les personnages', 'text' => 'Costumes cousus main, à louer ou créés sur mesure pour la scène, le cinéma et vos événements.', 'image' => '/assets/img/photos/atelier-kimono-eventail.jpg', 'buttons' => [site_btn('Louer un costume', '/costumes/location/'), site_btn('Créer sur mesure', '/costumes/creation/', true)]],
                 ['type' => 'split', 'title' => 'CREANYX est née dans un atelier', 'body' => "Avant les spectacles, il y avait l'aiguille. CREANYX a d'abord été un atelier de création de costumes. Les compagnies sont venues pour un pourpoint, une robe, un masque, puis pour le reste : les artistes, la production, l'événement.\n\nL'atelier est resté le cœur de la maison. On y dessine, on y coupe, on y coud et on y essaie, pièce par pièce.", 'image' => '/assets/img/photos/atelier-atelier-travail.jpg', 'reverse' => false, 'buttons' => [site_btn('Notre histoire', '/a-propos/', true)]],
                 ['type' => 'steps', 'title' => 'De l\'esquisse au costume', 'intro' => '', 'items' => [
                     ['title' => 'L\'esquisse', 'text' => 'Le personnage prend forme sur le papier : silhouette, couleurs, références.', 'image' => '/assets/img/photos/atelier-esquisse-robe.jpg'],
@@ -314,23 +303,23 @@ function site_default_pages(): array {
                 ['type' => 'gallery', 'title' => 'Robes, corsets et dentelles', 'images' => ['/assets/img/photos/atelier-corset-brode.jpg', '/assets/img/photos/atelier-corset-dos.jpg', '/assets/img/photos/atelier-robe-dentelle.jpg', '/assets/img/photos/atelier-robe-bleue.jpg', '/assets/img/photos/atelier-robe-rouge-foret.jpg', '/assets/img/photos/atelier-kimono.jpg']],
                 ['type' => 'gallery', 'title' => 'Fantastique et post-apocalyptique', 'images' => ['/assets/img/photos/atelier-masque-postapo.jpg', '/assets/img/photos/atelier-masque-crane.jpg', '/assets/img/photos/atelier-esquisse-tutu.jpg']],
                 ['type' => 'doors', 'title' => 'Louer ou créer ?', 'style' => 'photos', 'items' => [
-                    ['title' => 'Location de costumes', 'text' => 'Plus de {{nbCostumes}} pièces prêtes à porter, {{costumesPrix}} le week-end.', 'href' => '/costumes/location/', 'label' => 'Voir la location', 'image' => '/assets/img/photos/atelier-manteau-renaissance.jpg'],
-                    ['title' => 'Création sur mesure', 'text' => 'Un costume unique, dessiné et cousu pour votre personnage.', 'href' => '/costumes/creation/', 'label' => 'Voir la création', 'image' => '/assets/img/photos/atelier-esquisse-tutu.jpg'],
+                    ['title' => 'Location de costumes', 'text' => 'Plus de {{nbCostumes}} pièces prêtes à porter, {{costumesPrix}} le week-end.', 'href' => '/costumes/location/', 'image' => '/assets/img/photos/atelier-manteau-renaissance.jpg'],
+                    ['title' => 'Création sur mesure', 'text' => 'Un costume unique, dessiné et cousu pour votre personnage.', 'href' => '/costumes/creation/', 'image' => '/assets/img/photos/atelier-esquisse-tutu.jpg'],
                 ]],
             ]],
         'costumes/location' => ['title' => 'Location de costumes', 'group' => 'Costumes',
             'description' => 'Plus de {{nbCostumes}} costumes historiques et fantastiques à louer pour le théâtre, le cinéma et l\'événementiel, {{costumesPrix}} le week-end. Tarifs semaine, mois et associations.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Louez l\'histoire, vivez la scène', 'text' => 'Plus de {{nbCostumes}} costumes cousus main, du Moyen Âge au fantastique, prêts pour votre spectacle ou votre fête.', 'image' => '/assets/img/photos/atelier-robe-dentelle.jpg', 'buttons' => [site_btn('Réserver', '#demande'), site_btn('Voir les tarifs', '#formules', true)]],
+                ['type' => 'hero', 'title' => 'Louez l\'histoire, vivez la scène', 'text' => 'Plus de {{nbCostumes}} costumes cousus main, du Moyen Âge au fantastique, prêts pour votre spectacle ou votre fête.', 'image' => '/assets/img/photos/atelier-robe-dentelle.jpg', 'buttons' => [site_btn('Réserver', '#demande'), site_btn('Voir les tarifs', '#formules', true)]],
                 ['type' => 'pricing', 'title' => 'Des formules pour chaque projet', 'items' => [
                     ['title' => 'Le week-end', 'price' => '{{costumesPrix}}', 'text' => "Par costume complet.\n- idéal pour une fête, un festival, une soirée\n- livraison en sus"],
                     ['title' => 'Semaine et mois', 'price' => 'Sur devis', 'text' => "Pour les longues productions : théâtre, tournage, saison.\n- tarif dégressif selon le volume\n- conseil et ajustements compris"],
                     ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- 20 % de réduction sur présentation des statuts"],
                 ]],
                 ['type' => 'cards', 'title' => 'Pourquoi louer à l\'atelier ?', 'intro' => '', 'items' => [
-                    ['icon' => 'costume', 'title' => 'Des costumes faits main', 'text' => 'Nos pièces sortent de l\'atelier : coupes, matières et finitions pensées pour la scène.'],
-                    ['icon' => 'contact', 'title' => 'Un conseil sur mesure', 'text' => 'Nous vous guidons selon votre projet, votre budget et vos délais.'],
-                    ['icon' => 'stock', 'title' => 'Plus de {{nbCostumes}} références', 'text' => 'Médiéval, Renaissance, XVIIIe, Belle Époque, fantastique, post-apocalyptique.'],
+                    ['title' => 'Des costumes faits main', 'text' => 'Nos pièces sortent de l\'atelier : coupes, matières et finitions pensées pour la scène.'],
+                    ['title' => 'Un conseil sur mesure', 'text' => 'Nous vous guidons selon votre projet, votre budget et vos délais.'],
+                    ['title' => 'Plus de {{nbCostumes}} références', 'text' => 'Médiéval, Renaissance, XVIIIe, Belle Époque, fantastique, post-apocalyptique.'],
                 ]],
                 ['type' => 'gallery', 'title' => 'Quelques pièces de l\'atelier', 'images' => ['/assets/img/photos/atelier-chevalier.jpg', '/assets/img/photos/atelier-tabard-medieval.jpg', '/assets/img/photos/atelier-pourpoint-violet.jpg', '/assets/img/photos/atelier-corset-brode.jpg', '/assets/img/photos/atelier-robe-bleue.jpg', '/assets/img/photos/atelier-masque-postapo.jpg']],
                 ['type' => 'steps', 'title' => 'Comment fonctionne la location ?', 'intro' => 'Nous vous accompagnons de la sélection à la restitution.', 'items' => [
@@ -343,7 +332,7 @@ function site_default_pages(): array {
         'costumes/creation' => ['title' => 'Création de costumes sur mesure', 'group' => 'Costumes',
             'description' => 'Costumes créés sur mesure dans l\'atelier CREANYX pour le cinéma, le théâtre et les événements : esquisse, matières, patronage, couture, essayages.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Chaque costume commence par une vision', 'text' => 'Vous imaginez le personnage. Nous le dessinons, le coupons et le cousons pour qu\'il vive sur scène.', 'image' => '/assets/img/photos/atelier-couture-machine.jpg', 'buttons' => [site_btn('Demander une création', '#demande')]],
+                ['type' => 'hero', 'title' => 'Chaque costume commence par une vision', 'text' => 'Vous imaginez le personnage. Nous le dessinons, le coupons et le cousons pour qu\'il vive sur scène.', 'image' => '/assets/img/photos/atelier-couture-machine.jpg', 'buttons' => [site_btn('Demander une création', '#demande')]],
                 ['type' => 'steps', 'title' => 'De l\'idée à la scène', 'intro' => '', 'items' => [
                     ['title' => 'Inspiration et esquisse', 'text' => 'Échange avec vous, choix du style et des références, premiers croquis.', 'image' => '/assets/img/photos/atelier-esquisse-tutu.jpg'],
                     ['title' => 'Sélection des matières', 'text' => 'Étoffes, textures, couleurs et ornements selon le rendu recherché.', 'image' => '/assets/img/photos/atelier-outils-cuir.jpg'],
@@ -359,7 +348,7 @@ function site_default_pages(): array {
         'feux-artifice' => ['title' => 'Feux d\'artifice pour communes et événements', 'group' => 'Feux d\'artifice',
             'description' => 'Feux d\'artifice traditionnels et pyro-symphoniques pour communes et événements privés : conception, tir par un artificier certifié F4-T2, déclaration en préfecture et dossier de sécurité compris.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'plein', 'title' => 'Le bouquet final de votre fête', 'text' => 'Conception, tir par un artificier certifié F4-T2 et déclarations en préfecture : vous n\'avez plus qu\'à lever les yeux.', 'image' => '/assets/img/photos/feu-florence.jpg', 'buttons' => [site_btn('Demander une étude', '#demande'), site_btn('Voir les formules', '#formules', true)]],
+                ['type' => 'hero', 'title' => 'Le bouquet final de votre fête', 'text' => 'Conception, tir par un artificier certifié F4-T2 et déclarations en préfecture : vous n\'avez plus qu\'à lever les yeux.', 'image' => '/assets/img/photos/feu-florence.jpg', 'buttons' => [site_btn('Demander une étude', '#demande'), site_btn('Voir les formules', '#formules', true)]],
                 ['type' => 'pricing', 'title' => 'Des feux prêts à tirer, ou sur mesure', 'items' => [
                     ['title' => 'Feu de fête de village', 'price' => 'À partir de 1 125 €', 'text' => "Pour les fêtes votives, les fêtes de quartier et les fins de saison.\n- durée : à partir de 3 minutes\n- prix net (TVA non applicable), frais de déplacement en plus\n- tir par un artificier certifié F4-T2\n- déclarations et dossier de sécurité compris"],
                     ['title' => 'Feu du 14 juillet', 'price' => 'À partir de 1 125 €', 'text' => "Le grand rendez-vous de l'été, pensé pour un large public.\n- durée : à partir de 3 minutes\n- prix net (TVA non applicable), frais de déplacement en plus\n- final en bouquet\n- déclarations et dossier de sécurité compris"],
@@ -387,11 +376,11 @@ function site_default_pages(): array {
         'feu-artifice-interdit' => ['title' => 'Feu d\'artifice interdit : trois alternatives', 'group' => 'Feux d\'artifice',
             'description' => 'Feu d\'artifice interdit par le préfet ? Spectacle sans flamme, feu d\'hiver ou date de report au contrat : trois solutions pour garder la fête de votre commune.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'title' => 'Feu d\'artifice interdit ? Votre fête a lieu quand même.', 'text' => 'Un spectacle sans flamme, un feu en hiver ou une date de report déjà écrite au contrat : décidez avant le vote du budget.', 'image' => 'offer:les-nomades-dalanis', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Préparer ma fête', '#demande', true)]],
+                ['type' => 'hero', 'title' => 'Feu d\'artifice interdit ? Votre fête a lieu quand même.', 'text' => 'Un spectacle sans flamme, un feu en hiver ou une date de report déjà écrite au contrat : décidez avant le vote du budget.', 'image' => 'offer:lfm', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Préparer ma fête', '#demande', true)]],
                 ['type' => 'doors', 'title' => 'Trois solutions', 'style' => 'liens', 'items' => [
-                    ['title' => 'Un spectacle sans flamme', 'text' => 'Déambulation, magie, cirque ou concert : réservé dès maintenant, il a lieu même si les feux sont interdits.', 'href' => '/spectacles/', 'label' => 'Voir les spectacles', 'image' => ''],
-                    ['title' => 'Un feu en hiver', 'text' => 'Marché de Noël ou vœux du maire : la nuit tombe tôt, les enfants voient le feu avant le dîner.', 'href' => '/feux-hiver-voeux-du-maire/', 'label' => 'Préparer un feu d\'hiver', 'image' => ''],
-                    ['title' => 'Un spectacle et un feu, le même soir', 'text' => 'Un seul contrat. Si le feu est interdit, le spectacle joue quand même et le feu est reporté à la date déjà écrite.', 'href' => '#demande', 'label' => 'Préparer ma fête', 'image' => ''],
+                    ['title' => 'Un spectacle sans flamme', 'text' => 'Déambulation, magie, cirque ou concert : réservé dès maintenant, il a lieu même si les feux sont interdits.', 'href' => '/spectacles/', 'image' => ''],
+                    ['title' => 'Un feu en hiver', 'text' => 'Marché de Noël ou vœux du maire : la nuit tombe tôt, les enfants voient le feu avant le dîner.', 'href' => '/feux-hiver-voeux-du-maire/', 'image' => ''],
+                    ['title' => 'Un spectacle et un feu, le même soir', 'text' => 'Un seul contrat. Si le feu est interdit, le spectacle joue quand même et le feu est reporté à la date déjà écrite.', 'href' => '#demande', 'image' => ''],
                 ]],
                 ['type' => 'figures', 'title' => 'Pourquoi décider maintenant', 'items' => [
                     ['value' => '30', 'label' => 'départements au moins ont annulé des feux du 14 juillet 2026 ([ICI](https://www.ici.fr/infos/societe/14-juillet-face-au-risque-d-incendie-de-nombreux-feux-d-artifice-annules-dans-plusieurs-departements-6866398))'],
@@ -417,11 +406,11 @@ function site_default_pages(): array {
         'feux-hiver-voeux-du-maire' => ['title' => 'Feux d\'hiver, Noël et vœux du maire', 'group' => 'Feux d\'artifice',
             'description' => 'Un feu d\'artifice de Noël tiré à 18 h, des spectacles de Noël et des artistes pour les vœux du maire : le programme d\'hiver de votre commune.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'sombre', 'title' => 'Cet hiver, le feu d\'artifice est à 18 h', 'text' => 'La nuit tombe tôt : les enfants voient le bouquet avant le dîner. Ajoutez un spectacle de Noël l\'après-midi, ou un artiste pour les vœux du maire.', 'image' => '/assets/img/photos/feu-lugano.jpg', 'buttons' => [site_btn('Créer mon devis', '/devis/?theme=noel'), site_btn('Demander un feu', '#demande', true)]],
+                ['type' => 'hero', 'title' => 'Cet hiver, le feu d\'artifice est à 18 h', 'text' => 'La nuit tombe tôt : les enfants voient le bouquet avant le dîner. Ajoutez un spectacle de Noël l\'après-midi, ou un artiste pour les vœux du maire.', 'image' => '/assets/img/photos/feu-lugano.jpg', 'buttons' => [site_btn('Créer mon devis', '/devis/?theme=noel'), site_btn('Demander un feu', '#demande', true)]],
                 ['type' => 'doors', 'title' => 'Trois rendez-vous d\'hiver', 'style' => 'photos', 'items' => [
-                    ['title' => 'Le Noël de la commune', 'text' => 'Lutins, contes et déambulations pour le marché ou l\'arbre de Noël.', 'href' => '/spectacle-marche-de-noel/', 'label' => 'Voir les spectacles de Noël', 'image' => 'offer:winter-bjorn'],
-                    ['title' => 'Le feu d\'hiver', 'text' => 'Le même artificier, les mêmes démarches et la même sécurité qu\'en été.', 'href' => '/feux-artifice/', 'label' => 'Voir les formules', 'image' => '/assets/img/photos/feu-florence.jpg'],
-                    ['title' => 'Les vœux du maire', 'text' => 'Magie, chanson ou musique en salle, avant le verre de l\'amitié.', 'href' => '/spectacles/?theme=scene', 'label' => 'Voir les spectacles de scène', 'image' => 'offer:eva-viktor'],
+                    ['title' => 'Le Noël de la commune', 'text' => 'Lutins, contes et déambulations pour le marché ou l\'arbre de Noël.', 'href' => '/spectacle-marche-de-noel/', 'image' => 'offer:winter-bjorn'],
+                    ['title' => 'Le feu d\'hiver', 'text' => 'Le même artificier, les mêmes démarches et la même sécurité qu\'en été.', 'href' => '/feux-artifice/', 'image' => '/assets/img/photos/feu-florence.jpg'],
+                    ['title' => 'Les vœux du maire', 'text' => 'Magie, chanson ou musique en salle, avant le verre de l\'amitié.', 'href' => '/spectacles/?theme=scene', 'image' => 'offer:eva-viktor'],
                 ]],
                 ['type' => 'steps', 'title' => 'Un exemple de programme', 'intro' => '', 'items' => [
                     ['title' => '15 h 30 : déambulation', 'text' => 'Des personnages accueillent les familles sur le marché de Noël.'],
@@ -443,14 +432,14 @@ function site_default_pages(): array {
         'collectivites' => ['title' => 'Pour les collectivités', 'group' => 'Spectacles et événements',
             'description' => 'Programmer un spectacle avec CREANYX quand on est une commune : marchés publics, Chorus Pro, mandat administratif, licences et attestations disponibles.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Communes, intercommunalités, comités des fêtes', 'title' => 'Programmer un spectacle, simplement', 'text' => 'Tout ce dont votre service a besoin pour engager la dépense, sans relance ni papier manquant.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
+                ['type' => 'hero', 'title' => 'Programmer un spectacle, simplement', 'text' => 'Tout ce dont votre service a besoin pour engager la dépense, sans relance ni papier manquant.', 'image' => 'offer:les-pirates-et-le-coffre-maudit', 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
                 ['type' => 'cards', 'title' => 'Ce que nous fournissons', 'intro' => '', 'items' => [
-                    ['icon' => 'contrat', 'title' => 'Devis puis contrat de cession', 'text' => 'Rédigé pour une personne publique, signé en ligne par l\'élu ou l\'agent habilité.'],
-                    ['icon' => 'mairie', 'title' => 'Facture sur Chorus Pro', 'text' => 'Avec le numéro d\'engagement et le code service que vous nous indiquez.'],
-                    ['icon' => 'paie', 'title' => 'Mandat administratif', 'text' => 'Paiement à 30 jours après la représentation, aucun acompte.'],
-                    ['icon' => 'licence', 'title' => 'Pièces administratives', 'text' => 'Licences, Kbis, attestation d\'assurance et attestation de vigilance URSSAF sur simple demande.'],
+                    ['title' => 'Devis puis contrat de cession', 'text' => 'Rédigé pour une personne publique, signé en ligne par l\'élu ou l\'agent habilité.'],
+                    ['title' => 'Facture sur Chorus Pro', 'text' => 'Avec le numéro d\'engagement et le code service que vous nous indiquez.'],
+                    ['title' => 'Mandat administratif', 'text' => 'Paiement à 30 jours après la représentation, aucun acompte.'],
+                    ['title' => 'Pièces administratives', 'text' => 'Licences, Kbis, attestation d\'assurance et attestation de vigilance URSSAF sur simple demande.'],
                 ]],
-                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'align' => 'gauche', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour un feu d'artifice, [une date de report écrite au contrat](/feu-artifice-interdit/) vous évite de tout recommencer si le préfet interdit le tir.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
+                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour un feu d'artifice, [une date de report écrite au contrat](/feu-artifice-interdit/) vous évite de tout recommencer si le préfet interdit le tir.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
                 site_guarantees(),
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
             ]],
@@ -459,14 +448,14 @@ function site_default_pages(): array {
         'zones-intervention' => ['title' => 'Zones d\'intervention', 'group' => 'Spectacles et événements',
             'description' => 'CREANYX intervient partout en France, en priorité en Seine-et-Marne, Eure-et-Loir, Essonne, Yvelines et Loiret, près de son dépôt d\'Angerville.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Partout en France', 'title' => 'Nos zones d\'intervention', 'text' => 'Partout en France, avec un dépôt à {{depot}} au cœur du bassin parisien et de la Beauce.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
+                ['type' => 'hero', 'title' => 'Nos zones d\'intervention', 'text' => 'Partout en France, avec un dépôt à {{depot}} au cœur du bassin parisien et de la Beauce.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
                 ['type' => 'doors', 'title' => 'Par département', 'style' => 'liens', 'items' => array_map(fn($z) => ['title' => $z[1] . ' (' . $z[2] . ')', 'text' => 'Spectacles, animations et feux d\'artifice ' . $z[3] . '.', 'href' => '/spectacles-' . $z[0] . '/', 'label' => 'Voir', 'image' => ''], site_zones())],
                 $devisCta,
             ]],
         'guides' => ['title' => 'Guides pour les organisateurs', 'group' => 'Guides',
             'description' => 'Guides pratiques pour les mairies, comités des fêtes et associations : organiser une fête, estimer le budget d\'un spectacle, faire les démarches.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Guides', 'title' => 'Guides pour les organisateurs', 'text' => 'Ce qu\'il faut savoir pour organiser une fête ou un spectacle, sans mauvaise surprise.', 'image' => '', 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Guides pour les organisateurs', 'text' => 'Ce qu\'il faut savoir pour organiser une fête ou un spectacle, sans mauvaise surprise.', 'image' => '', 'buttons' => []],
                 ['type' => 'doors', 'title' => '', 'style' => 'liens', 'items' => array_map(fn($slug) => ['title' => site_guides()[$slug]['title'], 'text' => site_guides()[$slug]['description'], 'href' => '/' . $slug . '/', 'label' => 'Lire le guide', 'image' => ''], array_keys(site_guides()))],
                 $devisCta,
             ]],
@@ -478,22 +467,22 @@ function site_default_pages(): array {
         'references' => ['title' => 'Références', 'group' => 'CREANYX',
             'description' => 'Communes, associations et entreprises qui ont accueilli des spectacles produits par CREANYX.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Références', 'title' => 'Ils nous ont fait confiance', 'text' => 'Communes, associations et entreprises qui ont accueilli nos spectacles.', 'image' => '', 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Ils nous ont fait confiance', 'text' => 'Communes, associations et entreprises qui ont accueilli nos spectacles.', 'image' => '', 'buttons' => []],
                 ['type' => 'clients', 'title' => '', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
                 $devisCta,
             ]],
         'a-propos' => ['title' => 'À propos de CREANYX', 'group' => 'CREANYX',
             'description' => 'CREANYX, société de production et de diffusion de spectacles vivants basée à Ploërmel (Morbihan), intervient partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'À propos', 'title' => 'Créer des moments qui restent', 'text' => 'CREANYX produit et diffuse des spectacles vivants, accompagne des compagnies et habille les scènes.', 'image' => '', 'buttons' => []],
-                ['type' => 'split', 'kicker' => 'Notre histoire', 'title' => 'Une maison de production à taille humaine', 'body' => "CREANYX est une société de production et de diffusion de spectacles vivants, installée à Ploërmel, dans le Morbihan, avec un dépôt de costumes à {{depot}}. Nous intervenons partout en France.\n\nNous valorisons la créativité et la diversité artistique, et nous aimons faire découvrir des artistes au public des communes, des fêtes et des entreprises.\n\nCREANYX est née dans l'atelier : la société a d'abord été créée pour concevoir et fabriquer des costumes. En habillant des comédiens, des compagnies et des événements, nous avons appris ce qu'il faut pour qu'un spectacle tienne debout : la technique, la logistique, les contrats, la sécurité. De projet en projet, l'atelier est devenu une maison de production, sans rien perdre du goût du détail qui fait un beau costume.", 'image' => '', 'reverse' => false, 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Créer des moments qui restent', 'text' => 'CREANYX produit et diffuse des spectacles vivants, accompagne des compagnies et habille les scènes.', 'image' => '', 'buttons' => []],
+                ['type' => 'split', 'title' => 'Une maison de production à taille humaine', 'body' => "CREANYX est une société de production et de diffusion de spectacles vivants, installée à Ploërmel, dans le Morbihan, avec un dépôt de costumes à {{depot}}. Nous intervenons partout en France.\n\nNous valorisons la créativité et la diversité artistique, et nous aimons faire découvrir des artistes au public des communes, des fêtes et des entreprises.\n\nCREANYX est née dans l'atelier : la société a d'abord été créée pour concevoir et fabriquer des costumes. En habillant des comédiens, des compagnies et des événements, nous avons appris ce qu'il faut pour qu'un spectacle tienne debout : la technique, la logistique, les contrats, la sécurité. De projet en projet, l'atelier est devenu une maison de production, sans rien perdre du goût du détail qui fait un beau costume.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'quote', 'text' => 'Un spectacle réussi, c\'est mille détails que le public ne voit pas. Notre métier, c\'est de s\'en occuper pour que l\'organisateur n\'ait plus qu\'à profiter de la fête.', 'author' => 'Louis Calmeau, président'],
                 site_guarantees(),
             ]],
         'contact' => ['title' => 'Contact', 'group' => 'CREANYX',
             'description' => 'Contacter CREANYX : devis de spectacle, production d\'artistes, location de costumes, feux d\'artifice.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Contact', 'title' => 'Parlons de votre projet', 'text' => 'Une question, un projet, une date ? Écrivez-nous : nous répondons sous {{delai}}.', 'image' => '', 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Parlons de votre projet', 'text' => 'Une question, un projet, une date ? Écrivez-nous : nous répondons sous {{delai}}.', 'image' => '', 'buttons' => []],
                 ['type' => 'contact', 'title' => '', 'intro' => 'Pour un spectacle, le [créateur de devis](/devis/) vous donne une fourchette de prix immédiate.', 'sujet' => 'general'],
             ]],
 
@@ -511,7 +500,7 @@ function site_default_pages(): array {
         'c/ete-2027' => ['title' => 'Votre fête d\'été 2027', 'group' => 'Pages d\'arrivée des mailings',
             'description' => 'Spectacles pour l\'été 2027 : fourchette de prix immédiate, contrat et démarches pris en charge.',
             'blocks' => [
-                ['type' => 'hero', 'variant' => 'page', 'kicker' => 'Été 2027', 'title' => 'Votre fête d\'été est déjà au budget ?', 'text' => 'Trois spectacles choisis pour les communes, une fourchette de prix tout de suite, un devis définitif sous {{delai}}.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
+                ['type' => 'hero', 'title' => 'Votre fête d\'été est déjà au budget ?', 'text' => 'Trois spectacles choisis pour les communes, une fourchette de prix tout de suite, un devis définitif sous {{delai}}.', 'image' => 'offer:reve-doree', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
                 ['type' => 'offers', 'title' => 'Notre sélection pour votre commune', 'intro' => '', 'theme' => 'ete', 'limit' => '6', 'filters' => false, 'une' => true],
                 site_guarantees(),
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
@@ -524,7 +513,7 @@ function site_default_pages(): array {
         'confidentialite' => ['title' => 'Politique de confidentialité', 'group' => 'Pages légales', 'description' => 'Comment CREANYX traite les données personnelles collectées sur creanyx.fr.',
             'blocks' => [['type' => 'legal', 'which' => 'confidentialite']]],
         'cgv' => ['title' => 'Conditions générales de vente', 'group' => 'Pages légales', 'description' => 'Conditions générales de vente des prestations de spectacle CREANYX.',
-            'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
+            'blocks' => [['type' => 'text', 'title' => '', 'body' => <<<'MD'
 ## 1. Objet
 Les présentes conditions s'appliquent aux prestations de spectacle vivant (cession du droit d'exploitation d'un spectacle, animations, feux d'artifice) proposées par la SASU CREANYX. Chaque prestation fait l'objet d'un devis puis d'un contrat de cession signé par les deux parties ; en cas de différence, le contrat prévaut sur les présentes conditions.
 
@@ -559,7 +548,7 @@ Les présentes conditions sont soumises au droit français. À défaut d'accord 
 {{mediation}}
 MD]]],
         'conditions-location' => ['title' => 'Conditions de location de costumes', 'group' => 'Pages légales', 'description' => 'Conditions de location des costumes de l\'atelier CREANYX.',
-            'blocks' => [['type' => 'text', 'title' => '', 'align' => 'gauche', 'body' => <<<'MD'
+            'blocks' => [['type' => 'text', 'title' => '', 'body' => <<<'MD'
 ## 1. Réservation
 La location est confirmée à la signature du bon de location et au versement d'un acompte de 30 % du prix. Le solde et la caution sont réglés au retrait ou à la livraison des costumes.
 

@@ -74,7 +74,7 @@ if (offer.images_site?.length) {
   const cs = await api('site_offer_save', { id: offer.id, fields: { cadrage: { [src0]: [50, 10], '/media/0000000000000000.jpg': [0, 0] } } });
   if (cs.error || JSON.stringify(cs.extra.cadrage) !== JSON.stringify({ [src0]: [50, 10] })) errs.push('cadrage mal enregistré : ' + JSON.stringify(cs.extra?.cadrage || cs.error));
   const fiche = await (await fetch(B + 'spectacles/' + cs.slug + '/')).text();
-  if (!/class="offer-visual"><img [^>]*style="object-position:50% 10%"/.test(fiche)) errs.push('cadrage absent de la fiche publique');
+  if (!/class="ph"><img [^>]*style="object-position:50% 10%"/.test(fiche)) errs.push('cadrage absent de la fiche publique');
   else step('cadrage 50 % 10 % appliqué sur la fiche');
   await api('site_offer_save', { id: offer.id, fields: { cadrage: {} } });
 }
@@ -170,7 +170,7 @@ for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacle
 { // bloc visé retiré dans l'éditeur : le bouton ne mène jamais dans le vide
   const { page: p } = await api('site_page_get', { slug: 'production-artistes' });
   await api('site_page_save', { ...p, blocks: p.blocks.filter((b) => b.type !== 'part') });
-  if (!(await (await fetch(B + 'production-artistes/')).text()).includes('btn-sm" href="/devis/"')) errs.push('bouton de l\'en-tête : cible retirée, bouton mort');
+  if (!/header-actions">\s*<a class="btn btn-gold" href="\/devis\/"/.test(await (await fetch(B + 'production-artistes/')).text())) errs.push('bouton de l\'en-tête : cible retirée, bouton mort');
   await api('site_page_reset', { slug: 'production-artistes' });
 }
 step('bouton de l\'en-tête par métier');
@@ -225,9 +225,10 @@ step('bouton de l\'en-tête par métier');
 }
 // part de l'artiste : la commission et le reste font toujours le prix saisi
 {
-  await pub.goto(B + 'production-artistes/'); const read = () => pub.$$eval('#ma-part dt', (l) => l.map((x) => x.textContent.replace(/\s/g, '')).join(' '));
-  const d0 = await read(); await pub.fill('#ma-part input', '1235').catch(() => {}); const d1 = await read();
-  if (d0 !== '200€ 1800€' || d1 !== '124€ 1111€') errs.push(`part de l'artiste : ${d0} puis ${d1}`); else step('part de l\'artiste calculée');
+  await pub.goto(B + 'production-artistes/'); const read = () => pub.$$eval('#ma-part [data-nous], #ma-part [data-vous]', (l) => l.map((x) => x.textContent.replace(/\s/g, '')).join(' '));
+  const d0 = await read(); await pub.fill('#part-prix', '1235'); const d1 = await read();
+  await pub.focus('#ma-part [type=range]'); await pub.keyboard.press('End'); const d2 = await read(), champ = await pub.inputValue('#part-prix');
+  if (d0 !== '200€ 1800€' || d1 !== '124€ 1111€' || d2 !== '500€ 4500€' || champ.replace(/\s/g, '') !== '5000') errs.push(`part de l'artiste : ${d0} puis ${d1} puis ${d2} (${champ})`); else step('part de l\'artiste calculée');
 }
 // téléphone : aucun champ sous 16 px (sinon l'iPhone zoome), en-tête sans débordement à 320 px
 {
@@ -236,7 +237,9 @@ step('bouton de l\'en-tête par métier');
     await m.goto(B + u); if (u === 'devis/') { await m.waitForSelector('[data-pick] input'); await m.locator('[data-pick] input').first().check(); }
     const r = await m.evaluate(() => ({ small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), select, textarea')].filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).map((i) => i.name || i.type), w: document.documentElement.scrollWidth,
       head: [...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
-        || document.querySelector('.brand img').getBoundingClientRect().width < 80 || document.querySelector('.burger svg').getBoundingClientRect().width < 24 || document.querySelector('.header-actions .btn')?.getBoundingClientRect().height < 44 }));
+        || document.querySelector('.brand img').getBoundingClientRect().width < 80 || [...document.querySelectorAll('.burger svg')].every((x) => x.getBoundingClientRect().width < 24),
+      petit: [...document.querySelectorAll('.btn, .ico-btn, .chip, .lien')].map((x) => [x.textContent.trim() || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, b]) => b.height && b.height < 44).map(([t]) => t) }));
+    if (r.petit.length) errs.push(`/${u} : cibles de moins de 44 px : ${[...new Set(r.petit)].slice(0, 6)}`);
     if (r.small.length) errs.push(`/${u} : champs sous 16 px : ${[...new Set(r.small)]}`);
     if (r.w > 320 || r.head) errs.push(`/${u} : en-tête ou page à 320 px (${r.w}px, en-tête écrasé ${r.head})`);
   }
@@ -248,6 +251,8 @@ step('bouton de l\'en-tête par métier');
   const seen = new Map();
   await Promise.all(urls.map(async (u) => {
     const t = await (await fetch(u)).text(), src = t.match(/og:image" content="([^"]+)"/)?.[1] || '';
+    const texte = t.replace(/<(script|style|textarea)\b[\s\S]*?<\/\1>|<[^>]+>/g, '|'), faute = texte.match(/.{0,20}(\p{L}(?:'|&#0?39;)\p{L}| [?!:;»€%]|« ).{0,12}/u);
+    if (faute) errs.push(`typographie ${u} : ${faute[0].trim()}`);
     if (!/\/(media|photos)\/[\w-]+\.jpg$/.test(src) || !/og:image:width" content="[1-9]/.test(t)) { errs.push(`photo de partage ${u} : ${src}`); return; }
     if (!seen.has(src)) seen.set(src, fetch(src).then(async (r) => [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]));
   }));

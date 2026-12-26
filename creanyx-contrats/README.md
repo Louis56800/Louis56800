@@ -208,6 +208,7 @@ build.sh                    fabrique l'archive à installer
 tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans navigateur, moins d'une seconde)
 tests/affaires.mjs, devis.mjs  actions du jour et calcul des devis (sans navigateur)
 tests/base.mjs              copie horaire de la base (sans navigateur)
+tests/affiche.mjs           couleur des affiches, typographie, mise à jour des fiches (sans navigateur)
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)
@@ -251,7 +252,7 @@ ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
 node tests/e2e.mjs /tmp/crx/out
 # sans serveur ni navigateur : texte du contrat, calcul des devis, actions du jour
-node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs && node tests/base.mjs
+node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs && node tests/base.mjs && node tests/affiche.mjs
 # module Signatures (base vierge ; PDFLIB = chemin de pdf-lib.esm.js pour fabriquer les PDF de test)
 PDFLIB=…/pdf-lib.esm.js node tests/e2e-esign.mjs /tmp/crx/out
 ```

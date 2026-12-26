@@ -257,6 +257,12 @@ SQL);
         devis_schema($db);
         $db->exec('PRAGMA user_version = 15');
     }
+    if ($v < 16) {
+        // Site « L'affiche » : couleurs et cadrages des affiches, ordre du catalogue.
+        require_once __DIR__ . '/site.php';
+        site_affiches_v16($db);
+        $db->exec('PRAGMA user_version = 16');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

@@ -91,7 +91,7 @@ function site_contact(): array {
 const SITE_OFFER_FIELDS = [
     'slug' => 80, 'accroche' => 220, 'compagnie' => 120, 'production' => 20, 'format' => 20, 'lieu' => 20, 'jauge' => 60,
     'prix1' => 'n', 'prixRepSupp' => 'n', 'prixJourSupp' => 'n', 'tva' => 'n', 'personnes' => 'n', 'vehicules' => 'n',
-    'villeDepart' => 120, 'villeDepartCode' => 5, 'villeDepartLat' => 'n', 'villeDepartLon' => 'n', 'siteStatus' => 20, 'visuel' => 20, 'aLaUne' => 'b', 'video' => 300,
+    'villeDepart' => 120, 'villeDepartCode' => 5, 'villeDepartLat' => 'n', 'villeDepartLon' => 'n', 'siteStatus' => 20, 'visuel' => 20, 'couleur' => 7, 'aLaUne' => 'b', 'video' => 300,
     // Matériel à louer : famille, prix publics (affichés), caractéristiques (une par ligne).
     'famille' => 20, 'prixJour' => 'n', 'prixWeekend' => 'n', 'prixSemaine' => 'n', 'caution' => 'n', 'caracteristiques' => 2000,
 ];
@@ -287,6 +287,27 @@ function site_depart_v14(PDO $db): void {
         $x = $o['extra'] = json_decode($o['extra'], true) ?: [];
         if ($paris && empty($x['villeDepartCode']) && in_array(site_offer_slug($o), ['lfm', 'manas', 'flavio-cipriano'], true))
             $up->execute([json_encode(['villeDepart' => $paris['nom'], 'villeDepartCode' => $paris['code'], 'villeDepartLat' => $paris['lat'], 'villeDepartLon' => $paris['lon']] + $x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $o['id']]);
+    }
+}
+/** Affiches validées par Louis, dans l'ordre du catalogue : couleur (vide : celle de la photo) et cadrage de la première photo. */
+const AFFICHES_V16 = [
+    'les-pirates-et-le-coffre-maudit' => ['#1d4f86', 50, 30], 'les-kobolds' => ['#1a6c71', 50, 30], 'reve-doree' => ['#5a3a22', 22, 30], 'le-chapardeur-de-doudous' => ['#1f5443', 55, 30],
+    'remi-arteur-chantiste' => ['#8b112a', 50, 0], 'eva-viktor' => ['#7a2030', 78, 40], 'les-nomades-dalanis' => ['#0d6572', 70, 40], 'ankou-lexperience' => ['#8a3d08', 20, 50],
+    'kalyoumkha-les-gardiens-de-leveil' => ['#7e322d', 10, 20], 'manas' => ['#6d4a14', 50, 12], 'winter-bjorn' => ['#812116', 50, 62], 'lhomme-fort' => ['#7a4a10', 50, 30],
+    'fantig-et-gyorgy-lutins-pas-trop-malins' => ['#951f39', 20, 20], 'flavio-cipriano' => ['#274a66', 52, 40], 'lfm' => ['#25418f', 60, 40], 'entre-nous' => ['#365a1e', 60, 30],
+    'elmout' => ['', 50, 50], 'les-sisters-bubling' => ['', 50, 50], 'les-grandes-illusions' => ['', 50, 50],
+];
+/** Une couleur ou un cadrage déjà réglé dans l'outil est gardé, sauf l'ancien cadrage de Rémi (50, 15), qui coupait sa casquette. */
+function site_affiches_v16(PDO $db): void {
+    $up = $db->prepare('UPDATE offers SET title = ?, extra = ?, sort = ? WHERE id = ?'); $rang = array_flip(array_keys(AFFICHES_V16));
+    $titres = ['Les kobolds' => 'Les Kobolds', 'Le chapardeur de doudous' => 'Le Chapardeur de doudous', 'Les nomades d’Alanis' => 'Les Nomades d’Alanis', 'Les sisters Bubl’ing' => 'Les Sisters Bubl’ing', 'Les grandes illusions' => 'Les Grandes Illusions'];
+    foreach ($db->query('SELECT id, title, url, images, extra FROM offers')->fetchAll(PDO::FETCH_ASSOC) as $o) {
+        $o['images'] = json_decode($o['images'], true) ?: []; $x = $o['extra'] = json_decode($o['extra'], true) ?: []; $slug = site_offer_slug($o);
+        if (!isset(AFFICHES_V16[$slug])) continue;
+        [$couleur, $px, $py] = AFFICHES_V16[$slug]; $img = site_offer_images($o)[0] ?? '';
+        if ($couleur !== '' && empty($x['couleur'])) $x['couleur'] = $couleur;
+        if ($img !== '' && [$px, $py] !== [50, 50] && in_array($x['cadrage'][$img] ?? null, [null, [50, 15]], true)) $x['cadrage'][$img] = [$px, $py];
+        $up->execute([$titres[$o['title']] ?? $o['title'], json_encode($x, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $rang[$slug] - count($rang), $o['id']]); // rang négatif : avant les fiches ajoutées à la main
     }
 }
 /** Adresse du nouveau site public (réglée dans l'onglet Site, sinon devinée depuis l'adresse de l'outil). */
@@ -558,14 +579,14 @@ function site_pages_all(): array {
 
 /** Types de blocs et leurs champs (l'éditeur de l'outil s'en sert pour construire les formulaires). */
 const SITE_BLOCKS = [
-    'hero' => ['label' => 'Bandeau d\'ouverture', 'fields' => ['title' => 'line', 'text' => 'text', 'image' => 'image', 'buttons' => 'buttons', 'variant' => ['accueil', 'page', 'sombre', 'plein']]],
-    'doors' => ['label' => 'Portes d\'entrée (cartes)', 'fields' => ['title' => 'line', 'style' => ['photos', 'liens'], 'items' => ['title' => 'line', 'text' => 'text', 'href' => 'line', 'label' => 'line', 'image' => 'image']]],
-    'text' => ['label' => 'Texte', 'fields' => ['title' => 'line', 'body' => 'rich', 'align' => ['gauche', 'centre']]],
-    'split' => ['label' => 'Texte et image', 'fields' => ['title' => 'line', 'body' => 'rich', 'image' => 'image', 'reverse' => 'bool', 'buttons' => 'buttons']],
-    'cards' => ['label' => 'Points forts', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['icon' => 'line', 'title' => 'line', 'text' => 'text']]],
+    'hero' => ['label' => 'Affiche d\'ouverture', 'fields' => ['title' => 'line', 'text' => 'text', 'image' => 'image', 'buttons' => 'buttons']],
+    'doors' => ['label' => 'Portes d\'entrée', 'fields' => ['title' => 'line', 'style' => ['photos', 'liens', 'affiches'], 'items' => ['title' => 'line', 'text' => 'text', 'href' => 'line', 'image' => 'image']]],
+    'text' => ['label' => 'Texte', 'fields' => ['title' => 'line', 'body' => 'rich']],
+    'split' => ['label' => 'Texte et image', 'fields' => ['title' => 'line', 'body' => 'rich', 'image' => 'image', 'reverse' => 'bool', 'chiffre' => 'line', 'buttons' => 'buttons']],
+    'cards' => ['label' => 'Points forts', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text']]],
     'figures' => ['label' => 'Chiffres clés', 'fields' => ['title' => 'line', 'items' => ['value' => 'line', 'label' => 'line']]],
     'steps' => ['label' => 'Étapes', 'fields' => ['title' => 'line', 'intro' => 'text', 'items' => ['title' => 'line', 'text' => 'text', 'image' => 'image']]],
-    'offers' => ['label' => 'Spectacles du catalogue', 'fields' => ['title' => 'line', 'intro' => 'text', 'theme' => 'line', 'limit' => 'line', 'filters' => 'bool', 'une' => 'bool']],
+    'offers' => ['label' => 'Spectacles du catalogue', 'fields' => ['title' => 'line', 'intro' => 'text', 'style' => ['grille', 'rail'], 'theme' => 'line', 'choix' => 'line', 'limit' => 'line', 'filters' => 'bool', 'une' => 'bool']],
     'themes' => ['label' => 'Thèmes du catalogue', 'fields' => ['title' => 'line']],
     'gear' => ['label' => 'Matériel à louer (fiches)', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'faq' => ['label' => 'Questions fréquentes', 'fields' => ['title' => 'line', 'items' => ['q' => 'line', 'a' => 'text']]],
@@ -579,6 +600,7 @@ const SITE_BLOCKS = [
     'devis' => ['label' => 'Configurateur de devis', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'selection' => ['label' => 'Ma sélection', 'fields' => ['title' => 'line']],
     'contact' => ['label' => 'Formulaire de contact', 'fields' => ['title' => 'line', 'intro' => 'text', 'sujet' => ['general', 'compagnie', 'costumes', 'feux', 'son', 'evenement']]],
+    'interlocuteur' => ['label' => 'Votre interlocuteur', 'fields' => ['title' => 'line', 'name' => 'line', 'text' => 'text', 'image' => 'image']],
     'legal' => ['label' => 'Mentions légales (automatique)', 'fields' => ['which' => ['mentions', 'confidentialite']]],
 ];
 
@@ -715,7 +737,7 @@ function site_img_pos(array $o, string $src): string {
     return $px === 50 && $py === 50 ? '' : "$px% $py%";
 }
 
-/** Chemin de la variante réduite (160 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
+/** Chemin de la variante réduite (160, 480 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
 function site_media_small(string $name, int $w = 800): ?string {
     $src = site_media_dir() . "/$name"; $dst = substr($src, 0, -4) . "-$w.jpg";
     if (is_file($dst)) return $dst;
@@ -724,6 +746,54 @@ function site_media_small(string $name, int $w = 800): ?string {
     $r = imagescale($img, $w); imageinterlace($r, true);
     $tmp = "$dst." . getmypid(); imagejpeg($r, $tmp, 78); rename($tmp, $dst); // écriture atomique si deux visiteurs arrivent ensemble
     return $dst;
+}
+
+/** Contraste entre un texte blanc et un fond « #rrggbb » (formule WCAG, de 1 à 21). */
+function site_contraste(string $hex): float {
+    $l = 0;
+    foreach ([[1, .2126], [3, .7152], [5, .0722]] as [$i, $k]) { $v = hexdec(substr($hex, $i, 2)) / 255; $l += $k * ($v <= .04045 ? $v / 12.92 : (($v + .055) / 1.055) ** 2.4); }
+    return 1.05 / ($l + .05);
+}
+
+/** Couleur d'affiche tirée d'une photo : sa teinte la plus présente, assombrie jusqu'à ce qu'un titre blanc s'y lise (contraste d'au moins 7). */
+function site_photo_color(string $file): string {
+    static $c = null;
+    $memo = site_media_dir() . '/couleurs.json'; $k = basename($file);
+    $c ??= json_decode((string)@file_get_contents($memo), true) ?: [];
+    if (isset($c[$k])) return $c[$k];
+    if (!is_file($file) || !($img = @imagecreatefromjpeg($file))) return '#8b112a';
+    $p = imagecreatetruecolor(40, 40); imagecopyresampled($p, $img, 0, 0, 0, 0, 40, 40, imagesx($img), imagesy($img));
+    $bacs = array_fill(0, 24, [0, 0, 0, 0]); // 24 teintes : poids, puis rouge, vert et bleu pondérés
+    for ($i = 0; $i < 1600; $i++) {
+        $n = imagecolorat($p, $i % 40, intdiv($i, 40)); $v = [($n >> 16 & 255) / 255, ($n >> 8 & 255) / 255, ($n & 255) / 255];
+        $max = max($v); $d = $max - min($v); if ($d < .06) continue; // gris : ne compte pas
+        [$r, $g, $b] = $v; $h = $max === $r ? fmod(($g - $b) / $d + 6, 6) : ($max === $g ? ($b - $r) / $d + 2 : ($r - $g) / $d + 4);
+        $t = (int)floor($h * 4) % 24; $w = $d * $d * ($t > 0 && $t < 3 ? .3 : 1); // les tons de peau et de bois sont sur presque toutes les photos : ils comptent moins
+        $bacs[$t][0] += $w; foreach ($v as $j => $x) $bacs[$t][$j + 1] += $x * $w;
+    }
+    usort($bacs, fn($a, $b) => $b[0] <=> $a[0]);
+    [$w, $r, $g, $b] = $bacs[0]; $hex = '#8b112a';
+    if ($w > 0) {
+        [$r, $g, $b] = [$r / $w, $g / $w, $b / $w]; $max = max($r, $g, $b); $d = $max - min($r, $g, $b);
+        $h = $max === $r ? fmod(($g - $b) / $d + 6, 6) : ($max === $g ? ($b - $r) / $d + 2 : ($r - $g) / $d + 4);
+        $s = max(.5, min(.75, $d / max(.01, 1 - abs(2 * $max - $d - 1))));
+        for ($l = .42; $l > .1; $l -= .01) {
+            $a = $s * min($l, 1 - $l); $f = fn($n) => (int)round(255 * ($l - $a * max(-1, min(fmod($n + 2 * $h, 12) - 3, 9 - fmod($n + 2 * $h, 12), 1))));
+            $hex = sprintf('#%02x%02x%02x', $f(0), $f(8), $f(4));
+            if (site_contraste($hex) >= 7) break;
+        }
+    }
+    $c[$k] = $hex; $tmp = "$memo." . getmypid();
+    if (@file_put_contents($tmp, json_encode($c))) @rename($tmp, $memo); // écriture atomique ; une couleur perdue serait recalculée
+    return $hex;
+}
+
+/** Couleur de l'affiche d'une prestation : celle choisie dans l'outil, sinon celle de sa première photo. */
+function site_offer_color(array $o): string {
+    if (preg_match('/^#[0-9a-f]{6}$/i', $o['extra']['couleur'] ?? '')) return $o['extra']['couleur'];
+    $n = basename(site_offer_images($o)[0] ?? '');
+    return is_file(site_media_dir() . "/$n") && $n !== '' ? site_photo_color(site_media_dir() . "/$n")
+        : ['#8b112a', '#1d4f86', '#1f5443', '#5a3a22', '#176166', '#7a4a10'][crc32($o['slug']) % 6];
 }
 
 /** Image envoyée depuis l'outil (photos réelles d'une compagnie, visuels de page). */
@@ -759,6 +829,7 @@ function site_offer_save(string $id, array $in): array {
         elseif ($spec === 'b') $x[$k] = (bool)$v;
         else $x[$k] = mb_substr(trim(str_replace("\r", '', (string)$v)), 0, (int)$spec);
     }
+    if (($x['couleur'] ?? '') !== '' && (!preg_match('/^#[0-9a-f]{6}$/i', $x['couleur']) || site_contraste($x['couleur']) < 4.5)) throw new RuntimeException('Couleur trop claire : le titre blanc ne se lirait pas.');
     if (isset($in['slug'])) {
         $x['slug'] = trim((string)$in['slug']) === '' ? '' : site_slugify((string)$in['slug']);
         if ($x['slug'] !== '') foreach (site_offers(true) as $other) if ($other['id'] !== $id && $other['slug'] === $x['slug']) throw new RuntimeException('Cette adresse est déjà utilisée par « ' . $other['title'] . ' ».');

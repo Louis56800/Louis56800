@@ -182,20 +182,20 @@ async function viewPageEditor(slug) {
 }
 
 const FIELD_LABELS = {
-  title: 'Titre', text: 'Texte', image: 'Image', buttons: 'Boutons', variant: 'Style', items: 'Éléments', href: 'Lien', label: 'Texte du lien',
-  body: 'Texte', align: 'Alignement', reverse: 'Image à gauche', intro: 'Introduction', icon: 'Pictogramme', theme: 'Thème (catégorie, « saison », « ete », « noel » ou « sans-feu »)',
+  title: 'Titre', text: 'Texte', image: 'Image', buttons: 'Boutons', items: 'Éléments', href: 'Lien', label: 'Texte du lien',
+  body: 'Texte', reverse: 'Image à gauche', intro: 'Introduction', theme: 'Thème (catégorie, « saison », « ete », « noel » ou « sans-feu »)', choix: 'Spectacles choisis (adresses des fiches, dans l\'ordre, séparées par des virgules)',
   limit: 'Nombre maximum', filters: 'Afficher les filtres', une: 'Spectacles « à la une » d\'abord', q: 'Question', a: 'Réponse', names: 'Noms à ajouter (un par ligne)',
-  author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page',
+  author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page', name: 'Prénom ou nom', chiffre: 'Grand chiffre',
   style: 'Présentation', value: 'Chiffre',
 };
 const BLOCK_HELP = {
-  hero: 'Style « accueil » : mosaïque des spectacles mis en avant. Style « sombre » : toute la page passe en noir et or. Style « plein » : l\'image occupe tout le bandeau, derrière le texte.',
-  doors: 'Présentation « photos » : cartes avec image. Présentation « liens » : parcours en texte seul, par exemple « Vous êtes une mairie ».',
+  hero: 'C\'est l\'affiche de la page. Changez l\'image (« offer:adresse-de-la-fiche » pour la photo d\'un spectacle) : la couleur suit. Sans image, le titre s\'affiche seul sur fond clair.',
+  doors: 'Présentation « photos » : une ligne par lien, avec sa photo. « affiches » : deux grandes affiches. « liens » : des lignes de texte. Image : « offer:adresse-de-la-fiche » reprend la 1re photo d\'une fiche.',
+  split: 'Avec un grand chiffre (« 10 % »), le bloc passe sur fond noir et n\'affiche pas l\'image.',
   figures: 'N\'indiquez que des chiffres vrais et vérifiables. Le bloc est masqué tant que vous ne l\'affichez pas.',
   clients: 'Les organisateurs de vos contrats signés s\'affichent automatiquement ; ajoutez ici d\'autres noms si besoin.',
-  offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite. « sans-feu » : ni feu, ni Noël.',
-  cards: 'Pictogrammes : licence, contrat, paie, mairie, calendrier, securite, outil, contact, costume, stock, feu, musique, etoile.',
-  doors: 'Image : « offer:adresse-de-la-fiche » reprend la 1re photo d\'une fiche (ex. offer:location-costumes).',
+  offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite. « sans-feu » : ni feu, ni Noël. « rail » : une bande à faire glisser.',
+  interlocuteur: 'La personne que le client a au téléphone. Le numéro est celui des réglages du site.',
 };
 function summaryOf(b) { return String(b.title || b.text || b.body || b.q || '').replace(/[#*[\]]/g, '').slice(0, 60); }
 function resolveImg(v) {
@@ -331,6 +331,7 @@ async function viewOfferEditor(id) {
     </div><div class="row"><button class="btn small" type="button" id="sim">Simuler un devis</button><span class="note" id="simR"></span></div></div></details>`}
     <details class="card" open><summary><span class="num">3</span>Photos, vidéo et visuels</summary><div class="card-body"><div class="grid">
       ${sel('visuel', 'Type de visuels', { '': 'À préciser', photo: 'Photos réelles', illustration: 'Visuels d\'illustration (IA, graphisme) : mention discrète affichée' })}
+      <div class="f"><span id="coulL">Couleur de l'affiche</span><div class="row"><input type="color" id="coul" aria-labelledby="coulL" value="${esc(x.couleur || o.couleur)}"><button class="btn small" type="button" id="coulAuto" ${x.couleur ? '' : 'hidden'}>Reprendre la couleur de la photo</button></div><span class="note">Fond du titre sur le site. Choisissez une couleur foncée : le titre est écrit en blanc.</span></div>
       ${inp('video', 'Vidéo YouTube ou Vimeo', 'Chargée seulement au clic du visiteur.', 'url', 'placeholder="https://www.youtube.com/watch?v=…"')}
       <div class="f full"><span>Photos envoyées (affichées en premier)</span><div class="ph-list">${photos()}</div><div class="row"><button class="btn small" type="button" id="addPh">+ Envoyer une photo</button></div></div>
       <div class="f full"><span>Images importées du site actuel</span><div class="ph-list">${(o.images_site || []).filter((s) => !(x.photos || []).some((n) => s.endsWith(n))).map((s) => `<span class="ph-item"><img src="${esc(abs(s))}" alt="" style="${pos(s)}">${cad(s)}</span>`).join('') || '<span class="note">Aucune</span>'}</div></div>
@@ -338,6 +339,9 @@ async function viewOfferEditor(id) {
   const set = (k, v) => { f[k] = v; x[k] = v; app.querySelector('#save').classList.add('gold'); };
   app.querySelectorAll('[data-k]').forEach((el) => el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => set(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value)));
   if (!gear) {
+  const coul = app.querySelector('#coul'), auto = app.querySelector('#coulAuto');
+  coul.onchange = () => { set('couleur', coul.value); auto.hidden = false; };
+  auto.onclick = () => { set('couleur', ''); auto.hidden = true; toast('Enregistrez : l\'affiche reprend la couleur de la photo.'); };
   // Ville de départ
   const vd = app.querySelector('#vd'), pop = app.querySelector('.ac-pop');
   const search = debounce(async () => {

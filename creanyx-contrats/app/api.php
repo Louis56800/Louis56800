@@ -620,7 +620,7 @@ try {
 
         // --- site public : pages, prestations, réglages, statistiques
         case 'site_overview':
-            $offers = array_map(fn($o) => $o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o)], site_offers(true));
+            $offers = array_map(fn($o) => $o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o), 'couleur' => site_offer_color($o)], site_offers(true));
             out(['pages' => site_pages_all(), 'blocks' => SITE_BLOCKS, 'offers' => $offers, 'settings' => site_settings(), 'company' => site_company(),
                 'siteUrl' => site_public_url(), 'lastImport' => meta_get('last_site_import'),
                 'media' => count(glob(site_media_dir() . '/*.jpg') ?: [])]);
@@ -660,7 +660,7 @@ try {
         case 'site_offer_save':
             try { $o = site_offer_save((string)($in['id'] ?? ''), is_array($in['fields'] ?? null) ? $in['fields'] : []); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
             $o['slug'] = site_offer_slug($o);
-            out($o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o)]);
+            out($o + ['todo' => site_offer_todo($o), 'images_site' => site_offer_images($o), 'couleur' => site_offer_color($o)]);
         case 'site_communes':
             out(site_communes_search((string)($in['q'] ?? ''), 8));
         case 'site_estimate':

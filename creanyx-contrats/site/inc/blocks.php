@@ -3,11 +3,13 @@
 
 declare(strict_types=1);
 
-function buttons(array $btns, string $extra = ''): string {
+/** Boutons : l'or pour l'action principale ; la seconde devient un lien, ou un bouton au trait si elle est seule. */
+function buttons(array $btns): string {
     if (!$btns) return '';
-    $h = '<div class="btns ' . $extra . '">';
+    $or = (bool)array_filter($btns, fn($b) => ($b['style'] ?? '') !== 'secondaire');
+    $h = '<div class="btns">';
     // Le catalogue à imprimer et les PDF s'ouvrent dans un nouvel onglet.
-    foreach ($btns as $b) $h .= '<a class="btn ' . (($b['style'] ?? '') === 'secondaire' ? 'btn-line' : 'btn-gold') . '" href="' . e($b['href'] ?: '#') . '"'
+    foreach ($btns as $b) $h .= '<a class="' . (($b['style'] ?? '') !== 'secondaire' ? 'btn btn-gold' : ($or ? 'lien' : 'btn btn-line')) . '" href="' . e($b['href'] ?: '#') . '"'
         . (preg_match('~^/spectacles/catalogue/|\.pdf$~', (string)$b['href']) ? ' target="_blank" rel="noopener"' : '') . '>' . e(site_vars($b['label'])) . '</a>';
     return $h . '</div>';
 }
@@ -16,8 +18,22 @@ function site_cats(array $c, int $n = 3): string {
     $t = implode(', ', array_slice($c, 0, $n));
     return mb_strtoupper(mb_substr($t, 0, 1)) . mb_strtolower(mb_substr($t, 1));
 }
-function block_title(string $t, string $tag = 'h2'): string {
-    return ($t !== '' ? "<$tag class=\"sec-title\">" . md($t, true) . "</$tag>" : '');
+function block_title(string $t, string $tag = 'h2'): string { return $t !== '' ? "<$tag>" . md($t, true) . "</$tag>" : ''; }
+/** Une section. « duo » : sur ordinateur, le titre à gauche et le contenu à droite. */
+function section(string $title, string $intro, string $html, string $fond = '', string $id = '', bool $duo = true): string {
+    $t = block_title($title) . ($intro !== '' ? '<p class="sec-intro">' . md($intro, true) . '</p>' : '');
+    return '<section class="sec' . ($fond !== '' ? " $fond" : '') . '"' . ($id !== '' ? " id=\"$id\"" : '') . '><div class="wrap' . ($duo && $t !== '' ? ' duo' : '') . '">'
+        . ($t !== '' ? "<div class=\"sec-h\">$t</div>" : '') . "<div>$html</div></div></section>";
+}
+/** Haut d'une page sans photo : le titre sur papier. */
+function tete(string $html): string { return '<section class="tete"><div class="wrap">' . $html . '</div></section>'; }
+/** Liste de faits : un intitulé et sa phrase, séparés par un filet. Textes déjà échappés. */
+function faits(array $rows, string $class = ''): string {
+    return '<dl class="faits' . $class . '">' . implode('', array_map(fn($r) => "<div><dt>$r[0]</dt><dd>$r[1]</dd></div>", $rows)) . '</dl>';
+}
+/** Affiche : un carré de photo, un rectangle de titre de la couleur de la photo. */
+function affiche(string $href, string $ph, string $titre, string $sous, string $couleur, string $attr = 'class="aff"', string $plus = '', string $h = 'h3'): string {
+    return "<article $attr style=\"--c:" . e($couleur) . '"><a href="' . e($href) . "\">$ph<div class=\"t\"><$h>" . e($titre) . "</$h>" . ($sous !== '' ? '<small>' . e($sous) . '</small>' : '') . "</div></a>$plus</article>";
 }
 
 function render_block(array $b, int $i, array $page): string {
@@ -26,73 +42,59 @@ function render_block(array $b, int $i, array $page): string {
     return $fn($b, $i, $page);
 }
 
+/** Affiche d'ouverture : la photo et le panneau de sa couleur ; sans image, un titre sur papier. */
 function block_hero(array $b, int $i): string {
-    $v = $b['variant'] ?: 'page';
-    $img = img_src($b['image'] ?? '');
-    $media = '';
-    if ($v === 'accueil') {
-        // Mosaïque de visuels du catalogue (spectacles mis en avant d'abord).
-        $shows = site_shows();
-        usort($shows, fn($a, $c) => (int)!empty($c['extra']['aLaUne']) <=> (int)!empty($a['extra']['aLaUne']));
-        $tiles = '';
-        foreach (array_slice($shows, 0, 3) as $k => $o) $tiles .= '<a class="tile t' . $k . '" href="/spectacles/' . e($o['slug']) . '/" tabindex="-1" aria-hidden="true">' . offer_visual($o, 'tile-media', $k > 0) . '<span class="tile-name">' . e($o['title']) . '</span></a>';
-        $media = $tiles ? '<div class="hero-mosaic">' . $tiles . '</div>' : '';
-    } elseif ($img && $v === 'plein') {
-        // Photo plein cadre derrière le texte ; une photo libre (pas la nôtre) est signalée comme illustration.
-        $bg = '<div class="hero-bg">' . img_tag($img, '', '', false, '100vw') . (isset(SITE_PHOTO_CREDITS[basename($img, '.jpg')]) ? '<span class="hero-note">Photo d\'illustration</span>' : '') . '</div>';
-    } elseif ($img) $media = '<div class="hero-img">' . img_tag($img, '', '', false, '(max-width: 900px) 100vw, 50vw') . '</div>';
-    $h1 = $i === 0 ? 'h1' : 'h2';
-    return '<section class="hero hero-' . e($v) . ($media ? ' has-media' : '') . '">' . ($bg ?? burst_svg('burst')) . '<div class="wrap hero-in"><div class="hero-text">'
-        . "<$h1>" . md($b['title'], true) . "</$h1>"
-        . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '')
-        . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
+    $h = $i === 0 ? 'h1' : 'h2';
+    $tx = "<$h>" . md($b['title'], true) . "</$h>" . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '') . buttons($b['buttons'] ?? []);
+    $im = img_info($b['image'] ?? '');
+    return $im ? hero($im, '', $tx) : tete($tx);
+}
+/** $im : [adresse, cadrage, couleur] (img_info), adresse vide sans photo. Une petite photo garde sa taille nette sur ordinateur. */
+function hero(array $im, string $alt, string $tx, string $class = '', string $legende = ''): string {
+    $w = img_size($im[0])[0] ?? 0;
+    if (isset(SITE_PHOTO_CREDITS[basename($im[0], '.jpg')])) $legende = 'Photo d\'illustration';
+    return '<section class="hero' . $class . '"><div class="ph' . ($im[0] === '' ? ' sans-photo"><img src="/assets/img/embleme-or.png" alt="" width="240" height="121">' : ($w && $w < 800 ? ' petite' : '') . '">') . img_tag($im[0], $alt, '', false, '(min-width: 900px) 62vw, 67vw', $im[1])
+        . ($legende !== '' ? '<span class="legende">' . $legende . '</span>' : '') . '</div><div class="tx">' . $tx . '</div></section>';
 }
 
-function block_doors(array $b): string {
-    $n = count($b['items']);
-    $links = ($b['style'] ?? '') === 'liens';
-    $h = '<section class="sec' . ($links ? ' sec-paths' : '') . '"><div class="wrap">' . block_title($b['title']) . '<div class="doors n' . $n . ($links ? ' paths' : '') . '">';
+function block_doors(array $b, int $i, array $page): string {
+    $style = $b['style'] ?? ''; $h = '';
     foreach ($b['items'] as $it) {
-        if ($links) { // Parcours par profil : un lien texte, sans visuel.
-            $h .= '<a class="path" href="' . e($it['href']) . '"><span class="door-title">' . e(site_vars($it['title'])) . '</span><span class="door-text">' . md($it['text'], true) . '</span>'
-                . ($it['label'] ? '<span class="door-more">' . e(site_vars($it['label'])) . '</span>' : '') . '</a>';
-            continue;
-        }
-        $img = img_src($it['image'] ?? '');
-        $h .= '<a class="door" href="' . e($it['href']) . '">' . ($img ? '<span class="door-img">' . img_tag($img, '') . '</span>' : '<span class="door-img door-burst">' . burst_svg('mini-burst') . '</span>')
-            . '<span class="door-body"><span class="door-title">' . e(site_vars($it['title'])) . '</span><span class="door-text">' . md($it['text'], true) . '</span>'
-            . ($it['label'] ? '<span class="door-more">' . e(site_vars($it['label'])) . '</span>' : '') . '</span></a>';
+        $im = $style === 'liens' ? null : img_info($it['image'] ?? ''); $t = site_vars($it['title']); $x = $it['text'] ?? '';
+        if ($style === 'affiches') $h .= affiche($it['href'], '<div class="ph' . ($im ? '">' . img_tag($im[0], '', '', true, '', $im[1]) : ' sans-photo">') . '</div>', $t, plain($x), $im[2] ?? '#8b112a');
+        else $h .= '<li><a' . ($im ? '' : ' class="sans"') . ' href="' . e($it['href']) . '">' . ($im ? img_tag($im[0], '', '', true, '89px', $im[1]) : '')
+            . '<div><h3>' . e($t) . '</h3>' . ($x !== '' ? '<p>' . md($x, true) . '</p>' : '') . '</div>' . icon('droite', 21) . '</a></li>';
     }
-    return $h . '</div></div></section>';
+    return $style === 'affiches' ? section($b['title'], '', "<div class=\"grille deux\">$h</div>", '', '', false)
+        : section($b['title'], '', "<ul class=\"choix\">$h</ul>", '', $page['slug'] === 'accueil' && $style !== 'liens' ? 'fetes' : '');
 }
 
-function block_text(array $b): string {
-    return '<section class="sec"><div class="wrap narrow prose' . (($b['align'] ?? '') === 'centre' ? ' center' : '') . '">' . block_title($b['title']) . md($b['body']) . '</div></section>';
-}
+function block_text(array $b): string { return section($b['title'], '', '<div class="prose">' . md($b['body']) . '</div>'); }
 
+/** Texte et image ; avec un grand chiffre, une section de nuit : le chiffre à gauche, sa preuve à droite. */
 function block_split(array $b): string {
-    $img = img_src($b['image'] ?? '');
-    $media = $img ? '<div class="split-media">' . img_tag($img, '') . '</div>' : '<div class="split-media split-deco">' . burst_svg('mini-burst') . '<img src="/assets/img/embleme-or.png" alt="" loading="lazy" width="240" height="121"></div>';
-    return '<section class="sec"><div class="wrap split' . (!empty($b['reverse']) ? ' reverse' : '') . '"><div class="split-text prose">' . block_title($b['title']) . md($b['body']) . buttons($b['buttons'] ?? []) . '</div>' . $media . '</div></section>';
+    $btns = buttons($b['buttons'] ?? []); $n = trim($b['chiffre'] ?? '');
+    if ($n !== '') return '<section class="sec fond nuit"><div class="wrap duo"><p class="dix">' . md($n, true) . '</p><div class="pile">' . block_title($b['title']) . '<div class="prose">' . md($b['body']) . "</div>$btns</div></div></section>";
+    $im = img_info($b['image'] ?? '');
+    if (!$im) return section($b['title'], '', '<div class="prose">' . md($b['body']) . "</div>$btns");
+    return '<section class="sec"><div class="wrap split' . (!empty($b['reverse']) ? ' reverse' : '') . '"><div class="pile">' . block_title($b['title']) . '<div class="prose">' . md($b['body']) . "</div>$btns</div><div class=\"split-media\">"
+        . img_tag($im[0], '', '', true, '(min-width: 900px) 760px, 67vw', $im[1]) . '</div></div></section>';
 }
 
 function block_cards(array $b): string {
-    $h = '<section class="sec sec-alt"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<div class="cards n' . count($b['items']) . '">';
-    foreach ($b['items'] as $it) $h .= '<div class="feature">' . ($it['icon'] ? '<span class="f-ico">' . icon($it['icon'], 26) . '</span>' : '') . '<h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></div>';
-    return $h . '</div></div></section>';
+    return section($b['title'], $b['intro'], faits(array_map(fn($it) => [e(site_vars($it['title'])), md($it['text'], true)], $b['items'])), 'fond');
 }
 
 /** Chiffres clés : un grand nombre et sa légende. */
 function block_figures(array $b): string {
-    $h = '<section class="sec sec-figures"><div class="wrap">' . block_title($b['title']) . '<dl class="figures n' . count($b['items']) . '">';
-    foreach ($b['items'] as $it) $h .= '<div><dt>' . md($it['value'], true) . '</dt><dd>' . md($it['label'], true) . '</dd></div>';
-    return $h . '</dl></div></section>';
+    return section($b['title'], '', faits(array_map(fn($it) => [md($it['value'], true), md($it['label'], true)], $b['items']), ' chiffres'));
 }
 
+/** Étapes : avec photos, une bande à faire glisser ; sinon une liste numérotée. */
 function block_steps(array $b): string {
-    $h = '<section class="sec" id="etapes"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<ol class="steps n' . count($b['items']) . '">';
-    foreach ($b['items'] as $k => $it) $h .= '<li' . (($im = img_src($it['image'] ?? '')) ? ' class="has-img"><span class="step-img">' . img_tag($im, '', '', true, '(max-width: 700px) 100vw, 260px') . '</span>' : '>') . '<span class="step-n">' . ($k + 1) . '</span><h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></li>';
-    return $h . '</ol></div></section>';
+    $photos = (bool)array_filter(array_column($b['items'], 'image')); $h = '';
+    foreach ($b['items'] as $it) $h .= '<li>' . ($photos ? img_tag(($im = img_info($it['image'] ?? ''))[0] ?? null, '', '', true, '(min-width: 900px) 280px, 233px', $im[1] ?? '') : '') . '<div><h3>' . e(site_vars($it['title'])) . '</h3><p>' . md($it['text'], true) . '</p></div></li>';
+    return section($b['title'], $b['intro'], $photos ? '<ol class="rail photos-etapes" style="--n:' . min(5, count($b['items'])) . "\" tabindex=\"0\">$h</ol>" : "<ol class=\"suite\">$h</ol>", '', 'etapes', !$photos);
 }
 
 /** Spectacles filtrés : thème = catégorie, « saison » (été de janvier à août, Noël ensuite), « ete » (hors Noël) ou « sans-feu » (hors Noël et hors catégorie Feu). */
@@ -111,54 +113,51 @@ function offer_accroche(array $o, int $max = 170): string {
     $t = preg_replace('/\s+/u', ' ', $t);
     if (mb_strlen($t) <= $max) return $t;
     $cut = mb_substr($t, 0, $max);
+    if (preg_match('/^.{40,}[.!?…](?=\s)/us', $cut, $m)) return $m[0]; // phrases entières de préférence
     return rtrim(mb_substr($cut, 0, (int)mb_strrpos($cut, ' ')), ' ,;:.') . '…';
 }
 function offer_text(array $o): string { return trim((string)($o['extra']['texte'] ?? '')) ?: (string)$o['summary']; }
 const FORMATS = ['fixe' => 'Spectacle fixe', 'deambulation' => 'Déambulation', 'les-deux' => 'Fixe ou déambulation'];
 const LIEUX = ['interieur' => 'Intérieur', 'exterieur' => 'Extérieur', 'les-deux' => 'Intérieur ou extérieur'];
 
-function offer_card(array $o, bool $lazy = true): string {
-    $x = $o['extra'];
-    $facts = '';
-    if (!empty($x['duree'])) $facts .= '<li>' . icon('horloge', 16) . e($x['duree']) . '</li>';
-    $fmt = $x['format'] ?? '';
-    if ($fmt === '' && in_array('Déambulation', $o['categories'], true)) $fmt = in_array('Scène', $o['categories'], true) ? 'les-deux' : 'deambulation';
-    if (isset(FORMATS[$fmt])) $facts .= '<li>' . icon('scene', 16) . FORMATS[$fmt] . '</li>';
-    if (!empty($x['public'])) $facts .= '<li>' . icon('public', 16) . e(mb_strimwidth($x['public'], 0, 40, '…')) . '</li>';
-    $themes = implode(' ', array_map('site_slugify', $o['categories']));
-    $url = '/spectacles/' . e($o['slug']) . '/';
-    return '<article class="card offer-card" data-themes="' . e($themes) . '" data-format="' . e($fmt) . '" data-lieu="' . e($x['lieu'] ?? '') . '" data-search="' . e(mb_strtolower($o['title'] . ' ' . implode(' ', $o['categories']))) . '">'
-        . '<a class="card-link" href="' . $url . '" tabindex="-1" aria-hidden="true">' . offer_visual($o, 'card-media', $lazy) . '</a>'
-        . '<div class="card-body"><p class="card-tags">' . e(site_cats($o['categories'])) . '</p>'
-        . '<h3><a href="' . $url . '">' . e($o['title']) . '</a></h3><p class="card-text">' . e(offer_accroche($o)) . '</p>'
-        . ($facts ? '<ul class="facts">' . $facts . '</ul>' : '')
-        . '<div class="card-actions"><a class="btn btn-gold btn-sm" href="/devis/?s=' . e($o['slug']) . '">Créer mon devis</a>'
-        . '<button class="sel-btn" type="button" data-sel="' . e($o['slug']) . '" data-title="' . e($o['title']) . '" aria-pressed="false" aria-label="Ajouter « ' . e($o['title']) . ' » à ma sélection">' . icon('coeur', 20) . '</button></div>'
-        . '</div></article>';
+/** Format d'un spectacle : celui de la fiche, sinon déduit de ses catégories. */
+function offer_format(array $o): string {
+    $f = $o['extra']['format'] ?? '';
+    return $f !== '' || !in_array('Déambulation', $o['categories'], true) ? $f : (in_array('Scène', $o['categories'], true) ? 'les-deux' : 'deambulation');
+}
+/** Cœur « ma sélection ». */
+function sel_btn(array $o): string {
+    return '<button class="ico-btn sel-btn" type="button" data-sel="' . e($o['slug']) . '" data-title="' . e($o['title']) . '" aria-pressed="false" aria-label="Ajouter « ' . e($o['title']) . ' » à ma sélection">' . icon('coeur') . '</button>';
+}
+function offer_card(array $o, bool $lazy = true, string $h = 'h3'): string {
+    return affiche('/spectacles/' . $o['slug'] . '/', offer_photo($o, $lazy, '(min-width: 900px) 300px, 46vw'), $o['title'], in_array('Déambulation', $o['categories'], true) ? 'Déambulation' : site_cats($o['categories'], 2), site_offer_color($o),
+        'class="aff offer-card" data-themes="' . e(implode(' ', array_map('site_slugify', $o['categories']))) . '" data-format="' . e(offer_format($o)) . '" data-lieu="' . e($o['extra']['lieu'] ?? '') . '" data-search="' . e(mb_strtolower($o['title'] . ' ' . implode(' ', $o['categories']))) . '"', sel_btn($o), $h);
 }
 
+/** Spectacles du catalogue : grille (avec ou sans filtres) ou bande à faire glisser. « choix » : les fiches à montrer, dans l'ordre. */
 function block_offers(array $b, int $i = 0): string {
-    $shows = offers_for($b['theme'] ?? '');
+    $choix = array_filter(array_map('trim', explode(',', $b['choix'] ?? '')));
+    $shows = $choix ? array_values(array_filter(array_map('site_offer_by_slug', $choix), fn($o) => $o && $o['visible'])) : offers_for($b['theme'] ?? '');
     if (!empty($b['une'])) usort($shows, fn($a, $c) => (int)!empty($c['extra']['aLaUne']) <=> (int)!empty($a['extra']['aLaUne']));
     $limit = (int)($b['limit'] ?? 0);
     if ($limit > 0) $shows = array_slice($shows, 0, $limit);
     if (!$shows) return '';
-    $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '');
+    $rail = ($b['style'] ?? '') === 'rail'; $h = '';
     if (!empty($b['filters'])) {
         $sel = site_slugify((string)($_GET['theme'] ?? ''));
-        $h .= '<div class="filters" data-filters><div class="chips" role="group" aria-label="Filtrer par thème"><button type="button" class="chip" data-theme="" aria-pressed="' . ($sel === '' || $sel === 'prestation' ? 'true' : 'false') . '">Tous</button>';
-        foreach (site_themes() as $slug => $name) $h .= '<button type="button" class="chip" data-theme="' . e($slug) . '" aria-pressed="' . ($sel === $slug ? 'true' : 'false') . '">' . e($name) . '</button>';
-        $h .= '</div><div class="filter-row"><label class="search"><span class="sr">Rechercher</span><input type="search" placeholder="Rechercher un spectacle" data-q></label>'
+        $h .= '<div class="filters" data-filters><div class="chips" role="group" aria-label="Filtrer les spectacles"><button type="button" class="chip chip-plein" aria-expanded="false" aria-controls="filtres">Filtrer</button>';
+        $themes = site_themes(); $tete = array_intersect_key(['deambulation' => 1, 'jeunesse' => 1, 'noel' => 1], $themes); // les plus demandés sous le pouce
+        foreach (array_replace($tete, $themes) as $slug => $name) $h .= '<button type="button" class="chip" data-theme="' . e($slug) . '" aria-pressed="' . ($sel === $slug ? 'true' : 'false') . '">' . e($name) . '</button>';
+        $h .= '</div><div class="filter-row" id="filtres" hidden><label><span class="sr">Rechercher</span><input type="search" placeholder="Rechercher un spectacle" data-q></label>'
             . '<select data-format aria-label="Format"><option value="">Tous les formats</option><option value="fixe">Spectacle fixe</option><option value="deambulation">Déambulation</option></select>'
             . '<select data-lieu aria-label="Lieu"><option value="">Intérieur et extérieur</option><option value="interieur">Intérieur</option><option value="exterieur">Extérieur</option></select></div>'
-            . '<p class="count" data-count aria-live="polite"></p></div>';
-        $h .= why_creanyx();
+            . '<p class="count sr" data-count aria-live="polite"></p></div>';
     }
-    $h .= '<div class="grid-offers">';
+    $h .= '<div class="' . ($rail ? 'rail" style="--n:' . min(5, count($shows)) : 'grid-offers') . '">';
     // photos chargées d'emblée seulement si la grille suit le bandeau : plus bas, elles retardaient la photo du bandeau
-    foreach ($shows as $k => $o) $h .= offer_card($o, $i > 1 || $k > 2);
-    $h .= '</div><p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>';
-    return $h . '</div></section>';
+    foreach ($shows as $k => $o) $h .= offer_card($o, $i > 1 || $k > 3, $b['title'] === '' ? 'h2' : 'h3');
+    $h .= '</div>' . ($rail ? '<a class="lien" href="/spectacles/">Voir les ' . count(site_shows()) . ' spectacles</a>' : '<p class="empty" data-empty hidden>Aucun spectacle ne correspond à ces critères. <a href="/contact/">Dites-nous ce que vous cherchez</a> : nous pouvons le trouver pour vous.</p>');
+    return section($b['title'], $b['intro'], $h, $b['title'] === '' ? 'serre' : '', '', false) . (!empty($b['filters']) ? why_creanyx() : '');
 }
 
 /** Matériel à louer : une fiche produit par article, filtrable par famille. */
@@ -167,9 +166,9 @@ function block_gear(array $b): string {
     if (!$items) return '';
     $fams = array_intersect_key(SITE_GEAR_FAMILIES, array_flip(array_map(fn($o) => $o['extra']['famille'] ?? 'son', $items)));
     $eur = fn($v) => number_format((float)$v, 0, ',', ' ') . ' €';
-    $h = '<section class="sec" id="materiel"><div class="wrap">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '<div data-gear>';
+    $h = '<div data-gear>';
     if (count($fams) > 1) {
-        $h .= '<div class="chips" role="group" aria-label="Filtrer par famille"><button type="button" class="chip" data-fam="" aria-pressed="true">Tout</button>';
+        $h .= '<div class="chips filters" role="group" aria-label="Filtrer par famille"><button type="button" class="chip" data-fam="" aria-pressed="true">Tout</button>';
         foreach ($fams as $k => $l) $h .= '<button type="button" class="chip" data-fam="' . $k . '" aria-pressed="false">' . $l . '</button>';
         $h .= '</div>';
     }
@@ -178,14 +177,14 @@ function block_gear(array $b): string {
         $x = $o['extra']; $img = site_offer_images($o)[0] ?? null;
         $specs = array_filter(array_map('trim', explode("\n", (string)($x['caracteristiques'] ?? ''))));
         $h .= '<article class="gear-card" id="' . e($o['slug']) . '" data-fam="' . e($x['famille'] ?? 'son') . '">'
-            . '<div class="gear-img">' . ($img ? img_tag($img, $o['title'], '', $k > 2) : burst_svg('mini-burst')) . '</div><div class="gear-body">'
+            . ($img ? '<div class="gear-img">' . img_tag($img, $o['title'], '', $k > 2) . '</div>' : '')
             . '<p class="gear-fam">' . e(SITE_GEAR_FAMILIES[$x['famille'] ?? 'son'] ?? 'Son') . '</p><h3>' . e($o['title']) . '</h3>'
             . (!empty($x['accroche']) ? '<p>' . e($x['accroche']) . '</p>' : '')
-            . ($specs ? '<details class="gear-specs"><summary>Caractéristiques</summary><ul>' . implode('', array_map(fn($s) => '<li>' . e($s) . '</li>', $specs)) . '</ul></details>' : '')
+            . ($specs ? '<details class="gear-specs"><summary>Caractéristiques</summary><ul class="list">' . implode('', array_map(fn($s) => '<li>' . e($s) . '</li>', $specs)) . '</ul></details>' : '')
             . '<dl class="gear-price">' . (site_num($x['prixWeekend'] ?? null) ? '<div><dt>Le week-end</dt><dd>' . $eur($x['prixWeekend']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
             . (site_num($x['prixSemaine'] ?? null) ? '<div><dt>La semaine</dt><dd>' . $eur($x['prixSemaine']) . '</dd></div>' : '')
             . (site_num($x['caution'] ?? null) ? '<div><dt>Caution</dt><dd>' . $eur($x['caution']) . '</dd></div>' : '') . '</dl>'
-            . '<a class="btn btn-gold btn-sm" href="/contact/?sujet=son&amp;materiel=' . e($o['slug']) . '#demande">Réserver</a></div></article>';
+            . '<a class="btn btn-line" href="/contact/?sujet=son&amp;materiel=' . e($o['slug']) . '#demande">Réserver</a></article>';
     }
     $S = site_settings();
     $h .= '</div></div><div class="gear-quote" data-gear-quote><div><h3>Livraison et technicien</h3>'
@@ -193,25 +192,23 @@ function block_gear(array $b): string {
         . '<div><label class="field"><span>Commune de l\'événement</span><input type="text" name="gqCommune" list="gq-list" autocomplete="off" placeholder="Nom ou code postal"><datalist id="gq-list"></datalist></label>'
         . '<div class="checks"><label><input type="checkbox" name="gqTech"> Avec un technicien : installation, régie et démontage</label></div>'
         . '<div class="gq-out" aria-live="polite"></div></div></div>';
-    return $h . '</div></section>';
+    return section($b['title'], $b['intro'], $h, '', 'materiel', false);
 }
 
 function block_themes(array $b): string {
-    $t = site_themes();
-    if (!$t) return '';
-    $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . '<div class="chips">';
-    foreach ($t as $slug => $name) $h .= '<a class="chip" href="/spectacles/?theme=' . e($slug) . '">' . e($name) . '</a>';
-    return $h . '</div></div></section>';
+    $h = '';
+    foreach (site_themes() as $slug => $name) $h .= '<a class="chip" href="/spectacles/?theme=' . e($slug) . '">' . e($name) . '</a>';
+    return $h ? section($b['title'], '', "<div class=\"chips\">$h</div>") : '';
 }
 
 function block_faq(array $b): string {
-    $h = '<section class="sec"><div class="wrap narrow">' . block_title($b['title']) . '<div class="faq">';
-    foreach ($b['items'] as $it) $h .= '<details><summary>' . e(site_vars($it['q'])) . '</summary><div class="prose">' . md($it['a']) . '</div></details>';
-    return $h . '</div></div></section>';
+    $h = '';
+    foreach ($b['items'] as $it) $h .= '<details><summary>' . e(site_vars($it['q'])) . icon('bas', 21) . '</summary><div class="prose">' . md($it['a']) . '</div></details>';
+    return section($b['title'], '', "<div class=\"faq\">$h</div>");
 }
 
 function block_cta(array $b): string {
-    return '<section class="sec cta-band">' . burst_svg('burst') . '<div class="wrap narrow center">' . block_title($b['title']) . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '') . buttons($b['buttons'] ?? [], 'center') . '</div></section>';
+    return '<section class="sec fond cta-band"><div class="wrap pile">' . block_title($b['title']) . ($b['text'] ? '<p class="lead">' . md($b['text'], true) . '</p>' : '') . buttons($b['buttons'] ?? []) . '</div></section>';
 }
 
 /** Clients cités : organisateurs des contrats signés (hors tests), complétés par la liste saisie dans le bloc. */
@@ -233,13 +230,13 @@ function site_clients(string $extra = ''): array {
 function block_clients(array $b): string {
     $c = site_clients($b['names'] ?? '');
     if (!$c) return ''; // rien à montrer : pas de section vide sur le site public
-    $h = '<section class="sec sec-alt"><div class="wrap">' . block_title($b['title']) . '<ul class="clients">';
-    foreach ($c as $x) $h .= '<li><strong>' . e($x['nom']) . '</strong>' . ($x['ville'] && !str_contains(mb_strtolower($x['nom']), mb_strtolower($x['ville'])) ? '<span>' . e($x['ville']) . '</span>' : '') . ($x['annee'] ? '<span class="yr">' . e($x['annee']) . '</span>' : '') . '</li>';
-    return $h . '</ul></div></section>';
+    $h = '';
+    foreach ($c as $x) $h .= '<li><strong>' . e($x['nom']) . '</strong><span>' . e(implode(', ', array_filter([str_contains(mb_strtolower($x['nom']), mb_strtolower($x['ville'])) ? '' : $x['ville'], $x['annee']]))) . '</span></li>';
+    return section($b['title'], '', "<ul class=\"clients\">$h</ul>", 'fond');
 }
 
 function block_quote(array $b): string {
-    return '<section class="sec"><div class="wrap narrow"><figure class="quote"><blockquote>' . md($b['text'], true) . '</blockquote>' . ($b['author'] ? '<figcaption>' . e(site_vars($b['author'])) . '</figcaption>' : '') . '</figure></div></section>';
+    return '<section class="sec"><div class="wrap"><figure class="quote"><blockquote>' . md($b['text'], true) . '</blockquote>' . ($b['author'] ? '<figcaption>' . e(site_vars($b['author'])) . '</figcaption>' : '') . '</figure></div></section>';
 }
 
 /** Vidéo chargée seulement au clic (aucun cookie ni appel à YouTube avant). */
@@ -249,11 +246,11 @@ function video_embed(string $url, string $title): string {
     elseif (preg_match('~vimeo\.com/(?:video/)?(\d+)~', $url, $m)) $src = 'https://player.vimeo.com/video/' . $m[1] . '?autoplay=1&dnt=1';
     if (!$src) return '';
     return '<div class="video" data-video="' . e($src) . '" data-title="' . e($title) . '"><button type="button" class="video-btn">'
-        . '<span class="video-bg"></span>' . icon('play', 64) . '<span class="video-note">Lire la vidéo<small>La lecture charge le lecteur ' . (str_contains($src, 'vimeo') ? 'Vimeo' : 'YouTube') . ', qui peut déposer des cookies.</small></span></button></div>';
+        . icon('play', 55) . '<span class="video-note">Lire la vidéo<small>La lecture charge le lecteur ' . (str_contains($src, 'vimeo') ? 'Vimeo' : 'YouTube') . ', qui peut déposer des cookies.</small></span></button></div>';
 }
 function block_video(array $b): string {
     $v = video_embed($b['url'] ?? '', $b['title'] ?: 'Vidéo');
-    return $v ? '<section class="sec"><div class="wrap narrow">' . block_title($b['title']) . $v . '</div></section>' : '';
+    return $v ? section($b['title'], '', $v) : '';
 }
 
 function block_gallery(array $b): string {
@@ -264,25 +261,28 @@ function block_gallery(array $b): string {
     }
     $imgs = array_slice(array_values(array_unique($imgs)), 0, 12);
     if (!$imgs) return '';
-    $h = '<section class="sec"><div class="wrap">' . block_title($b['title']) . '<div class="gallery">';
-    foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" class="g-item" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . '">' . img_tag($s, '', '', true, '', $pos[$s] ?? '') . '</a>';
-    return $h . '</div></div></section>';
+    return section($b['title'], '', galerie($imgs, fn($s) => $pos[$s] ?? img_info($s)[1] ?? ''), '', '', false);
+}
+/** Photos à faire glisser sur téléphone, en grille sur ordinateur (jamais une photo seule sur la dernière ligne). */
+function galerie(array $imgs, callable $pos, string $nom = ''): string {
+    $k = count($imgs); $n = $k < 4 ? $k : ($k % 4 !== 1 ? 4 : ($k % 3 !== 1 ? 3 : 5)); $h = '';
+    foreach ($imgs as $i => $s) $h .= '<a href="' . e($s) . '" data-lightbox aria-label="Agrandir la photo ' . ($i + 1) . ($nom !== '' ? ' de ' . e($nom) : '') . '">' . img_tag($s, '', '', true, '(min-width: 900px) 420px, 233px', $pos($s)) . '</a>';
+    return "<div class=\"rail gallery\" style=\"--n:$n\">$h</div>";
 }
 
 function block_pricing(array $b): string {
-    $h = '<section class="sec sec-alt" id="formules"><div class="wrap">' . block_title($b['title']) . '<div class="pricing n' . count($b['items']) . '">';
-    foreach ($b['items'] as $it) $h .= '<div class="price-card"><h3>' . e(site_vars($it['title'])) . '</h3><p class="price">' . md($it['price'], true) . '</p><div class="prose">' . md($it['text']) . '</div></div>';
-    return $h . '</div></div></section>';
+    $h = '';
+    foreach ($b['items'] as $it) $h .= '<div class="price-card"><h3>' . e(site_vars($it['title'])) . '</h3><p class="prix">' . md($it['price'], true) . '</p><div class="prose">' . md($it['text']) . '</div></div>';
+    return section($b['title'], '', "<div class=\"pricing\">$h</div>", 'fond', 'formules', false);
 }
 
 /** Part de l'artiste : prix facturé moins la commission réglée dans l'outil. L'exemple s'affiche aussi sans JavaScript. */
 function block_part(array $b): string {
     $taux = (float)site_settings()['commissionProduction']; $ex = 2000; $nous = round($ex * $taux / 100);
-    return '<section class="sec" id="ma-part"><div class="wrap narrow">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
-        . '<div class="part" data-part="' . $taux . '"><label class="field"><span>Prix facturé à l\'organisateur, en euros</span><input type="number" inputmode="numeric" min="0" step="50" value="' . $ex . '"></label>'
-        . '<dl class="figures" aria-live="polite"><div><dt data-nous>' . euros($nous) . '</dt><dd>pour CREANYX (' . $taux . ' %)</dd></div><div><dt data-vous>' . euros($ex - $nous) . '</dt><dd>pour vous et vos artistes</dd></div></dl>'
-        . '<p>Votre part règle les salaires, les cotisations et les frais. Le reste revient à votre compagnie.</p>'
-        . buttons([['label' => 'Confier ma production', 'href' => '#confier']]) . '</div></div></section>';
+    return section($b['title'], $b['intro'], '<div class="part" data-part="' . $taux . '"><label for="part-prix">Votre date est vendue</label><p class="part-prix"><input id="part-prix" inputmode="numeric" autocomplete="off" maxlength="7" value="' . number_format($ex, 0, ',', ' ') . '"> € HT</p>'
+        . '<input type="range" min="200" max="5000" step="50" value="' . $ex . '" aria-label="Prix de vente de la date">'
+        . '<dl class="faits part-faits" aria-live="polite"><div><dt>CREANYX, ' . $taux . ' %</dt><dd class="or" data-nous>' . euros($nous) . '</dd></div><div><dt>Pour vous, ' . (100 - $taux) . ' %</dt><dd data-vous>' . euros($ex - $nous) . '</dd></div></dl>'
+        . '<p>Salaires, cotisations, frais et part de la compagnie. Versé sous 15 jours, avec un relevé.</p></div>', 'fond nuit', 'ma-part');
 }
 
 function block_devis(array $b): string {
@@ -293,18 +293,18 @@ function block_devis(array $b): string {
     }
     $S = site_settings();
     $cfg = ['offers' => $list, 'token' => site_form_token(), 'delai' => $S['delaiReponse']];
-    return '<section class="sec devis-sec"><div class="wrap">' . block_title($b['title'], 'h1') . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
-        . '<script type="application/json" id="devis-data">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
+    return tete(block_title($b['title'], 'h1') . ($b['intro'] ? '<p class="lead">' . md($b['intro'], true) . '</p>' : ''))
+        . '<section class="sec"><div class="wrap"><script type="application/json" id="devis-data">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
         . '<div class="devis" data-devis><noscript><p>Le créateur de devis a besoin de JavaScript. Vous pouvez aussi <a href="/contact/">nous écrire</a>.</p></noscript></div></div></section>';
 }
 
 function block_selection(array $b): string {
     $list = [];
-    foreach (site_shows() as $o) $list[$o['slug']] = offer_card($o);
-    return '<section class="sec"><div class="wrap">' . block_title($b['title'], 'h1') . '<p class="sec-intro">Les spectacles que vous avez mis de côté sont gardés dans ce navigateur (aucun compte, aucun cookie).</p>'
+    foreach (site_shows() as $o) $list[$o['slug']] = offer_card($o, true, 'h2');
+    return tete(block_title($b['title'], 'h1') . '<p class="lead">Les spectacles que vous avez mis de côté sont gardés dans ce navigateur (aucun compte, aucun cookie).</p>') . '<section class="sec"><div class="wrap pile">'
         . '<div class="grid-offers" data-selection>' . implode('', array_map(fn($k, $v) => '<div data-slug="' . e($k) . '" hidden>' . $v . '</div>', array_keys($list), $list)) . '</div>'
         . '<div class="sel-empty" data-sel-empty><p>Votre sélection est vide. Touchez le cœur sur une fiche pour l\'ajouter.</p><a class="btn btn-gold" href="/spectacles/">Voir les spectacles</a></div>'
-        . '<div class="btns center" data-sel-actions hidden><a class="btn btn-gold" href="/devis/?selection=1">Créer un devis pour ma sélection</a><button type="button" class="btn btn-line" data-sel-clear>Vider la sélection</button></div></div></section>';
+        . '<div class="btns" data-sel-actions hidden><a class="btn btn-gold" href="/devis/?selection=1">Créer un devis pour ma sélection</a><button type="button" class="lien" data-sel-clear>Vider la sélection</button></div></div></section>';
 }
 
 function block_contact(array $b): string {
@@ -321,17 +321,25 @@ function block_contact(array $b): string {
     elseif ($sujet === 'son') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Premier jour de location', 'date') . $f('fin', 'Dernier jour', 'date') . $f('lieu', 'Lieu de l\'événement', 'text', false, ' maxlength="120"');
     elseif ($sujet === 'costumes') $fields .= $f('org', 'Structure (facultatif)', 'text', false, ' maxlength="160"') . $f('date', 'Date d\'utilisation', 'date') . $f('lieu', 'Ville', 'text', false, ' maxlength="120"');
     else $fields .= $f('org', 'Structure (commune, association, entreprise…)', 'text', false, ' maxlength="160"') . $f('date', 'Date de l\'événement', 'date') . $f('lieu', 'Commune', 'text', false, ' maxlength="120"');
-    $aside = '<aside class="contact-aside"><h2 class="h3">Nous joindre</h2>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 18) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 18) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
-    return '<section class="sec" id="' . ($sujet === 'compagnie' ? 'confier' : 'demande') . '"><div class="wrap contact-grid"><div>' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '')
+    $aside = '<aside class="contact-aside"><h3>Nous joindre</h3>' . ($c['telephone'] ? '<p><a href="tel:' . e(preg_replace('/[^\d+]/', '', $c['telephone'])) . '">' . icon('tel', 21) . ' ' . e($c['telephone']) . '</a></p>' : '') . '<p><a href="mailto:' . e($c['email']) . '">' . icon('mail', 21) . ' ' . e($c['email']) . '</a></p><p class="small">Réponse sous ' . e(site_settings()['delaiReponse']) . '.</p></aside>';
+    return '<section class="sec" id="' . ($sujet === 'compagnie' ? 'confier' : 'demande') . '"><div class="wrap contact-grid"><div><div class="sec-h">' . block_title($b['title']) . ($b['intro'] ? '<p class="sec-intro">' . md($b['intro'], true) . '</p>' : '') . '</div>'
         . '<form class="form" method="post" action="/api/contact" data-form="contact" novalidate><input type="hidden" name="sujet" value="' . e($sujet) . '"><input type="hidden" name="token" value="' . e(site_form_token()) . '">'
         . '<div class="hp" aria-hidden="true"><label>Ne pas remplir<input name="site_web" tabindex="-1" autocomplete="off"></label></div>'
-        . '<div class="fields">' . $fields . '</div><label class="field full"><span>Votre message <em>*</em></span><textarea name="message" rows="5" required maxlength="4000">' . e($msg) . '</textarea></label>'
+        . '<div class="fields">' . $fields . '</div><label class="field"><span>Votre message <em>*</em></span><textarea name="message" rows="5" required maxlength="4000">' . e($msg) . '</textarea></label>'
         . '<p class="rgpd">Vos coordonnées servent uniquement à répondre à votre demande et ne sont jamais cédées. <a href="/confidentialite/">En savoir plus</a>.</p>'
         . '<button class="btn btn-gold" type="submit">Envoyer</button><p class="form-msg" role="status" aria-live="polite"></p></form></div>' . $aside . '</div></section>';
 }
 
 function block_legal(array $b): string {
-    return '<section class="sec"><div class="wrap narrow prose legal">' . (($b['which'] ?? '') === 'confidentialite' ? legal_privacy() : legal_mentions()) . '</div></section>';
+    return '<section class="sec"><div class="wrap"><div class="prose">' . (($b['which'] ?? '') === 'confidentialite' ? legal_privacy() : legal_mentions()) . '</div></div></section>';
+}
+
+/** Une personne, sa photo et son téléphone : le contact direct. */
+function block_interlocuteur(array $b): string {
+    $im = img_info($b['image'] ?? ''); $tel = site_contact()['telephone'];
+    if ($im && str_starts_with($im[0], '/') && !img_size($im[0])) $im = null; // le portrait n'est pas dans le dépôt public : sans lui, le nom et le numéro suffisent
+    return section($b['title'], '', '<div class="qui">' . ($im ? img_tag($im[0], $b['name'], '', true, '(min-width: 900px) 233px, 144px', $im[1]) : '') . '<div class="pile"><p><strong>' . e($b['name']) . '</strong><br>' . md($b['text'], true) . '</p>'
+        . ($tel ? '<a class="btn btn-line" href="tel:' . e(preg_replace('/[^\d+]/', '', $tel)) . '">' . icon('tel', 21) . ' ' . e($tel) . '</a>' : '') . '</div></div>');
 }
 
 function legal_mentions(): string {

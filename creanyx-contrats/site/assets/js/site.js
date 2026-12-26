@@ -23,15 +23,30 @@
     toastT = setTimeout(() => { t.hidden = true; }, 3800);
   }
 
-  // ---------- menu mobile
-  const burger = $('.burger'), menu = $('#menu');
-  if (burger && menu) {
-    burger.addEventListener('click', () => {
-      const open = !menu.classList.contains('open');
-      menu.classList.toggle('open', open); burger.setAttribute('aria-expanded', String(open));
-      document.body.style.overflow = open ? 'hidden' : '';
+  // ---------- menu : en plein écran sur téléphone ; ce qui est derrière ne reçoit plus ni toucher ni tabulation
+  const burger = $('.burger'), menu = $('#menu'), tete = $('.site-header');
+  if (burger) {
+    const ouvrir = (on) => {
+      menu.classList.toggle('open', on); tete.classList.toggle('menu-ouvert', on);
+      burger.setAttribute('aria-expanded', String(on)); burger.setAttribute('aria-label', on ? 'Fermer le menu' : 'Ouvrir le menu');
+      document.body.style.overflow = on ? 'hidden' : '';
+      $$('main, footer, .colle').forEach((n) => { n.inert = on; });
+    };
+    burger.addEventListener('click', () => ouvrir(!menu.classList.contains('open')));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { ouvrir(false); burger.focus(); } });
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('.sub-btn');
+      if (b) b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+      else if (e.target.closest('a')) ouvrir(false); // lien vers un endroit de la même page
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { burger.click(); burger.focus(); } });
+  }
+
+  // ---------- barre du bas : cachée tant que le même geste est possible à l'écran
+  const colle = $('[data-colle]');
+  if (colle) {
+    const vus = new Set();
+    const io = new IntersectionObserver((es) => { es.forEach((e) => (e.isIntersecting ? vus.add(e.target) : vus.delete(e.target))); colle.classList.toggle('la', !vus.size); });
+    $$('main .btn-gold, main form, .site-footer').forEach((n) => io.observe(n));
   }
 
   // ---------- ma sélection
@@ -40,6 +55,7 @@
   function refreshSel() {
     const list = sel(), slugs = new Set(list.map((x) => x.slug));
     $$('[data-sel-count]').forEach((n) => { n.textContent = list.length; n.hidden = !list.length; });
+    $$('.sel-link').forEach((n) => { n.hidden = !list.length; });
     $$('.sel-btn[data-sel]').forEach((b) => {
       const on = slugs.has(b.dataset.sel); b.setAttribute('aria-pressed', String(on));
       const lab = $('span', b); if (lab) lab.textContent = on ? 'Dans ma sélection' : 'Ajouter à ma sélection';
@@ -64,31 +80,34 @@
   refreshSel();
 
   // ---------- filtres du catalogue
+  const sansAccent = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   const filters = $('[data-filters]');
   if (filters) {
-    const cards = $$('.grid-offers .offer-card', filters.parentElement);
+    const grille = filters.nextElementSibling, cards = $$('.offer-card', grille), plus = $('.chip-plein', filters), themes = $$('.chip[data-theme]', filters), nb = $('[data-count]', filters);
     const q = $('[data-q]', filters), fmt = $('[data-format]', filters), lieu = $('[data-lieu]', filters);
-    let theme = ($('.chip[aria-pressed="true"]', filters) || {}).dataset?.theme || '';
+    let theme = themes.find((c) => c.getAttribute('aria-pressed') === 'true')?.dataset.theme || '';
     const apply = () => {
-      const words = (q.value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
+      const words = sansAccent(q.value).split(/\s+/).filter(Boolean);
       let n = 0;
       cards.forEach((c) => {
-        const hay = c.dataset.search.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const hay = sansAccent(c.dataset.search);
         const ok = (!theme || c.dataset.themes.split(' ').includes(theme))
           && (!fmt.value || c.dataset.format === fmt.value || c.dataset.format === 'les-deux')
           && (!lieu.value || c.dataset.lieu === lieu.value || c.dataset.lieu === 'les-deux')
           && words.every((w) => hay.includes(w));
         c.hidden = !ok; if (ok) n++;
       });
-      $('[data-count]', filters).textContent = `${n} spectacle${n > 1 ? 's' : ''}`;
-      const empty = $('[data-empty]', filters.parentElement); if (empty) empty.hidden = n > 0;
+      nb.textContent = `${n} spectacle${n > 1 ? 's' : ''}`; nb.classList.toggle('sr', n === cards.length);
+      $('[data-empty]', filters.parentElement).hidden = n > 0;
     };
-    $$('.chip', filters).forEach((c) => c.addEventListener('click', () => {
-      theme = c.dataset.theme; $$('.chip', filters).forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+    themes.forEach((c) => c.addEventListener('click', () => {
+      theme = theme === c.dataset.theme ? '' : c.dataset.theme; themes.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.theme === theme)));
       const u = new URL(location.href); theme ? u.searchParams.set('theme', theme) : u.searchParams.delete('theme'); history.replaceState(null, '', u);
       apply();
     }));
+    plus.addEventListener('click', () => { const on = plus.getAttribute('aria-expanded') !== 'true'; plus.setAttribute('aria-expanded', String(on)); $('#filtres').hidden = !on; if (on) q.focus(); });
     [q, fmt, lieu].forEach((el) => el.addEventListener('input', apply));
+    themes.find((c) => c.dataset.theme === theme)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     apply();
   }
 
@@ -127,12 +146,19 @@
     tech.addEventListener('change', run);
   }
 
-  // ---------- production : part de l'artiste, commission déduite
+  // ---------- production : part de l'artiste, commission déduite ; le curseur et le nombre tapé se suivent
   const part = $('[data-part]');
-  if (part) $('input', part).addEventListener('input', (e) => {
-    const prix = Math.max(0, Math.round(+e.target.value) || 0), nous = Math.round(prix * part.dataset.part / 100);
-    $('[data-nous]', part).textContent = euros(nous); $('[data-vous]', part).textContent = euros(prix - nous);
-  });
+  if (part) {
+    const [prix, curseur] = $$('input', part), lire = () => +prix.value.replace(/\D/g, '');
+    const calcul = (n) => {
+      const nous = Math.round(n * part.dataset.part / 100);
+      $('[data-nous]', part).textContent = euros(nous); $('[data-vous]', part).textContent = euros(n - nous);
+      curseur.style.setProperty('--p', (curseur.value - curseur.min) / (curseur.max - curseur.min));
+    };
+    prix.addEventListener('input', () => { curseur.value = lire(); calcul(lire()); });
+    prix.addEventListener('change', () => { prix.value = lire().toLocaleString('fr-FR'); });
+    curseur.addEventListener('input', () => { prix.value = (+curseur.value).toLocaleString('fr-FR'); calcul(+curseur.value); });
+  }
 
   // ---------- vidéos chargées au clic
   document.addEventListener('click', (ev) => {
@@ -147,12 +173,10 @@
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest('[data-lightbox]'); if (!a) return;
     ev.preventDefault();
-    const lb = document.createElement('div'); lb.className = 'lightbox'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Image agrandie');
-    lb.innerHTML = `<img src="${esc(a.getAttribute('href'))}" alt="">`;
-    const close = () => { lb.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    lb.addEventListener('click', close); document.addEventListener('keydown', onKey);
-    document.body.appendChild(lb);
+    const d = document.createElement('dialog'); d.className = 'lightbox'; d.setAttribute('aria-label', 'Image agrandie');
+    d.innerHTML = `<img src="${esc(a.getAttribute('href'))}" alt=""><button type="button" class="ico-btn" aria-label="Fermer"><svg class="ico" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
+    d.addEventListener('click', () => d.close()); d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d); d.showModal();
   });
 
   // ---------- envoi des formulaires

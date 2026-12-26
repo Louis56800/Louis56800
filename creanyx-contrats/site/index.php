@@ -57,7 +57,7 @@ function site_404(): never {
     global $lib; require_once "$lib/site-content.php"; // site_btn(), même sur les routes servies avant le chargement des pages
     http_response_code(404);
     render_page(['slug' => '404', 'title' => 'Page introuvable', 'description' => '', 'blocks' => [
-        ['type' => 'hero', 'variant' => 'page', 'title' => 'Cette page n\'existe pas (ou plus)', 'text' => 'Le site a fait peau neuve : la page que vous cherchez a peut-être changé d\'adresse.', 'image' => '', 'buttons' => [site_btn('Voir les spectacles', '/spectacles/'), site_btn('Retour à l\'accueil', '/', true)]],
+        ['type' => 'hero', 'title' => 'Cette page n\'existe pas (ou plus)', 'text' => 'Le site a fait peau neuve : la page que vous cherchez a peut-être changé d\'adresse.', 'image' => '', 'buttons' => [site_btn('Voir les spectacles', '/spectacles/'), site_btn('Retour à l\'accueil', '/', true)]],
     ]], ['noindex' => true]);
     exit;
 }
@@ -73,7 +73,7 @@ try {
     site_send_headers();
 
     // Médias rapatriés ou envoyés depuis l'outil
-    if (preg_match('~^media/([a-f0-9]{16})(?:-(160|800))?\.jpg$~', $route, $m)) {
+    if (preg_match('~^media/([a-f0-9]{16})(?:-(160|480|800))?\.jpg$~', $route, $m)) {
         $f = site_media_dir() . '/' . $m[1] . '.jpg';
         if (!empty($m[2]) && is_file($f)) $f = site_media_small($m[1] . '.jpg', (int)$m[2]) ?? $f;
         if (!is_file($f)) site_404();
@@ -86,9 +86,9 @@ try {
         readfile($f); exit;
     }
     if (preg_match('~^visuel/([a-z0-9-]+)\.svg$~', $route, $m)) {
+        // ancienne affiche dessinée : la photo de la fiche la remplace
         $o = site_offer_by_slug($m[1]); if (!$o) site_404();
-        header('Content-Type: image/svg+xml; charset=utf-8'); header('Cache-Control: public, max-age=86400');
-        echo poster_svg($o, true); exit;
+        site_redirect(site_offer_images($o)[0] ?? '/spectacles/' . $m[1] . '/');
     }
     if ($route === 'robots.txt') {
         header('Content-Type: text/plain; charset=utf-8');
