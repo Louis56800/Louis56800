@@ -80,7 +80,7 @@ function site_api(string $action): void {
         $camp = preg_match('/^[a-z0-9-]{2,40}$/i', (string)($in['campagne'] ?? '')) ? strtolower((string)$in['campagne']) : null;
         $place = $est['commune'] ? $est['commune']['nom'] . ' (' . $est['commune']['dep'] . ')' : '';
         $payload = ['type' => 'devis', 'structure' => $structure, 'jours' => $est['lignes'][0]['jours'], 'repasFournis' => !empty($in['repasFournis']), 'hebergementFourni' => !empty($in['hebergementFourni']),
-            'commune' => $est['commune'] + ['code' => txt($in['commune'] ?? '', 5)], 'estimation' => $est, 'lieuPrecis' => txt($in['lieu'] ?? '', 200), 'horaires' => txt($in['horaires'] ?? '', 120)];
+            'commune' => ($est['commune'] ?? []) + ['code' => txt($in['commune'] ?? '', 5)], 'estimation' => $est, 'lieuPrecis' => txt($in['lieu'] ?? '', 200), 'horaires' => txt($in['horaires'] ?? '', 120)];
         $id = uuid4();
         db()->prepare("INSERT INTO leads(id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip, source, payload, campaign) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'devis', ?, ?)")
             ->execute([$id, $est['lignes'][0]['id'], $org, $nom, $email, $tel, $date, $place, $msg, now(), json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $camp]);

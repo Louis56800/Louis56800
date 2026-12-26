@@ -105,6 +105,11 @@ await pub.fill('[data-devis-form] [name=email]', 'camille@example.org'); await p
 await pub.click('[data-devis-form] button[type=submit]');
 await pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(async () => errs.push('devis: ' + await pub.textContent('.form-msg')));
 step('demande de devis envoyée');
+// commune laissée vide ou introuvable (faute de frappe, étranger) : la demande part quand même
+await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]'); await pub.waitForTimeout(4200);
+await pub.fill('[data-devis-form] [name=nom]', 'Dominique Sanscommune'); await pub.fill('[data-devis-form] [name=email]', 'dominique@example.org');
+await pub.click('[data-devis-form] button[type=submit]');
+if (await pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(() => null)) step('demande de devis sans commune envoyée'); else errs.push('devis sans commune : ' + await pub.textContent('.form-msg'));
 // location de matériel : prix au week-end, frais de livraison et technicien calculés depuis le dépôt
 await pub.goto(B + 'location-materiel/'); await pub.waitForSelector('.gear-card');
 if (!(await pub.textContent('.gear-price')).includes('Le week-end')) errs.push('matériel : prix du week-end absent');
