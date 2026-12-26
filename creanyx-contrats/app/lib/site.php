@@ -370,24 +370,20 @@ function site_communes_data(): array {
 function site_dep(string $code): string { return str_starts_with($code, '97') ? substr($code, 0, 3) : substr($code, 0, 2); }
 function site_norm(string $s): string { return trim($s) === '' ? '' : str_replace('-', ' ', site_slugify($s)); }
 
-/** Recherche de communes par nom ou code postal (les plus peuplées d'abord). */
+/** Recherche de communes par nom, code postal ou les deux (« melun 77 ») : le nom exact d'abord, puis la métropole, puis les plus peuplées. */
 function site_communes_search(string $q, int $limit = 8): array {
-    $q = trim($q);
+    $mots = explode(' ', site_norm($q));
+    $cp = preg_grep('/^(\d{2,5}|2[ab])$/', $mots); $mots = array_filter(array_diff($mots, $cp)); $nom = implode(' ', $mots);
+    if (!$cp && !$mots) return [];
     $out = [];
-    if (preg_match('/^\d{2,5}$/', $q)) {
-        foreach (site_communes_data() as $c) if (str_starts_with($c[2], $q) || (strlen($q) === 5 && $c[0] === $q)) $out[] = $c;
-    } else {
-        $n = site_norm($q);
-        if ($n === '') return [];
-        $words = explode(' ', $n);
-        foreach (site_communes_data() as $c) {
-            $cn = $c[6];
-            $ok = true;
-            foreach ($words as $w) if (!str_contains($cn, ' ' . $w) && !str_contains($cn, $w)) { $ok = false; break; }
-            if ($ok) { $c[7] = str_starts_with(ltrim($cn), $n) ? 1 : 0; $out[] = $c; }
-        }
+    foreach (site_communes_data() as $c) {
+        foreach ($cp as $n) if (!str_starts_with($c[2], $n) && stripos((string)$c[0], $n) !== 0) continue 2;
+        foreach ($mots as $w) if (!str_contains($c[6], $w)) continue 2;
+        $cn = ltrim($c[6]);
+        $c[7] = $nom === '' ? 0 : ($cn === $nom ? 2 : (int)str_starts_with($cn, $nom));
+        $out[] = $c;
     }
-    usort($out, fn($a, $b) => ($b[7] ?? 0) <=> ($a[7] ?? 0) ?: (int)$b[5] <=> (int)$a[5]);
+    usort($out, fn($a, $b) => $b[7] <=> $a[7] ?: str_starts_with((string)$a[0], '97') <=> str_starts_with((string)$b[0], '97') ?: (int)$b[5] <=> (int)$a[5]);
     return array_map(fn($c) => ['code' => $c[0], 'nom' => $c[1], 'cp' => $c[2], 'dep' => site_dep($c[0])], array_slice($out, 0, $limit));
 }
 

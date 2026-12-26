@@ -40,5 +40,9 @@ assert.deepEqual(apres, [
 ]);
 for (const c of JSON.parse(php('echo json_encode(array_values(array_filter(array_map(fn($a) => $a[0] === "" ? 0 : (site_contraste($a[0]) < 6 ? $a[0] : 0), AFFICHES_V16))));'))) assert.fail(`couleur validée trop claire : ${c}`);
 
+// commune : par nom, par code postal ou les deux ; le nom exact passe avant une ville plus peuplée (Bey, Beynost), la métropole avant l'outre-mer
+for (const [q, code] of [['melun', '77288'], ['Melun (77)', '77288'], ['melun 77', '77288'], ['77000', '77288'], ['77288', '77288'], ['Ajaccio (2A)', '2A004'], ['Bey (01)', '01042'], ['bey', '71033'], ['saint-denis', '93066'], ['Saint-Denis (974)', '97411'], ['melun 56', ''], ['!!', '']])
+  assert.equal(php(`echo site_communes_search('${q}')[0]['code'] ?? '';`), code, `commune cherchée : ${q}`);
+
 fs.rmSync(racine, { recursive: true });
-console.log('✓ affiches : couleur tirée de la photo, typographie, réglages gardés à la mise à jour');
+console.log('✓ affiches : couleur tirée de la photo, typographie, réglages gardés à la mise à jour ; communes par nom et code postal');

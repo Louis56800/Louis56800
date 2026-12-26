@@ -271,9 +271,11 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <?php foreach ($o['jsonld'] ?? [] as $j): ?><script type="application/ld+json"><?= json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 </head>
-<body<?= $colle ? ' class="avec-colle"' : '' ?><?= $scene ? ' style="--scene:' . e($scene) . '"' : '' ?>>
+<body<?= $colle ? ' class="avec-colle"' : ($path === '/devis/' ? ' class="etapes"' : '') ?><?= $scene ? ' style="--scene:' . e($scene) . '"' : '' ?>>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <?php if (!empty($o['draft'])): ?><div class="draft-bar">Aperçu d'un brouillon : cette page n'est pas encore publiée.</div><?php endif; ?>
+<?php if ($path !== '/devis/'): ?><div class="rappel" data-nosnippet>Votre devis n'est pas fini. <a class="lien" href="/devis/">Reprendre</a><button class="ico-btn" type="button" data-oublier aria-label="Oublier ce devis"><?= icon('fermer', 21) ?></button></div><?php endif; ?>
+
 <header class="site-header<?= $scene ? ' sur' : '' ?><?= $fiche ? ' sur-photo' : '' ?>" id="haut">
   <div class="header-in">
     <?php if ($fiche): ?><a class="ico-btn retour" href="/spectacles/" aria-label="Retour au catalogue"><?= icon('gauche') ?></a><?php endif; ?>

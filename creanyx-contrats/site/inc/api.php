@@ -50,6 +50,20 @@ function euros(?float $v): string { return $v === null ? '—' : number_format($
 
 const STRUCTURES = ['commune' => 'Commune ou collectivité', 'association' => 'Association, comité des fêtes', 'entreprise' => 'Entreprise ou CSE', 'particulier' => 'Particulier', 'autre' => 'Autre'];
 
+/** Date demandée, au format des agendas. Rien n'est repris de l'adresse tel quel : titres et commune viennent de nos données. */
+function site_ics(): never {
+    $os = array_filter(array_map('site_offer_by_slug', array_slice(explode(',', txt($_GET['s'] ?? '', 900)), 0, 12)), fn($o) => $o && $o['visible']);
+    $j = max(1, min(14, (int)($_GET['j'] ?? 1))); $d = (string)($_GET['d'] ?? '');
+    if (!$os || !preg_match('/^(20\d\d)-(\d\d)-(\d\d)$/', $d, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) api_out(['ok' => false, 'error' => 'Date introuvable.'], 404);
+    global $lib; require_once "$lib/agenda.php";
+    $titre = implode(', ', array_column($os, 'title')); $lieu = site_commune(txt($_GET['c'] ?? '', 5))['nom'] ?? '';
+    $L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CREANYX//Site//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:' . sha1("$titre $d $lieu") . '@creanyx.fr', 'DTSTAMP:' . gmdate('Ymd\THis\Z'),
+        'DTSTART;VALUE=DATE:' . str_replace('-', '', $d), 'DTEND;VALUE=DATE:' . gmdate('Ymd', strtotime("$d UTC +$j day")), 'SUMMARY:' . ics_escape("$titre (date demandée)"),
+        ...($lieu !== '' ? ['LOCATION:' . ics_escape($lieu)] : []), 'DESCRIPTION:' . ics_escape('Date demandée à CREANYX, confirmée par le devis définitif. ' . site_url('/contact/')), 'END:VEVENT', 'END:VCALENDAR'];
+    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="creanyx.ics"'); header('X-Content-Type-Options: nosniff'); header('X-Robots-Tag: noindex');
+    exit(implode("\r\n", array_map('ics_fold', $L)) . "\r\n");
+}
+
 function site_api(string $action): void {
     if ($action === 'communes') {
         $q = txt($_GET['q'] ?? '', 60);
@@ -57,6 +71,7 @@ function site_api(string $action): void {
         header('Cache-Control: public, max-age=86400');
         api_out(['ok' => true, 'communes' => site_communes_search($q)]);
     }
+    if ($action === 'agenda') site_ics();
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') api_out(['ok' => false, 'error' => 'Méthode non autorisée.'], 405);
     api_same_origin();
     $in = api_input();
@@ -79,16 +94,17 @@ function site_api(string $action): void {
         $org = txt($in['org'] ?? '', 160); $tel = txt($in['telephone'] ?? '', 40); $msg = txt($in['message'] ?? '', 4000);
         $camp = preg_match('/^[a-z0-9-]{2,40}$/i', (string)($in['campagne'] ?? '')) ? strtolower((string)$in['campagne']) : null;
         $place = $est['commune'] ? $est['commune']['nom'] . ' (' . $est['commune']['dep'] . ')' : '';
+        $lieu = $place ?: txt($in['lieu'] ?? '', 120); // commune introuvable : le texte tapé, pour l'outil et l'alerte ; jamais dans l'accusé, qui servirait à envoyer du spam
         $payload = ['type' => 'devis', 'structure' => $structure, 'jours' => $est['lignes'][0]['jours'], 'repasFournis' => !empty($in['repasFournis']), 'hebergementFourni' => !empty($in['hebergementFourni']),
             'commune' => ($est['commune'] ?? []) + ['code' => txt($in['commune'] ?? '', 5)], 'estimation' => $est, 'lieuPrecis' => txt($in['lieu'] ?? '', 200), 'horaires' => txt($in['horaires'] ?? '', 120)];
         $id = uuid4();
         db()->prepare("INSERT INTO leads(id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip, source, payload, campaign) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'devis', ?, ?)")
-            ->execute([$id, $est['lignes'][0]['id'], $org, $nom, $email, $tel, $date, $place, $msg, now(), json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $camp]);
+            ->execute([$id, $est['lignes'][0]['id'], $org, $nom, $email, $tel, $date, $lieu, $msg, now(), json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $camp]);
         $recap = [];
         foreach ($est['lignes'] as $l) $recap[] = '- ' . $l['titre'] . ' : ' . $l['reps'] . ' représentation' . ($l['reps'] > 1 ? 's' : '') . ' par jour' . ($l['jours'] > 1 ? ', ' . $l['jours'] . ' jours' : '') . ($l['dateAConfirmer'] ? ' (date à confirmer)' : '');
         $range = $est['bas'] ? 'Estimation : de ' . euros($est['bas']) . ' à ' . euros($est['haut']) . ' (' . $est['tva'] . ')' : 'Estimation : à établir par CREANYX';
         api_notify('Demande de devis – ' . ($org ?: $nom) . ($date ? ' – ' . date_fr($date) : ''),
-            "Nouvelle demande de devis sur le site.\n\n" . implode("\n", $recap) . "\n\nDate : " . ($date ? date_fr($date) : 'non précisée') . "\nCommune : $place\nStructure : " . STRUCTURES[$structure]
+            "Nouvelle demande de devis sur le site.\n\n" . implode("\n", $recap) . "\n\nDate : " . ($date ? date_fr($date) : 'non précisée') . "\nCommune : " . ($lieu ?: 'non précisée') . "\nStructure : " . STRUCTURES[$structure]
             . "\nRepas fournis : " . ($payload['repasFournis'] ? 'oui' : 'non') . " · Hébergement fourni : " . ($payload['hebergementFourni'] ? 'oui' : 'non') . "\n$range"
             . ($est['manque'] ? "\nÀ compléter dans l'outil : " . implode(', ', $est['manque']) : '') . "\n\n$nom" . ($org ? " – $org" : '') . "\n$email" . ($tel ? " · $tel" : '') . ($camp ? "\nCampagne : $camp" : '') . ($msg ? "\n\nMessage :\n$msg" : '')
             . "\n\nLa demande est dans l'outil, écran « Aujourd'hui ».", $email);

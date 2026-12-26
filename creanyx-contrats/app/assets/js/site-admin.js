@@ -244,7 +244,7 @@ function tabOffers(box) {
   const list = OV.offers;
   const ready = list.filter((o) => o.visible && o.kind === 'spectacle' && !o.todo.includes('prix'));
   box.innerHTML = `<div class="alert info">Ce que vous saisissez ici sert à la fois à la fiche du site, au créateur de devis et aux contrats. Les prix ne sont jamais affichés : ils servent seulement à calculer la fourchette.
-      <br><b>${ready.length}</b> spectacle(s) sur ${list.filter((o) => o.kind === 'spectacle').length} ont un prix : les autres affichent « estimation personnalisée » dans le devis.</div>
+      <br><b>${ready.length}</b> spectacle(s) sur ${list.filter((o) => o.kind === 'spectacle').length} ont un prix : les autres affichent « Prix sur mesure » dans le devis.</div>
     <div class="toolbar"><input type="search" id="q" placeholder="Rechercher une prestation"><button class="btn small" type="button" id="newGear">+ Matériel à louer</button><select id="fk"><option value="">Toutes</option><option value="todo">À compléter</option><option value="masque">Masquées</option></select></div>
     <div class="list" id="ol"></div>`;
   const render = () => {
@@ -391,7 +391,7 @@ function simulate(o) {
       const e = await api('site_estimate', { items: [{ id: o.id, reps: +m.querySelector('#sr').value }], jours: +m.querySelector('#sj').value, commune: code, repasFournis: m.querySelector('#srf').checked, hebergementFourni: m.querySelector('#shf').checked });
       const l = e.lignes[0] || {};
       m.querySelector('#sres').innerHTML = `<table class="sim"><tr><td>Spectacle</td><td>${euros(l.prix)}</td></tr><tr><td>Voyages (${l.distance ?? '—'} km aller)</td><td>${euros(l.voyage)}</td></tr><tr><td>Repas</td><td>${euros(l.repas)}</td></tr><tr><td>Hébergement</td><td>${euros(l.hebergement)}</td></tr>
-        <tr><th>Fourchette affichée</th><th>${e.bas ? `${euros(e.bas)} – ${euros(e.haut)}` : '« estimation personnalisée »'}</th></tr></table>${e.manque.length ? `<p class="alert warn">Manque : ${esc(e.manque.join(', '))}</p>` : ''}`;
+        <tr><th>Fourchette affichée</th><th>${e.bas ? `${euros(e.bas)} – ${euros(e.haut)}` : '« Prix sur mesure »'}</th></tr></table>${e.manque.length ? `<p class="alert warn">Manque : ${esc(e.manque.join(', '))}</p>` : ''}`;
     };
     const search = debounce(async () => {
       const L = await api('site_communes', { q: sc.value });
@@ -429,7 +429,7 @@ function tabSettings(box) {
   const num = (k, l, h = '', step = '0.01') => `<label class="f">${l}${h ? `<span class="hint">${h}</span>` : ''}<input data-s="${k}" type="number" min="0" step="${step}" value="${esc(S[k])}"></label>`;
   const txt = (k, l, h = '', type = 'text') => `<label class="f">${l}${h ? `<span class="hint">${h}</span>` : ''}<input data-s="${k}" type="${type}" value="${esc(S[k])}"></label>`;
   const vhrMissing = ['kmTarif', 'repasPrix', 'nuitPrix'].filter((k) => S[k] === '' || S[k] == null);
-  box.innerHTML = `${vhrMissing.length ? '<div class="alert warn">Frais de voyage, repas ou hébergement non renseignés : le créateur de devis affiche « estimation personnalisée » tant qu\'ils manquent.</div>' : ''}
+  box.innerHTML = `${vhrMissing.length ? '<div class="alert warn">Frais de voyage, repas ou hébergement non renseignés : la fourchette du créateur de devis ne les comprend pas tant qu\'ils manquent.</div>' : ''}
     <details class="card" open><summary><span class="num">1</span>Créateur de devis : voyages, hébergement, repas</summary><div class="card-body"><div class="grid">
       ${num('kmTarif', 'Tarif au kilomètre (€)', 'Par véhicule, appliqué à l\'aller-retour.')}${num('coefRoute', 'Coefficient route', 'Distance réelle ≈ vol d\'oiseau × coefficient (1,25 en général).')}
       ${num('repasPrix', 'Prix d\'un repas (€)')}${num('repasParJour', 'Repas par personne et par jour', '', '1')}

@@ -88,28 +88,56 @@ if (offer.images_site?.length) {
   if (!pages[0][1].includes('Pourquoi passer par CREANYX') || !pages[3][1].includes('Pourquoi passer par CREANYX')) errs.push('encadré « Pourquoi passer par CREANYX ? » absent');
   await api('site_offer_save', { id: offer.id, fields: { compagnie: '' } });
 }
-// devis public
+// devis public : une question par écran, le bouton Retour revient à la question d'avant
 const pub = await ctx.newPage(); watch(pub, 'public');
-await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]');
+const ecran = '.d-etape:not([hidden])', suite = (p = pub) => p.click(`${ecran} [type=submit]`), question = (p = pub) => p.textContent(`${ecran} h2`);
+const ouvre = async (u, p = pub) => { await p.goto(B + u); await p.waitForSelector(ecran); };
+const envoie = async (nom, email) => { // coordonnées, puis demande envoyée (jeton anti-robot : 4 s min.)
+  await pub.waitForSelector('[name=nom]'); await pub.waitForTimeout(4200); await pub.fill('[name=nom]', nom); await pub.fill('[name=email]', email); await suite();
+  return pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(async () => { errs.push(`devis de ${nom} : ` + await pub.textContent(`${ecran} .form-msg`)); });
+};
+await ouvre('devis/?s=' + encodeURIComponent(sv.slug));
+if (!/Quand et où/.test(await question())) errs.push('devis : le spectacle est choisi, la date et le lieu ne sont pas demandés d\'abord');
+await suite(); if (!/Indiquez la commune/.test(await pub.textContent(`${ecran} .form-msg`)) || await pub.evaluate(() => document.activeElement.name) !== 'commune') errs.push('devis : commune vide non signalée');
 const d = new Date(); d.setDate(d.getDate() + 60); const ds = d.toISOString().slice(0, 10);
-await pub.fill('[name=date]', ds); await pub.selectOption('[name=jours]', '2');
+await pub.fill('[name=date]', ds); await pub.click('.d-etape .gear-specs summary'); await pub.selectOption('[name=jours]', '2');
 // ville tapée puis Tab, sans attendre ni cliquer la liste : la 1re commune doit être retenue (sinon prix sans déplacement)
-await pub.fill('[name=communeTxt]', 'Quimper'); await pub.keyboard.press('Tab');
-await pub.waitForFunction(() => document.querySelector('[name=communeTxt]').value.includes('(29)'), null, { timeout: 15000 }).catch(() => errs.push('commune tapée non retenue'));
-await pub.waitForSelector('.est-range'); await pub.waitForTimeout(600);
+await pub.fill('[name=commune]', 'Quimper'); await pub.keyboard.press('Tab');
+await pub.waitForFunction(() => document.querySelector('[name=commune]').value.includes('(29)'), null, { timeout: 15000 }).catch(() => errs.push('commune tapée non retenue'));
+await suite(); await pub.waitForSelector('.est-range');
 const est = await pub.textContent('[data-est]'); console.log('estimation:', est.replace(/\s+/g, ' ').slice(0, 300));
+if (!/Tout compris/.test(est) || !/Artistes, voyages, repas, hébergement, assurance/.test(est) || !/Aucun acompte/.test(est)) errs.push('devis : prix sans ce qu\'il comprend');
 await pub.screenshot({ path: `${OUT}/devis-estimation.png`, fullPage: true });
-await pub.waitForTimeout(4200); // jeton anti-robot (4 s min.)
-await pub.fill('[data-devis-form] [name=nom]', 'Camille Test'); await pub.fill('[data-devis-form] [name=org]', 'Mairie de Quimper');
-await pub.fill('[data-devis-form] [name=email]', 'camille@example.org'); await pub.fill('[data-devis-form] [name=message]', 'Place centrale, 15h');
-await pub.click('[data-devis-form] button[type=submit]');
-await pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(async () => errs.push('devis: ' + await pub.textContent('.form-msg')));
+await pub.goBack(); if (!/Quand/.test(await question()) || await pub.inputValue('[name=date]') !== ds) errs.push('devis : retour, réponses perdues');
+await pub.goForward(); await pub.waitForSelector('.est-range'); await pub.reload(); await pub.waitForSelector('.est-range');
+if (!/Quimper \(29\)/.test(await pub.textContent('.mini'))) errs.push('devis rechargé : réponses perdues');
+// devis pas fini : rappelé en haut des autres pages, repris là où il en était
+await pub.goto(B); await pub.click('.rappel a'); await pub.waitForSelector('.est-range').catch(() => errs.push('devis pas repris depuis le rappel'));
+await suite(); await pub.fill('[name=org]', 'Mairie de Quimper'); await pub.fill('[name=message]', 'Place centrale, 15h');
+if (/Quimper"|Place centrale|Mairie/.test((await pub.evaluate(() => localStorage.getItem('crx_devis'))).replace('"nom":"Quimper"', ''))) errs.push('devis : coordonnées gardées dans le navigateur');
+await envoie('Camille Test', 'camille@example.org');
+if (!/Votre date est notée/.test(await pub.textContent('h1'))) errs.push('devis : page de fin sans la date');
+{ // rendez-vous à ajouter à l'agenda : deux jours, titre et commune de nos données ; adresse inventée refusée
+  const u = await pub.getAttribute('a[href^="/api/agenda"]', 'href').catch(() => ''), r = await fetch(new URL(u, B)), t = await r.text(), fin = new Date(ds + 'T00:00Z'); fin.setUTCDate(fin.getUTCDate() + 2);
+  const lignes = ['BEGIN:VCALENDAR', 'DTSTART;VALUE=DATE:' + ds.replaceAll('-', ''), 'DTEND;VALUE=DATE:' + fin.toISOString().slice(0, 10).replaceAll('-', ''), 'LOCATION:Quimper', 'END:VCALENDAR'];
+  if (!/text\/calendar/.test(r.headers.get('content-type')) || lignes.some((l) => !t.split('\r\n').includes(l)) || !/SUMMARY:.+date demandée/.test(t)) errs.push('agenda : ' + t.slice(0, 400));
+  for (const q of ['s=inconnu&d=' + ds, `s=${sv.slug}&d=2027-02-31`, `s=${sv.slug}`]) { const x = await fetch(B + 'api/agenda?' + q); if (x.status !== 404) errs.push(`agenda ${q} : ${x.status}`); }
+}
 step('demande de devis envoyée');
-// commune laissée vide ou introuvable (faute de frappe, étranger) : la demande part quand même
-await pub.goto(B + 'devis/?s=' + encodeURIComponent(sv.slug)); await pub.waitForSelector('[data-pick]'); await pub.waitForTimeout(4200);
-await pub.fill('[data-devis-form] [name=nom]', 'Dominique Sanscommune'); await pub.fill('[data-devis-form] [name=email]', 'dominique@example.org');
-await pub.click('[data-devis-form] button[type=submit]');
-if (await pub.waitForSelector('.devis-done', { timeout: 8000 }).catch(() => null)) step('demande de devis sans commune envoyée'); else errs.push('devis sans commune : ' + await pub.textContent('.form-msg'));
+await pub.goto(B); if (await pub.locator('.rappel').isVisible() || await pub.evaluate(() => localStorage.getItem('crx_devis'))) errs.push('devis envoyé encore rappelé');
+// commune introuvable (faute de frappe, étranger) et date inconnue : la demande part quand même, avec le lieu tapé
+await ouvre('devis/?s=' + encodeURIComponent(sv.slug)); await pub.check('[name=sansDate]'); await pub.fill('[name=commune]', 'Zzyzx'); await suite();
+await pub.click(`${ecran} .form-msg button`); await pub.waitForSelector('.est-range'); if (!/Hors voyages et repas/.test(await pub.textContent('[data-est]'))) errs.push('devis sans commune : frais absents non signalés');
+await suite(); await envoie('Dominique Sanscommune', 'dominique@example.org');
+if (!/Votre demande est notée/.test(await pub.textContent('h1')) || await pub.locator('a[href^="/api/agenda"]').count()) errs.push('devis sans date : page de fin');
+{ const l = (await api('leads_list')).find((x) => x.name === 'Dominique Sanscommune'); if (l?.place !== 'Zzyzx') errs.push('devis sans commune : lieu tapé perdu (' + l?.place + ')'); else step('demande de devis sans commune envoyée'); }
+// « Oublier ce devis » ; adresse d'une question sans rien de choisi : on repart du spectacle, le bouton avance
+await ouvre('devis/?s=' + encodeURIComponent(sv.slug)); await pub.fill('[name=commune]', 'Melun'); await pub.goto(B); await pub.click('[data-oublier]');
+if (await pub.locator('.rappel').isVisible() || await pub.evaluate(() => localStorage.getItem('crx_devis'))) errs.push('devis pas oublié');
+await ouvre('devis/#date'); if (!/Quel spectacle/.test(await question())) errs.push('devis : question du spectacle sautée');
+await suite(); if (!/au moins un spectacle/.test(await pub.textContent(`${ecran} .form-msg`))) errs.push('devis : spectacle oublié non signalé');
+await pub.locator('[data-pick] input').first().check(); await suite(); if (!/Quand/.test(await question())) errs.push('devis : bouton Continuer sans effet');
+await pub.evaluate(() => localStorage.clear()); step('devis : une question par écran, repris, oublié');
 // location de matériel : prix au week-end, frais de livraison et technicien calculés depuis le dépôt
 await pub.goto(B + 'location-materiel/'); await pub.waitForSelector('.gear-card');
 if (!(await pub.textContent('.gear-price')).includes('Le week-end')) errs.push('matériel : prix du week-end absent');
@@ -179,11 +207,16 @@ step('bouton de l\'en-tête par métier');
   const shows = (await api('site_overview')).offers.filter((o) => o.kind === 'spectacle' && o.visible && o.slug !== sv.slug).slice(-2);
   const checked = () => pub.$$eval('[data-pick] input:checked', (l) => l.map((i) => i.value).sort().join());
   await pub.goto(B + 'spectacles/'); for (const o of shows) await pub.click(`.sel-btn[data-sel="${o.slug}"]`);
-  await pub.goto(B + 'devis/'); await pub.waitForSelector('[data-pick]');
+  await ouvre('devis/');
   if (await checked() !== shows.map((o) => o.id).sort().join()) errs.push('devis : favoris non repris (' + await checked() + ')');
   if (!await pub.$eval('[data-pick] input', (i) => i.checked)) errs.push('devis : favoris pas en tête de liste');
-  await pub.goto(B + `spectacles/${sv.slug}/`); await pub.click('.header-actions .btn'); await pub.waitForSelector('[data-pick]');
+  await pub.goto(B + `spectacles/${sv.slug}/`); await pub.click('.header-actions .btn'); await pub.waitForSelector(ecran);
   if (await checked() !== offer.id) errs.push('devis : spectacle de la fiche non repris (' + await checked() + ')');
+  // fiche : commune et date données sur place, le prix s'affiche sans autre question ; « Retour » mène à la date
+  await pub.goto(B + `spectacles/${sv.slug}/`); await pub.fill('[data-prix] [name=commune]', 'melun 77'); await pub.fill('[data-prix] [name=date]', ds); await pub.click('[data-prix] [type=submit]');
+  await pub.waitForSelector('.est-range').catch(() => errs.push('fiche : prix non affiché')); if (!/Melun \(77\)/.test(await pub.textContent('.mini')) || new URL(pub.url()).search) errs.push('fiche : commune non reprise, ou adresse non nettoyée');
+  await pub.click('[data-retour]'); await pub.waitForFunction((e) => /Quand/.test(document.querySelector(`${e} h2`).textContent), ecran, { timeout: 3000 }).catch(() => errs.push('devis : flèche Retour'));
+  if (await pub.inputValue('[name=commune]') !== 'Melun (77)') errs.push('devis : flèche Retour, commune perdue');
   await pub.evaluate(() => localStorage.clear()); step('devis prérempli par la fiche et par les favoris');
 }
 // feu interdit : aucun spectacle de feu ni de Noël proposé à la place ; hiver : devis ouvert sur les spectacles de Noël, rien de coché d'office
@@ -209,11 +242,10 @@ step('bouton de l\'en-tête par métier');
   const before = await api('site_stats'), n = (S, e) => +(S.devis?.find((x) => x.etape === e)?.n ?? NaN);
   const human = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 664 } });
   const v = await human.newPage(); watch(v, 'visiteur');
-  await v.goto(B + 'devis/?s=' + sv.slug); await v.waitForSelector('[data-pick]');
-  await v.fill('[name=communeTxt]', 'Quimper'); await v.keyboard.press('Tab'); await v.waitForSelector('.est-range'); await v.waitForTimeout(300);
-  await v.selectOption('[name=jours]', '3'); await v.waitForTimeout(700); // un second calcul ne compte pas deux fois
+  await ouvre('devis/?s=' + sv.slug, v); await v.check('[name=sansDate]'); await v.fill('[name=commune]', 'Quimper'); await suite(v); await v.waitForSelector('.est-range');
+  await v.goBack(); await v.click('.d-etape .gear-specs summary'); await v.selectOption('[name=jours]', '3'); await suite(v); await v.waitForFunction(() => /Prix|fourchette/.test(document.querySelector('.d-etape:not([hidden]) h2').textContent)); await v.waitForTimeout(700); // un second calcul ne compte pas deux fois
   const cookies = await human.cookies(); if (cookies.length) errs.push('cookie déposé : ' + cookies.map((c) => c.name));
-  const kept = await v.evaluate(() => Object.keys(localStorage).concat(Object.keys(sessionStorage))); if (kept.length) errs.push('compteur gardé dans le navigateur : ' + kept);
+  const kept = await v.evaluate(() => Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter((k) => k !== 'crx_devis')); if (kept.length) errs.push('compteur gardé dans le navigateur : ' + kept);
   await human.close();
   const bad = await fetch(B + 'api/etape', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 Safari/605' }, body: '{"etape":"<script>"}' });
   if (bad.status !== 400) errs.push(`étape inconnue acceptée : ${bad.status}`);
@@ -234,14 +266,22 @@ step('bouton de l\'en-tête par métier');
 {
   const m = await browser.newPage({ viewport: { width: 320, height: 640 } });
   for (const u of ['devis/', 'spectacles/', 'contact/', 'feux-artifice/', 'costumes/location/', 'costumes/creation/', 'location-materiel/', 'production-artistes/', 'feu-artifice-interdit/', 'feux-hiver-voeux-du-maire/', '']) {
-    await m.goto(B + u); if (u === 'devis/') { await m.waitForSelector('[data-pick] input'); await m.locator('[data-pick] input').first().check(); }
-    const r = await m.evaluate(() => ({ small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), select, textarea')].filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).map((i) => i.name || i.type), w: document.documentElement.scrollWidth,
-      head: [...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
-        || document.querySelector('.brand img').getBoundingClientRect().width < 80 || [...document.querySelectorAll('.burger svg')].every((x) => x.getBoundingClientRect().width < 24),
-      petit: [...document.querySelectorAll('.btn, .ico-btn, .chip, .lien')].map((x) => [x.textContent.trim() || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, b]) => b.height && b.height < 44).map(([t]) => t) }));
-    if (r.petit.length) errs.push(`/${u} : cibles de moins de 44 px : ${[...new Set(r.petit)].slice(0, 6)}`);
-    if (r.small.length) errs.push(`/${u} : champs sous 16 px : ${[...new Set(r.small)]}`);
-    if (r.w > 320 || r.head) errs.push(`/${u} : en-tête ou page à 320 px (${r.w}px, en-tête écrasé ${r.head})`);
+    await m.goto(B + u); if (u === 'devis/') await m.waitForSelector(ecran);
+    for (let i = 0; i < (u === 'devis/' ? 4 : 1); i++) {
+      if (i === 1) { await m.locator('[data-pick] input').first().check(); await suite(m); }
+      if (i === 2) { await m.check('[name=sansDate]'); await m.fill('[name=commune]', 'Melun'); await suite(m); await m.waitForSelector('.est-range'); }
+      if (i === 3) await suite(m);
+      const r = await m.evaluate(() => ({ small: [...document.querySelectorAll('input:not([type=checkbox]):not([type=hidden]), select, textarea')].filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).map((i) => i.name || i.type), w: document.documentElement.scrollWidth,
+        head: !!document.querySelector('.site-header').offsetHeight && ([...document.querySelectorAll('.header-in > *, .header-actions > *')].some((x) => x.getBoundingClientRect().right > innerWidth)
+          || document.querySelector('.brand img').getBoundingClientRect().width < 80 || [...document.querySelectorAll('.burger svg')].every((x) => x.getBoundingClientRect().width < 24)),
+        petit: [...document.querySelectorAll('.btn, .ico-btn, .chip, .lien')].map((x) => [x.textContent.trim() || x.getAttribute('aria-label'), x.getBoundingClientRect()]).filter(([, b]) => b.height && b.height < 44).map(([t]) => t),
+        faute: (document.querySelector('main').innerText.match(/.{0,20}(\p{L}'\p{L}|[^\s] [?!:;»€%]|« ).{0,12}/u) || [])[0] }));
+      const ou = `/${u}${i ? ` question ${i + 1}` : ''}`;
+      if (r.petit.length) errs.push(`${ou} : cibles de moins de 44 px : ${[...new Set(r.petit)].slice(0, 6)}`);
+      if (r.small.length) errs.push(`${ou} : champs sous 16 px : ${[...new Set(r.small)]}`);
+      if (r.w > 320 || r.head) errs.push(`${ou} : en-tête ou page à 320 px (${r.w}px, en-tête écrasé ${r.head})`);
+      if (r.faute) errs.push(`${ou} : typographie : ${r.faute}`);
+    }
   }
   await m.close(); step('champs de 16 px et en-tête à 320 px');
 }

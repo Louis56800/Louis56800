@@ -129,8 +129,9 @@ function offer_format(array $o): string {
 function sel_btn(array $o): string {
     return '<button class="ico-btn sel-btn" type="button" data-sel="' . e($o['slug']) . '" data-title="' . e($o['title']) . '" aria-pressed="false" aria-label="Ajouter « ' . e($o['title']) . ' » à ma sélection">' . icon('coeur') . '</button>';
 }
+function offer_sous(array $o): string { return in_array('Déambulation', $o['categories'], true) ? 'Déambulation' : site_cats($o['categories'], 2); }
 function offer_card(array $o, bool $lazy = true, string $h = 'h3'): string {
-    return affiche('/spectacles/' . $o['slug'] . '/', offer_photo($o, $lazy, '(min-width: 900px) 300px, 46vw'), $o['title'], in_array('Déambulation', $o['categories'], true) ? 'Déambulation' : site_cats($o['categories'], 2), site_offer_color($o),
+    return affiche('/spectacles/' . $o['slug'] . '/', offer_photo($o, $lazy, '(min-width: 900px) 300px, 46vw'), $o['title'], offer_sous($o), site_offer_color($o),
         'class="aff offer-card" data-themes="' . e(implode(' ', array_map('site_slugify', $o['categories']))) . '" data-format="' . e(offer_format($o)) . '" data-lieu="' . e($o['extra']['lieu'] ?? '') . '" data-search="' . e(mb_strtolower($o['title'] . ' ' . implode(' ', $o['categories']))) . '"', sel_btn($o), $h);
 }
 
@@ -288,13 +289,13 @@ function block_part(array $b): string {
 function block_devis(array $b): string {
     $list = [];
     foreach (site_shows() as $o) {
-        $imgs = site_offer_images($o);
-        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'img' => preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', '$1-160.jpg', $imgs[0] ?? ''), 'themes' => array_map('site_slugify', $o['categories']), 'duree' => $o['extra']['duree'] ?? ''];
+        $src = site_offer_images($o)[0] ?? ''; $taille = fn(int $w) => preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', "$1-$w.jpg", $src);
+        $list[] = ['id' => $o['id'], 'slug' => $o['slug'], 'title' => $o['title'], 'sous' => offer_sous($o), 'img' => $taille(160), 'grand' => $taille(800),
+            'pos' => $src ? site_img_pos($o, $src) : '', 'couleur' => site_offer_color($o), 'themes' => array_map('site_slugify', $o['categories'])];
     }
-    $S = site_settings();
-    $cfg = ['offers' => $list, 'token' => site_form_token(), 'delai' => $S['delaiReponse']];
+    $cfg = ['offers' => $list, 'token' => site_form_token(), 'delai' => site_settings()['delaiReponse'], 'tel' => site_contact()['telephone']];
     return tete(block_title($b['title'], 'h1') . ($b['intro'] ? '<p class="lead">' . md($b['intro'], true) . '</p>' : ''))
-        . '<section class="sec"><div class="wrap"><script type="application/json" id="devis-data">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
+        . '<section class="sec serre"><div class="wrap"><script type="application/json" id="devis-data">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
         . '<div class="devis" data-devis><noscript><p>Le créateur de devis a besoin de JavaScript. Vous pouvez aussi <a href="/contact/">nous écrire</a>.</p></noscript></div></div></section>';
 }
 
@@ -355,11 +356,11 @@ function legal_mentions(): string {
 }
 
 // Date de la dernière modification du texte ci-dessous : à changer à chaque modification.
-const PRIVACY_UPDATED = '2026-12-25';
+const PRIVACY_UPDATED = '2026-12-26';
 function legal_privacy(): string {
     $c = site_company(); $k = site_contact();
     return md("Cette politique explique quelles données le site creanyx.fr recueille, pourquoi, et comment exercer vos droits. Le responsable du traitement est {$c['forme']} {$c['raisonSociale']}, {$c['adresse']}, {$c['cp']} {$c['ville']}.\n\n"
-        . "## Données recueillies\n- **Créateur de devis** : spectacles choisis, date, commune, nombre de représentations, type de structure, puis nom, structure, e-mail, téléphone et message si vous envoyez la demande.\n- **Formulaires de contact** : nom, e-mail, téléphone (facultatif), structure, message et informations sur votre projet.\n- **Ma sélection** : la liste des spectacles mis de côté reste dans votre navigateur ; elle n'est pas envoyée au site.\n\n"
+        . "## Données recueillies\n- **Créateur de devis** : spectacles choisis, date, commune, nombre de représentations, type de structure, puis nom, structure, e-mail, téléphone et message si vous envoyez la demande. Un devis commencé (spectacles, date, commune) est gardé 30 jours dans votre navigateur, jamais vos coordonnées ; il s'efface à l'envoi.\n- **Formulaires de contact** : nom, e-mail, téléphone (facultatif), structure, message et informations sur votre projet.\n- **Ma sélection** : la liste des spectacles mis de côté reste dans votre navigateur ; elle n'est pas envoyée au site.\n\n"
         . "## Finalités et base légale\nVos données servent à répondre à votre demande, établir un devis puis, le cas échéant, un contrat (mesures précontractuelles et exécution du contrat). Elles ne sont ni vendues ni cédées. Nous pouvons vous recontacter au sujet de votre demande ou d'une prestation similaire, ce que vous pouvez refuser à tout moment.\n\n"
         . "## Prospection auprès des professionnels\nNous écrivons à des communes, associations, entreprises et compagnies dont l'activité est liée au spectacle. Leurs adresses viennent de l'annuaire de l'administration, du registre des entrepreneurs de spectacles, de l'agenda public des événements, du site de la structure ou de fichiers professionnels. La base légale est notre intérêt légitime à faire connaître nos services. Chaque message indique d'où vient l'adresse et permet de refuser les suivants. L'adresse est effacée trois ans après le dernier échange ; après un refus, nous gardons seulement de quoi ne plus vous écrire.\n\n"
         . "## Durée de conservation\nDemandes sans suite : 3 ans à compter du dernier échange. Clients : durée de la relation, puis durées légales de conservation des contrats et pièces comptables (10 ans).\n\n"
