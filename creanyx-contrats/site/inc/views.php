@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 function offer_facts(array $o): array {
     $x = $o['extra']; $f = []; $fmt = offer_format($o);
-    if (!empty($x['duree'])) $f[] = ['Durée', $x['duree']];
+    if (!empty($x['duree'])) $f[] = ['Durée', mb_strtoupper(mb_substr($x['duree'], 0, 1)) . mb_substr($x['duree'], 1)];
     if (isset(FORMATS[$fmt])) $f[] = ['Format', FORMATS[$fmt]];
     if (!empty($x['lieu']) && isset(LIEUX[$x['lieu']])) $f[] = ['Lieu', LIEUX[$x['lieu']]];
     if (!empty($x['public'])) $f[] = ['Public', $x['public']];
@@ -66,10 +66,10 @@ function view_offer(array $o): void {
     layout(offer_page_title($o), offer_accroche($o, 300), $body, ['path' => '/spectacles/' . $o['slug'] . '/', 'og' => $imgs[0] ?? null, 'scene' => site_offer_color($o), 'fiche' => $o, 'colle' => true, 'jsonld' => [$ld, $crumbs]]);
 }
 
-/** Image d'une feuille à imprimer ; sans photo, l'emblème sur la couleur de l'affiche. */
-function sheet_visual(array $o): string {
+/** Image d'une feuille à imprimer, en JPEG : un PDF garde un JPEG tel quel mais double au moins le poids d'un WebP. Sans photo, l'emblème sur la couleur de l'affiche. */
+function sheet_visual(array $o, string $taille = ''): string {
     $src = site_offer_images($o)[0] ?? null;
-    return '<div class="sheet-visual' . ($src ? '"' : ' sans-photo" style="background:' . e(site_offer_color($o)) . '"') . '><img src="' . e($src ?? '/assets/img/embleme-or.png') . '" alt=""' . ($src && ($pos = site_img_pos($o, $src)) ? ' style="object-position:' . e($pos) . '"' : '') . '>' . ($src && offer_is_illustration($o) ? '<span class="legende">Visuel d\'illustration</span>' : '') . '</div>';
+    return '<div class="sheet-visual' . ($src ? '"' : ' sans-photo" style="background:' . e(site_offer_color($o)) . '"') . '><img src="' . e($src ? preg_replace('~^(/media/[a-f0-9]{16})\.jpg$~', "$1$taille.jpg", $src) : '/assets/img/embleme-or.png') . '" alt=""' . ($src && ($pos = site_img_pos($o, $src)) ? ' style="object-position:' . e($pos) . '"' : '') . '>' . ($src && offer_is_illustration($o) ? '<span class="legende">Visuel d\'illustration</span>' : '') . '</div>';
 }
 
 /** Fiche d'une page, prête à imprimer ou à enregistrer en PDF (pièce jointe des mailings). */
@@ -110,9 +110,9 @@ function view_supplier_sheet(): void {
 <title>Fiche fournisseur – CREANYX</title><link rel="stylesheet" href="<?= asset('css/site.css') ?>"><script src="<?= asset('js/site.js') ?>" defer></script></head>
 <body class="sheet-page"><nav class="sheet-bar" aria-label="Fiche"><a href="/collectivites/">Retour</a><button type="button" class="btn btn-gold btn-sm" data-print>Imprimer / enregistrer en PDF</button></nav><main>
 <article class="sheet">
-  <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p>Fiche fournisseur</p></header>
+  <header class="sheet-head"><img src="/assets/img/logo-noir.png" alt="CREANYX" width="110"><p>Fiche fournisseur<br><span class="small">Mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></span></p></header>
   <h1><?= e($c['raisonSociale']) ?></h1>
-  <p class="lead">Production et diffusion de spectacles vivants – à remettre au service achats ou comptabilité pour créer CREANYX comme fournisseur.</p>
+  <p class="lead">Production et diffusion de spectacles vivants. À remettre au service achats ou comptabilité pour créer CREANYX comme fournisseur.</p>
   <div class="sheet-box"><h2>Identité</h2><ul class="sheet-facts">
     <?= $row('Raison sociale', e($c['forme'] . ' ' . $c['raisonSociale'])) ?><?= $row('Siège', e($c['adresse'] . ', ' . $c['cp'] . ' ' . $c['ville'])) ?>
     <?= $row('SIRET (identifiant Chorus Pro)', e($c['siret'])) ?><?= $row('RCS et code APE', e($c['rcs'] . ', ' . $c['ape'] . ' (arts du spectacle vivant)')) ?>
@@ -124,9 +124,7 @@ function view_supplier_sheet(): void {
     <?= $row('Site', e(preg_replace('~^https?://~', '', site_url('/')))) ?><?= $row('Délai de réponse', e($S['delaiReponse'])) ?>
   </ul></div>
   <div class="sheet-box"><h2>Facturation et paiement</h2><div class="prose"><?= md("- **Aucun acompte** demandé.\n- Collectivités : facture déposée sur **Chorus Pro** (indiquez-nous le code service et le numéro d'engagement), paiement par mandat administratif dans le délai global de 30 jours.\n- Autres clients : virement à 30 jours après la représentation, sur facture.\n- Un contrat de cession est signé pour chaque date, en ligne et en deux minutes.") ?></div></div>
-  <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><div class="prose"><ul><?= $docs ?></ul></div><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
-  <footer class="sheet-foot"><div><strong>Votre devis en deux minutes</strong><br><?= e(preg_replace('~^https?://~', '', site_url('/devis/'))) ?></div>
-    <p class="small">Fiche mise à jour le <?= e(date_fr_long(date('Y-m-d'))) ?></p></footer>
+  <div class="sheet-box"><h2>Pièces disponibles sur demande</h2><ul class="list"><?= $docs ?></ul><p class="small">Envoyées par e-mail, toujours à jour. Pour un marché public, nous fournissons aussi les justificatifs demandés par votre règlement de consultation.</p></div>
 </article></main></body></html><?php
     ob_end_flush();
 }
@@ -151,10 +149,10 @@ function view_catalogue_sheet(): void {
 </article>
 <?php foreach (array_chunk($shows, 4) as $chunk): ?><article class="sheet sheet-cat">
 <?php foreach ($chunk as $o): $facts = array_slice(offer_facts($o), 0, 4); ?>
-  <section class="cat-item"><?= sheet_visual($o) ?>
-    <div><h2><a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e($o['title']) ?></a></h2><p class="offer-cats"><?= e(site_cats($o['categories'], 6)) ?></p><p><?= e(offer_accroche($o, 260)) ?></p>
+  <section class="cat-item"><?= sheet_visual($o, '-800') ?>
+    <div><h2><a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e($o['title']) ?></a></h2><p class="offer-cats"><?= e(site_cats($o['categories'], 6)) ?></p><p><?= e(offer_accroche($o, 190)) ?></p>
     <?php if ($facts): ?><ul class="sheet-facts"><?php foreach ($facts as [$k, $v]): ?><li><small><?= e($k) ?></small><?= e($v) ?></li><?php endforeach; ?></ul><?php endif; ?>
-    <p class="small">Fiche complète : <a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></a></p></div></section>
+    <p class="small"><a href="<?= e(site_url('/spectacles/' . $o['slug'] . '/')) ?>"><?= e(preg_replace('~^https?://~', '', site_url('/spectacles/' . $o['slug'] . '/'))) ?></a></p></div></section>
 <?php endforeach; ?></article>
 <?php endforeach; ?></main></body></html><?php
     ob_end_flush();

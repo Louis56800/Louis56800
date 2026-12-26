@@ -697,6 +697,15 @@ function site_image_decode(string $data) {
     return @imagecreatefromstring($data) ?: null;
 }
 
+/** Photo ramenée à $max px de large au plus (moyenne des points : pas de contours en escalier, et un quart plus légère qu'avec imagescale). */
+function site_image_reduite(GdImage $img, int $max): GdImage {
+    $w = imagesx($img); $h = imagesy($img);
+    if ($w <= $max) return $img;
+    $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh);
+    imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h);
+    return $r;
+}
+
 function site_media_fetch(string $url): ?string {
     if (str_starts_with($url, '/wp-content/')) $url = 'https://creanyx.fr' . $url;
     if (!preg_match('~^https://(www\.)?creanyx\.fr/wp-content/uploads/[^?#]+\.(jpe?g|png|webp)$~i', $url)) return null;
@@ -710,9 +719,7 @@ function site_media_fetch(string $url): ?string {
         if ($data === false || strlen($data) < 500) continue;
         $img = site_image_decode($data);
         if (!$img) continue;
-        $w = imagesx($img); $h = imagesy($img);
-        $max = 1600;
-        if ($w > $max) { $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh); imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h); $img = $r; }
+        $img = site_image_reduite($img, 1600);
         $bg = imagecreatetruecolor(imagesx($img), imagesy($img));
         imagefill($bg, 0, 0, imagecolorallocate($bg, 20, 17, 14));
         imagecopy($bg, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));
@@ -763,14 +770,14 @@ function site_img_pos(array $o, string $src): string {
     return $px === 50 && $py === 25 ? '' : "$px% $py%";
 }
 
-/** Chemin de la variante réduite (160, 480 ou 800 px de large) d'un média, créée une fois ; null si l'original est déjà petit. */
-function site_media_small(string $name, int $w = 800): ?string {
-    $src = site_media_dir() . "/$name"; $dst = substr($src, 0, -4) . "-$w.jpg";
+/** Version légère d'un média, créée une fois : JPEG réduit (partage, liste du devis), ou WebP d'au plus $w px de large (pages) ; null si l'original doit servir tel quel. */
+function site_media_small(string $name, int $w = 800, string $ext = 'jpg'): ?string {
+    $src = site_media_dir() . "/$name"; $dst = substr($src, 0, -4) . "-$w.$ext"; $webp = $ext === 'webp';
     if (is_file($dst)) return $dst;
     $i = @getimagesize($src);
-    if (!$i || $i[0] <= $w * 1.2 || !($img = @imagecreatefromjpeg($src))) return null;
-    $r = imagescale($img, $w); imageinterlace($r, true);
-    $tmp = "$dst." . getmypid(); imagejpeg($r, $tmp, 78); rename($tmp, $dst); // écriture atomique si deux visiteurs arrivent ensemble
+    if (!$i || ($webp ? !function_exists('imagewebp') : $i[0] <= $w * 1.2) || !($img = @imagecreatefromjpeg($src))) return null;
+    $r = site_image_reduite($img, $w); imageinterlace($r, true);
+    $tmp = "$dst." . getmypid(); $webp ? imagewebp($r, $tmp, 72) : imagejpeg($r, $tmp, 78); rename($tmp, $dst); // écriture atomique si deux visiteurs arrivent ensemble
     return $dst;
 }
 
@@ -828,8 +835,7 @@ function site_media_upload(string $b64): string {
     if ($data === false || strlen($data) > 15_000_000) throw new RuntimeException('Image invalide ou trop lourde (15 Mo maximum).');
     $img = site_image_decode($data);
     if (!$img) throw new RuntimeException('Format d\'image non reconnu (JPEG, PNG ou WebP).');
-    $w = imagesx($img); $h = imagesy($img); $max = 2000;
-    if ($w > $max) { $nh = (int)round($h * $max / $w); $r = imagecreatetruecolor($max, $nh); imagecopyresampled($r, $img, 0, 0, 0, 0, $max, $nh, $w, $h); $img = $r; }
+    $img = site_image_reduite($img, 2000);
     $bg = imagecreatetruecolor(imagesx($img), imagesy($img));
     imagefill($bg, 0, 0, imagecolorallocate($bg, 20, 17, 14));
     imagecopy($bg, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));

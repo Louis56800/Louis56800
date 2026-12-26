@@ -28,6 +28,7 @@ for (const [avant, apres] of [
   ['<b>1 200 € et 10 %</b>', '<b>1\u00a0200\u00a0€ et 10\u00a0%</b>'],
   ["<script>a ? 'b' : c</script><textarea>d'ici !</textarea>", "<script>a ? 'b' : c</script><textarea>d'ici !</textarea>"],
   ['Sous 48 heures, 06 39 98 00 00', 'Sous 48\u00a0heures, 06\u00a039\u00a098\u00a000\u00a000'],
+  ['2 × 45 min ou 3 × 30 min', '2\u00a0×\u00a045\u00a0min ou 3\u00a0×\u00a030\u00a0min'],
   ['<h2>Le rendez-vous</h2><p class="small">Tir F4-T2, L2 PLATESV-D-2024-000000</p>', '<h2>Le <span class="nb">rendez-vous</span></h2><p class="small">Tir <span class="nb">F4-T2</span>, L2 <span class="nb">PLATESV-D-2024-000000</span></p>'],
   ['<p>post-apocalyptique</p><summary>Peut-on venir</summary><a class="btn">Prendre rendez-vous</a>', '<p>post-apocalyptique</p><summary>Peut-on venir</summary><a class="btn">Prendre rendez-vous</a>'],
 ]) assert.equal(typo(avant), apres);
@@ -39,6 +40,14 @@ assert.deepEqual(colonnes([4, 3], 4, 5, 6, 7, 9), [4, 3, 3, 4, 3]);
 
 // cadrage : le réglage habituel (50, 25) vient de la feuille de style, un centrage choisi est respecté
 assert.equal(php("foreach ([null, [50, 25], [50, 50], [10, 0]] as $c) echo site_img_pos(['extra' => ['cadrage' => ['/a.jpg' => $c]]], '/a.jpg'), '|';"), '||50% 50%|10% 0%|');
+
+// photos : des versions WebP jamais plus larges que l'original, annoncées à leur vraie largeur ; deux points par pixel suffisent aux écrans très fins
+const rendu = new URL('../site/inc/render.php', import.meta.url).pathname, image = (nom, l, h) => `$i = imagecreatetruecolor(${l}, ${h}); imagefilledrectangle($i, 0, 0, ${l}, 20, 0x3060c0); imagejpeg($i, site_media_dir() . '/${nom}.jpg');`;
+const balise = (nom, l, h) => php(`const SITE_DIR = ''; require_once '${rendu}'; ${image(nom, l, h)} echo img_tag('/media/${nom}.jpg', '', '', true, '(min-width: 900px) 300px, 47vw');`);
+assert.match(balise('aaaaaaaaaaaaaaaa', 600, 450), /^<picture><source type="image\/webp" srcset="\/media\/a{16}-360\.webp 360w, \/media\/a{16}-480\.webp 480w, \/media\/a{16}-800\.webp 600w" sizes="\(min-width: 900px\) 300px, \(min-resolution: 2\.5dppx\) 31vw, 47vw"><img src="\/media\/a{16}\.jpg" alt="" width="600" height="450" loading="lazy"/);
+assert.match(balise('bbbbbbbbbbbbbbbb', 2000, 1000), /-800\.webp 800w, \/media\/b{16}-1600\.webp 1600w" sizes/);
+assert.equal(php("foreach ([360, 480, 800] as $w) { $f = site_media_small('aaaaaaaaaaaaaaaa.jpg', $w, 'webp'); $i = getimagesize($f); echo $i['mime'], ' ', $i[0], 'x', $i[1], ', '; } foreach ([160, 800] as $w) echo ($f = site_media_small('aaaaaaaaaaaaaaaa.jpg', $w)) ? getimagesize($f)[0] : 'original', ' '; echo var_export(site_media_small('absente.jpg', 480, 'webp'), true);"),
+  'image/webp 360x270, image/webp 480x360, image/webp 600x450, 160 original NULL');
 
 // accroche : des phrases entières, sinon une coupure à une virgule, jamais au milieu d'un groupe de mots
 const accroche = (texte, max) => site('blocks', 'offer_text', `offer_accroche(['extra' => ['texte' => $argv[2]]], ${max})`, texte);

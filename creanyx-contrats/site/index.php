@@ -73,15 +73,15 @@ try {
     site_send_headers();
 
     // Médias rapatriés ou envoyés depuis l'outil
-    if (preg_match('~^media/([a-f0-9]{16})(?:-(160|480|800))?\.jpg$~', $route, $m)) {
+    if (preg_match('~^media/([a-f0-9]{16})(?:\.jpg|-(160|360|480|800|1600)\.(jpg|webp))$~', $route, $m)) {
         $f = site_media_dir() . '/' . $m[1] . '.jpg';
-        if (!empty($m[2]) && is_file($f)) $f = site_media_small($m[1] . '.jpg', (int)$m[2]) ?? $f;
+        if (isset($m[2]) && is_file($f)) $f = site_media_small($m[1] . '.jpg', (int)$m[2], $m[3]) ?? $f;
         if (!is_file($f)) site_404();
         $etag = '"' . substr(sha1($f . filemtime($f)), 0, 16) . '"';
         header('Cache-Control: public, max-age=31536000, immutable');
         header('ETag: ' . $etag);
         if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) { http_response_code(304); exit; }
-        header('Content-Type: image/jpeg');
+        header('Content-Type: image/' . (str_ends_with($f, '.webp') ? 'webp' : 'jpeg'));
         header('Content-Length: ' . filesize($f));
         readfile($f); exit;
     }

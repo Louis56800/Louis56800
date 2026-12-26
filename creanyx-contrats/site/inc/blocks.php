@@ -66,7 +66,7 @@ function block_hero(array $b, int $i): string {
 function hero(array $im, string $alt, string $tx, string $class = '', string $legende = ''): string {
     $w = img_size($im[0])[0] ?? 0;
     if (isset(SITE_PHOTO_CREDITS[basename($im[0], '.jpg')])) $legende = 'Photo d\'illustration';
-    return '<section class="hero' . $class . '"><div class="ph' . ($im[0] === '' ? ' sans-photo"><img src="/assets/img/embleme-or.png" alt="" width="240" height="121">' : ($w && $w < 800 ? ' petite' : '') . '">') . img_tag($im[0], $alt, '', false, '(min-width: 900px) 62vw, 67vw', $im[1])
+    return '<section class="hero' . $class . '"><div class="ph' . ($im[0] === '' ? ' sans-photo"><img src="/assets/img/embleme-or.png" alt="" width="240" height="121">' : ($w && $w < 800 ? ' petite' : '') . '">') . img_tag($im[0], $alt, '', false, '(min-width: 900px) 62vw, 90vw', $im[1])
         . ($legende !== '' ? '<span class="legende">' . $legende . '</span>' : '') . '</div><div class="tx">' . $tx . '</div></section>';
 }
 
@@ -74,7 +74,7 @@ function block_doors(array $b, int $i, array $page): string {
     $style = $b['style'] ?? ''; $h = ''; $n = $b['title'] === '' ? 'h2' : 'h3';
     foreach ($b['items'] as $it) {
         $im = $style === 'liens' ? null : img_info($it['image'] ?? ''); $t = site_vars($it['title']); $x = $it['text'] ?? '';
-        if ($style === 'affiches') $h .= affiche($it['href'], '<div class="ph' . ($im ? '">' . img_tag($im[0], '', '', true, '', $im[1]) : ' sans-photo">') . '</div>', $t, plain($x), $im[2] ?? '#8b112a');
+        if ($style === 'affiches') $h .= affiche($it['href'], '<div class="ph' . ($im ? '">' . img_tag($im[0], '', '', true, '(min-width: 900px) 420px, 47vw', $im[1]) : ' sans-photo">') . '</div>', $t, plain($x), $im[2] ?? '#8b112a');
         else $h .= '<li><a' . ($im ? '' : ' class="sans"') . ' href="' . e($it['href']) . '">' . ($im ? img_tag($im[0], '', '', true, '89px', $im[1]) : '')
             . "<div><$n>" . e($t) . "</$n>" . ($x !== '' ? '<p>' . md($x, true) . '</p>' : '') . '</div>' . icon('droite', 21) . '</a></li>';
     }
@@ -91,7 +91,7 @@ function block_split(array $b): string {
     $im = img_info($b['image'] ?? '');
     if (!$im) return section($b['title'], '', '<div class="prose">' . md($b['body']) . "</div>$btns");
     return '<section class="sec"><div class="wrap split' . (!empty($b['reverse']) ? ' reverse' : '') . '"><div class="pile">' . block_title($b['title']) . '<div class="prose">' . md($b['body']) . "</div>$btns</div><div class=\"split-media\">"
-        . img_tag($im[0], '', '', true, '(min-width: 900px) 760px, 67vw', $im[1]) . '</div></div></section>';
+        . img_tag($im[0], '', '', true, '(min-width: 900px) 760px, 90vw', $im[1]) . '</div></div></section>';
 }
 
 function block_cards(array $b): string {
@@ -146,7 +146,7 @@ function sel_btn(array $o): string {
 }
 function offer_sous(array $o): string { return in_array('Déambulation', $o['categories'], true) ? 'Déambulation' : site_cats($o['categories'], 2); }
 function offer_card(array $o, bool $lazy = true, string $h = 'h3'): string {
-    return affiche('/spectacles/' . $o['slug'] . '/', offer_photo($o, $lazy, '(min-width: 900px) 300px, 46vw'), $o['title'], offer_sous($o), site_offer_color($o),
+    return affiche('/spectacles/' . $o['slug'] . '/', offer_photo($o, $lazy, '(min-width: 900px) 300px, 47vw'), $o['title'], offer_sous($o), site_offer_color($o),
         'class="aff offer-card" data-themes="' . e(implode(' ', array_map('site_slugify', $o['categories']))) . '" data-format="' . e(offer_format($o)) . '" data-lieu="' . e($o['extra']['lieu'] ?? '') . '" data-search="' . e(mb_strtolower($o['title'] . ' ' . implode(' ', $o['categories']))) . '"', sel_btn($o), $h);
 }
 

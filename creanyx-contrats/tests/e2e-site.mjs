@@ -74,7 +74,7 @@ if (offer.images_site?.length) {
   const cs = await api('site_offer_save', { id: offer.id, fields: { cadrage: { [src0]: [50, 10], '/media/0000000000000000.jpg': [0, 0] } } });
   if (cs.error || JSON.stringify(cs.extra.cadrage) !== JSON.stringify({ [src0]: [50, 10] })) errs.push('cadrage mal enregistré : ' + JSON.stringify(cs.extra?.cadrage || cs.error));
   const fiche = await (await fetch(B + 'spectacles/' + cs.slug + '/')).text();
-  if (!/class="ph"><img [^>]*style="object-position:50% 10%"/.test(fiche)) errs.push('cadrage absent de la fiche publique');
+  if (!/class="ph"><picture><source [^>]*><img [^>]*style="object-position:50% 10%"/.test(fiche)) errs.push('cadrage absent de la fiche publique');
   else step('cadrage 50 % 10 % appliqué sur la fiche');
   await api('site_offer_save', { id: offer.id, fields: { cadrage: {} } });
 }
@@ -328,6 +328,7 @@ for (const s of ['lfm', 'manas', 'flavio-cipriano']) {
   await m.goto(B + 'ma-selection/'); const favoris = await m.$$eval('[data-selection] > :not([hidden])', (l) => l.map((x) => x.offsetWidth)); if (favoris.length !== 1 || favoris[0] < 300) errs.push(`ma sélection : ${favoris}`);
   await m.goto(B + 'spectacles/catalogue/'); await m.emulateMedia({ media: 'print' });
   const papier = await m.$eval('.sheet-cover', (x) => { const c = getComputedStyle(x); return c.backgroundColor + ' ' + c.printColorAdjust; }); if (!/^rgb\(.*exact$/.test(papier)) errs.push('catalogue imprimé : couverture sans couleur, ' + papier);
+  const pages = (await m.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1').match(/\/Type *\/Page\b/g).length, prevues = 1 + await m.locator('.sheet-cat').count(); if (pages !== prevues) errs.push(`catalogue imprimé : ${pages} pages au lieu de ${prevues}, quatre spectacles ne tiennent plus sur une page`);
   await m.close(); step('menu, sélection et catalogue imprimé'); }
 console.log(errs.length ? 'ERREURS:\n' + errs.join('\n') : 'aucune erreur JS');
 await browser.close(); process.exit(0);

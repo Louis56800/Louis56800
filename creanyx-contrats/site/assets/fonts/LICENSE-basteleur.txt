@@ -1,3 +1,6 @@
+affiche.woff2 : Basteleur réduite aux caractères du français (moitié moins lourde). « Basteleur » est un nom réservé
+par la licence, la version réduite s'appelle donc « Affiche ». Elle garde la même licence, ci-dessous.
+
 Copyright (c) 2021, Keussel (www.keussel.studio|contact@keussel.studio),
 with Reserved Font Name Basteleur.
 

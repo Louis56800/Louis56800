@@ -82,7 +82,7 @@ function typo_fr(string $html): string {
         $t = preg_replace('/« ?/u', "«\u{A0}", $t);
         // « rendez-vous », « F4-T2 », numéro de licence : seulement au début d'un bloc de texte, un <span> couperait en deux un bouton ou une question
         if ($bloc) $t = preg_replace_callback('/[\pL\pN’]+(?:-[\pL\pN’]+)+/u', fn($c) => mb_strlen($c[0]) < 15 || preg_match('/\d/', $c[0]) ? "<span class=\"nb\">$c[0]</span>" : $c[0], $t);
-        return preg_replace('/(?<=\d) (?=\d|(?:h|heures?|jours?|min|km|m|cm)\b)/u', "\u{A0}", $t);
+        return preg_replace('/(?<=[\d×]) (?=[\d×]|(?:h|heures?|jours?|min|km|m|cm)\b)/u', "\u{A0}", $t);
     }, $html) ?? $html;
 }
 
@@ -114,16 +114,17 @@ function img_info(string $ref): ?array {
 function img_size(string $src): ?array { $f = img_file($src); return ($f && is_file($f) ? @getimagesize($f) : null) ?: null; }
 function img_tag(?string $src, string $alt, string $class = '', bool $lazy = true, string $sizes = '', string $pos = ''): string {
     if (!$src) return '';
-    $dim = '';
+    $dim = ''; $set = [];
     if ($i = img_size($src)) {
-        $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"'; $set = [];
-        $base = substr($src, 0, -4);
-        // mêmes seuils que site_media_small() : au-dessous, la version réduite n'existe pas
-        if (str_starts_with($src, '/media/')) foreach ([480, 800] as $w) { if ($i[0] > $w * 1.2) $set[] = "$base-$w.jpg {$w}w"; }
-        elseif ($s = img_size("$base-s.jpg")) $set[] = "$base-s.jpg $s[0]w";
-        if ($set) $dim .= ' srcset="' . e(implode(', ', $set) . ", $src $i[0]w") . '" sizes="' . e($sizes ?: '(min-width: 900px) 420px, 67vw') . '"';
+        $dim = ' width="' . $i[0] . '" height="' . $i[1] . '"'; $base = substr($src, 0, -4);
+        // versions WebP, un quart plus légères : faites à la demande pour les médias (site_media_small), livrées avec le site pour ses propres photos
+        if (str_starts_with($src, '/media/')) foreach ([360, 480, 800, 1600] as $w) { $set[] = "$base-$w.webp " . min($w, $i[0]) . 'w'; if ($i[0] <= $w) break; }
+        else foreach (['-t', '-s', '-m', ''] as $v) if ($s = img_size("$base$v.webp")) $set[] = "$base$v.webp $s[0]w";
+        // écran de téléphone très fin (3 points par pixel) : une photo de 2 points par pixel suffit à l'œil et pèse deux à quatre fois moins
+        $sizes = preg_replace_callback('~(\d+)(vw|px)$~', fn($m) => '(min-resolution: 2.5dppx) ' . round($m[1] * .66) . "$m[2], $m[0]", $sizes ?: '(min-width: 900px) 420px, 67vw');
     }
-    return '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($pos ? ' style="object-position:' . e($pos) . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
+    $img = '<img src="' . e($src) . '" alt="' . e($alt) . '"' . $dim . ($class ? ' class="' . $class . '"' : '') . ($pos ? ' style="object-position:' . e($pos) . '"' : '') . ($lazy ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"') . '>';
+    return $set ? '<picture><source type="image/webp" srcset="' . e(implode(', ', $set)) . '" sizes="' . e($sizes) . '">' . $img . '</picture>' : $img;
 }
 
 /** Pictogrammes : traits de 2, couleur du texte (réglés dans la feuille de style). */
@@ -266,8 +267,8 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
 <?php endif; ?><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="<?= $scene ?: '#fcfbf8' ?>">
 <link rel="icon" type="image/png" href="/assets/img/icon-192.png"><link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
-<link rel="preload" href="/assets/fonts/basteleur.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/affiche.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/schibsted-grotesk-fr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('css/site.css') ?>">
 <script src="<?= asset('js/js-flag.js') ?>"></script>
 <script src="<?= asset('js/site.js') ?>" defer></script>
