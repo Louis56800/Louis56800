@@ -359,6 +359,12 @@ assert.deepEqual(bilan['juillet-communes'], { envoyes: 0, visites: 0, demandes: 
 const rapport = plat(await page.innerText('.panel:has-text("Ce que vos courriers ont rapporté")'));
 assert.match(rapport, /juillet-communes\s+2 demandes, 1 devis, 1 contrat signé : 4 300 €/); assert.match(rapport, /2 140 contacts, 5 visites, 1 demande, 1 contrat signé : 2 400 €/);
 await page.locator('.panel:has-text("Ce que vos courriers ont rapporté")').screenshot({ path: `${OUT}/courriers.png` });
+// un courrier peut mener à un espace programmateur au lieu du site : la visite, la demande et le clic vers le site comptent aussi
+const espace = { token: (await api('showcase_save', { title: 'Espace du Test', offers: [lanternes.id], show_prices: true, advice_id: 'mairie-noel' })).url.split('#')[1] };
+assert.match((await api('prog_get', espace)).offers[0].url, /\/spectacles\/[a-z-]+\/\?c=mairie-noel$/);
+await api('prog_lead', { ...espace, name: 'Programmation du Test', email: 'prog@testville.test' });
+const noel = (await api('courriers')).find((c) => c.code === 'mairie-noel');
+assert.deepEqual([noel.visites, noel.demandes], [1, 1], 'espace programmateur compté comme le site');
 step('résultat par courrier : visites, demandes, devis et contrats signés');
 
 // ------------------------------------------------------------------ téléphone, au doigt : menu en bas, rien ne dépasse, rien sous 44 px

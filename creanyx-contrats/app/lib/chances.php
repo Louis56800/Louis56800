@@ -157,7 +157,7 @@ function chances_calc(array $segments, ?string $actionId, array $calib = [], arr
 const COURRIERS = ['organisateurs' => 'Nouveaux organisateurs de spectacles', 'fetes' => 'Communes qui refont une fête', 'fetes-noel' => 'Communes qui refont une fête de Noël',
     'licences' => 'Compagnies suivies par leur licence', 'licences-janvier' => 'Compagnies : envoi de janvier', 'presse-janvier' => 'Presse locale : envoi de janvier'];
 
-/** Ce que chaque courrier a rapporté en un an, d'après le code « ?c= » de ses liens ou le courrier choisi en ajoutant un contact. Les plus utiles d'abord, ceux jamais partis à la fin. */
+/** Ce que chaque courrier a rapporté en un an, d'après le code « ?c= » de ses liens, son espace programmateur ou le courrier choisi en ajoutant un contact. Les plus utiles d'abord, ceux jamais partis à la fin. */
 function courriers(PDO $db): array {
     $depuis = gmdate('Y-m-d', time() - 365 * 86400);
     $zero = array_fill_keys(['montant', 'contrats', 'devis', 'demandes', 'visites', 'envoyes'], 0);
@@ -169,7 +169,8 @@ function courriers(PDO $db): array {
     foreach (['envoyes' => 'SELECT action_id, SUM(envoyes) FROM campaigns WHERE sent_on >= ? GROUP BY 1',
         'demandes' => "SELECT campaign, COUNT(*) FROM leads WHERE campaign > '' AND created_at >= ? GROUP BY 1",
         'devis' => "SELECT campaign, COUNT(*) FROM quotes WHERE campaign > '' AND sent_at IS NOT NULL AND created_at >= ? GROUP BY 1",
-        'visites' => "SELECT substr(ref, 10), SUM(n) FROM site_hits WHERE ref LIKE 'campagne:%' AND day >= ? GROUP BY 1 ORDER BY 2 DESC"] as $quoi => $sql) {
+        'visites' => "SELECT code, SUM(n) FROM (SELECT substr(ref, 10) code, day, n FROM site_hits WHERE ref LIKE 'campagne:%'
+            UNION ALL SELECT advice_id, day, 1 FROM showcase_views JOIN showcases ON id = showcase_id WHERE advice_id > '') WHERE day >= ? GROUP BY 1 ORDER BY 2 DESC"] as $quoi => $sql) {
         $s = $db->prepare($sql); $s->execute([$depuis]);
         foreach ($s->fetchAll(PDO::FETCH_NUM) as [$code, $n]) $ajoute((string)$code, $quoi, (int)$n);
     }

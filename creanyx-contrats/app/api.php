@@ -231,7 +231,8 @@ try {
             $ids = json_decode($sc['offers'], true) ?: [];
             $byId = []; foreach (offers_all() as $o) if (!$o['hidden'] && empty($o['extra']['siteMissing'])) $byId[$o['id']] = $o;
             $fiches = docs_for_offers($ids); $offers = [];
-            foreach ($ids as $id) if (isset($byId[$id])) $offers[] = offer_public($byId[$id], (bool)$sc['show_prices'], array_filter($fiches, fn($d) => $d['offer_id'] === $id)) + ['url' => site_offer_public_url($byId[$id])];
+            $code = $sc['advice_id'] ? '?c=' . rawurlencode($sc['advice_id']) : ''; // la demande faite ensuite sur le site reste liée au courrier
+            foreach ($ids as $id) if (isset($byId[$id])) $offers[] = offer_public($byId[$id], (bool)$sc['show_prices'], array_filter($fiches, fn($d) => $d['offer_id'] === $id)) + ['url' => ($u = site_offer_public_url($byId[$id])) ? $u . $code : ''];
             foreach ($offers as &$po) if (!$po['images']) $po['images'] = site_offer_illustrations($byId[$po['id']]);
             unset($po);
             // Consultation comptée une fois par visiteur et par jour (empreinte anonyme, sans adresse IP stockée)
@@ -257,8 +258,8 @@ try {
             $offerId = $f('offerId', 60);
             if ($offerId !== '' && !in_array($offerId, json_decode($sc['offers'], true) ?: [], true)) $offerId = '';
             $id = uuid4();
-            $db->prepare('INSERT INTO leads(id, showcase_id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$id, $sc['id'], $offerId ?: null, $f('org'), $name, $email, $phone, $f('date', 60), $f('place'), $f('message', 4000), now(), $_SERVER['REMOTE_ADDR'] ?? '']);
+            $db->prepare('INSERT INTO leads(id, showcase_id, offer_id, org, name, email, phone, event_date, place, message, created_at, ip, campaign) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$id, $sc['id'], $offerId ?: null, $f('org'), $name, $email, $phone, $f('date', 60), $f('place'), $f('message', 4000), now(), $_SERVER['REMOTE_ADDR'] ?? '', $sc['advice_id']]);
             $offerTitle = '';
             if ($offerId) { $s = $db->prepare('SELECT title FROM offers WHERE id = ?'); $s->execute([$offerId]); $offerTitle = (string)$s->fetchColumn(); }
             try {
