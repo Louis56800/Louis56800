@@ -25,21 +25,22 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
 - **Export CSV** pour la comptabilité (Time, Excel, Numbers) : contrats signés par année, montants, échéances, signataires.
 - E-mail de notification quand un signataire signe ou demande une modification.
 
-## Vue d'ensemble, contrats de test, archives
+## Aujourd'hui, affaires en cours, devis
 
-- **Vue d'ensemble** (page d'accueil) :
-  - indicateurs : contrats signés dans l'année, en attente de signature, représentations à 30 jours, délai moyen de signature ;
-  - liste **À traiter**, triée par urgence ;
-  - histogramme des montants signés par mois ;
-  - prochaines représentations, échéances de paiement, activité récente.
-- **Alertes automatiques** :
-  - représentation dans moins de 14 jours alors que le contrat n'est pas signé ;
-  - modification demandée par le client ;
-  - contrat à renvoyer ;
-  - lien qui expire bientôt ;
-  - lien jamais ouvert après 3 jours, ou ouvert mais non signé après 5 jours ;
-  - brouillon proche de la date ;
-  - échéance de paiement dépassée.
+- **Aujourd'hui** (page d'accueil) : une carte par affaire qui attend une action, la plus urgente en premier, avec le bouton qui la fait avancer. « Plus tard » la fait revenir un autre jour. En dessous : ce qui avance tout seul (« À suivre »), puis les chiffres, les prochaines représentations, les échéances et l'activité récente. Les règles sont dans `aFaire()` (`assets/js/affaires.js`) :
+  - contrat non signé à moins de 14 jours de la représentation, à renvoyer, à envoyer après l'accord du client, modification demandée, lien de signature qui expire, règlement en retard ;
+  - question sur un devis, devis accepté, à terminer, expiré, ou sans réponse après la dernière relance ;
+  - demandes du site et des programmateurs, contacts ajoutés à la main ;
+  - documents administratifs, tirs, tâche automatique arrêtée, conseils de la semaine.
+- **Affaires en cours** : quatre étapes (contact, devis, accepté, contrat) avec le montant de chacune, et l'ajout d'un contact reçu par téléphone ou par e-mail. La loupe cherche un client, un spectacle, un lieu ou un numéro.
+- **Devis** : rempli depuis la demande du site, numéroté `D-AAAA-NNN`, envoyé par e-mail avec un lien secret. Le client le lit, le télécharge en PDF, pose une question, l'accepte ou ne donne pas suite (`/contrat/devis/#<jeton-secret>`).
+  - Total calculé par le serveur ; chaque envoi a sa version ; l'accord est figé avec sa preuve (nom, qualité, date, empreinte).
+  - Relances 3 et 10 jours après l'envoi, entre 8 h et 20 h, arrêtées dès que le client répond ou que vous cliquez « Il a répondu ».
+  - Un devis accepté remplit le contrat, sans rien recopier.
+- Sur téléphone, le menu est en bas de l'écran ; « Plus » ouvre Commercial, Site, Outils et Réglages.
+
+## Contrats de test, archives
+
 - **Contrats de test** (bouton 🧪) :
   - référence `TEST-AAAA-NNN` ;
   - filigrane « SPÉCIMEN » sur l'aperçu, le PDF et la page client ;
@@ -50,12 +51,12 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - un contrat dont la dernière représentation date de plus d'un an est déplacé dans `contrats-AAAA.zip`, une archive par année de représentation, rangée à côté de la base ;
   - chaque archive contient le JSON complet de chaque contrat : données, versions envoyées, preuves de signature, demandes de modification ;
   - l'archive est relue et vérifiée avant que le contrat soit retiré de la base active ;
-  - l'archivage se déclenche une fois par jour à l'ouverture de la vue d'ensemble, ou à la main dans **Contrats → Archives** ;
+  - l'archivage se déclenche une fois par jour à l'ouverture d'« Aujourd'hui », ou à la main dans **Contrats → Archives** ;
   - depuis les archives, vous pouvez consulter un contrat, retélécharger le PDF signé ou télécharger le ZIP de l'année.
 
 ## Commercial, catalogue, documents
 
-- **Conseils du mois** (Accueil et **Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (38 types : mairies, collèges et lycées, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
+- **Conseils du mois** (**Commercial**) : quoi proposer, à qui et quand, d'après une étude du marché par type de client (38 types : mairies, collèges et lycées, comités des fêtes, CSE, châteaux, campings, EHPAD, wedding planners…).
   - Chaque conseil indique sa fiabilité : **sourcé** (texte officiel ou étude citée), **usage du secteur**, **estimation à confirmer**.
   - **Cette semaine** (premier onglet) : clients de l'an dernier à rappeler, marchés publics qui se terminent, envois prévus au calendrier avec leur liste et leur date limite, structures prêtes à contacter. « C'est envoyé » note l'envoi ; les résultats se complètent plus tard dans Chances.
   - **Qui contacter** : compagnies dont la licence se termine, est refusée ou en attente, nouveaux organisateurs, communes qui refont une fête. L'outil relit les registres publics, trouve l'adresse e-mail publiée par chaque structure, dit à quel point elle est sûre, puis prépare le message et le fichier pour CyberMailer (code dans `app/lib/radar.php`).
@@ -65,14 +66,14 @@ Outil web (iPhone, iPad, PC) hébergé directement sur **creanyx.fr** (Hostinger
   - **Clients à recontacter** : représentation il y a environ un an, pas encore reprogrammée.
 - **Catalogue → Prestations du site** : import des spectacles, de la pyrotechnie et de la location de costumes depuis creanyx.fr (texte, photos, vidéos). Vous complétez le prix « à partir de », la durée, les besoins techniques et la fiche technique ; ces informations sont conservées à chaque mise à jour. Les créations sur mesure s'ajoutent à la main. Une prestation importée remplit le contrat en un clic.
 - **Espaces programmateurs** : page privée (lien secret) présentant une sélection de prestations, avec prix « à partir de » (mention VHR et nombre de jours), vidéos, photos et fiches techniques, et un bouton « Je suis intéressé(e) ». Vous voyez le nombre de consultations ; chaque demande vous est notifiée par e-mail et devient un contrat pré-rempli en un clic.
-- **Réglages → Documents administratifs** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance sur l'accueil. Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
+- **Réglages → Documents administratifs** (coffre-fort) : licences, assurance, attestation de vigilance URSSAF, Kbis, fiches techniques, RIB. Alerte avant échéance dans « Aujourd'hui ». Les documents partagés sont proposés au client sur sa page de signature : l'assurance avec tous les contrats, la vigilance et le Kbis à partir de 5 000 € HT, la fiche technique avec sa prestation. Un document expiré n'est jamais transmis.
 - Champ **Type de client** sur chaque contrat (deviné d'après le nom de l'organisateur).
 
 ## Outils
 
 - **Tarifs minimum** : salaires minimaux bruts de la convention collective du spectacle vivant privé (IDCC 3090, annexe 4 « spectacles en tournée », grille au 1er septembre 2026), avec liens vers le texte officiel. Techniciens : journée de 8 h ; artistes : cachet par représentation (un cachet = 12 h pour France Travail). Le net et le coût employeur sont estimés, puis **calés sur un vrai bulletin Movinmotion** (bouton « Caler… » : brut, net, coût total). Alerte 13 mois après la date d'effet : la grille est dans `app/lib/tarifs.php` (à mettre à jour à chaque avenant « salaires »).
 - **Marchés publics** : recherche quotidienne dans le BOAMP (données ouvertes de la DILA) sur vos mots-clés et départements, mots à exclure, e-mail quand il y a de nouveaux avis, statuts Nouveau / Intéressant / Ignoré. Réglages dans l'onglet ; code dans `app/lib/veille.php`.
-- **Pyrotechnie** : un dossier par tir (créé en un clic depuis un contrat de feu d'artifice), échéancier (volet 1 à l'organisateur, mairie et préfecture 1 mois avant, équipe et certificats 5 jours avant), alertes sur l'accueil et rappel par e-mail, **Cerfa 14098*02 officiel pré-rempli** (PDF), liste de l'équipe de tir, message prêt pour l'organisateur. Vos informations de prestataire (volet 2 : fournisseurs, dépôts, assurance, équipe) sont saisies une fois. Le coffre-fort accepte les certificats F4/T2, agréments préfectoraux et certificat de conseiller sécurité transport, avec alerte avant échéance.
+- **Pyrotechnie** : un dossier par tir (créé en un clic depuis un contrat de feu d'artifice), échéancier (volet 1 à l'organisateur, mairie et préfecture 1 mois avant, équipe et certificats 5 jours avant), alertes dans « Aujourd'hui » et rappel par e-mail, **Cerfa 14098*02 officiel pré-rempli** (PDF), liste de l'équipe de tir, message prêt pour l'organisateur. Vos informations de prestataire (volet 2 : fournisseurs, dépôts, assurance, équipe) sont saisies une fois. Le coffre-fort accepte les certificats F4/T2, agréments préfectoraux et certificat de conseiller sécurité transport, avec alerte avant échéance.
 
 ## Signatures (Outils → Signatures : documents autres que les contrats)
 
@@ -149,7 +150,7 @@ Le site WordPress reste en place et intact tant que la bascule (étape 3) n'est 
 **1. Préproduction (sans risque)** : hPanel → Domaines → **Sous-domaines** → créer `preprod.creanyx.fr` avec le dossier proposé (`public_html/preprod`), puis activer son SSL (hPanel → Sécurité → SSL). Dans ce dossier, importer et extraire `creanyx-site.zip`. Ne copiez pas de dossier `contrat` dans `preprod` : il y aurait une seconde base, vide. Si la préproduction affiche « Site en maintenance », l'outil de `public_html/contrat` est d'une version sans le module site : mettez-le à jour (ci-dessus). Le site trouve seul l'outil dans `public_html/contrat` et n'est jamais indexé par Google (adresse en `preprod.`). `config.php` (modèle `config.example.php`) ne sert que si le dossier du sous-domaine est ailleurs.
 
 **2. Vérifications sur la préproduction** :
-- créer un devis de test et un message de contact : l'e-mail arrive et la demande apparaît dans **Commercial → Demandes** ;
+- créer un devis de test et un message de contact : l'e-mail arrive et la demande apparaît dans **Affaires → Contact** ;
 - relire les pages légales et remplir chaque mention surlignée « à compléter » (**Site → Réglages**) ;
 - ouvrir quelques anciennes adresses (`/category/…`, ancienne fiche de spectacle) : elles doivent mener à la nouvelle page.
 
@@ -180,6 +181,7 @@ app/                        → devient public_html/contrat
   cron.php                  tâche planifiée : relances et archivage
   doc.php                   téléchargement des documents du coffre-fort (session, lien client ou espace)
   programmation/            espace programmateur (page publique, lien secret)
+  devis/                    page du devis, côté client (lien secret)
   lib/conseils.php          BASE DE CONSEILS : types de clients, calendrier, mailings et relances, sources
   lib/chances.php           CHANCES DE RÉUSSITE : données de marché, facteurs notés, calcul et recalage par vos résultats
   lib/catalog.php           import des prestations depuis le site WordPress
@@ -188,6 +190,9 @@ app/                        → devient public_html/contrat
   lib/veille.php            veille des marchés publics (BOAMP)
   lib/radar.php             QUI CONTACTER : registres publics, recherche des adresses, messages et fichier pour CyberMailer
   lib/pyro.php              dossiers de tir pyrotechnique : échéancier, alertes
+  lib/devis.php             devis : numéro, total, envoi, relances, accord du client
+  assets/js/affaires.js     « Aujourd'hui » et « Affaires en cours »
+  assets/js/devis*.js       calcul du devis, saisie, page du client, PDF
   assets/js/outils.js       onglet Outils (tarifs, marchés, pyrotechnie, remplissage du Cerfa)
   assets/cerfa/             Cerfa 14098*02 officiel (formulaire remplissable)
   lib/esign.php             signatures de documents PDF : envois, signataires, codes par e-mail, relances
@@ -200,10 +205,12 @@ app/                        → devient public_html/contrat
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer
 tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans navigateur, moins d'une seconde)
+tests/affaires.mjs, devis.mjs  actions du jour et calcul des devis (sans navigateur)
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)
 tests/e2e-radar.mjs         test de « Qui contacter » et « Cette semaine » (faux registres, faux sites)
+tests/e2e-devis.mjs         test des devis, d'« Aujourd'hui », des affaires en cours et du menu sur téléphone
 tests/pentest.mjs           test d'intrusion (69 contrôles, voir SECURITE.md)
 ANALYSE-JURIDIQUE.md        analyse des anciens contrats et améliorations
 ```
@@ -241,8 +248,8 @@ Les résultats réels saisis dans l'onglet Chances (table `campaigns`) recalent 
 ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
 node tests/e2e.mjs /tmp/crx/out
-# texte du contrat seul, sans serveur ni navigateur
-node tests/contrat.mjs
+# sans serveur ni navigateur : texte du contrat, calcul des devis, actions du jour
+node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs
 # module Signatures (base vierge ; PDFLIB = chemin de pdf-lib.esm.js pour fabriquer les PDF de test)
 PDFLIB=…/pdf-lib.esm.js node tests/e2e-esign.mjs /tmp/crx/out
 ```

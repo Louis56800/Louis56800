@@ -63,7 +63,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const watch = (p, tag) => {
   p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
-  p.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|404|409)/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/status of (400|401|404|409)|net::ERR_PROXY/.test(m.text())) /* photos du catalogue : pas de réseau ici */ errors.push(`${tag} console: ${m.text()}`); });
 };
 const page = await ctx.newPage(); watch(page, 'admin'); page.setDefaultTimeout(10000);
 const cdp = await ctx.newCDPSession(page);
@@ -241,7 +241,7 @@ demande('L1', { type: 'devis', structure: 'commune', jours: 2, repasFournis: fal
 const val = (path, p = page) => p.inputValue(`#form [data-path="${path}"]:not([type=radio])`);
 const enregistre = async () => { await page.waitForFunction(() => /^Enregistré/.test(document.querySelector('#saveState')?.textContent)); };
 const total = async () => plat(await page.innerText('#total'));
-await page.goto(`${ADMIN}#/commercial/demandes`); await page.click('[data-devis="L1"]'); await page.waitForSelector('#form [data-path="lignes.2.pu"]');
+await page.goto(`${ADMIN}#/affaires/contact`); await page.click('[data-devis="L1"]'); await page.waitForSelector('#form [data-path="lignes.2.pu"]');
 const saisi = {};
 for (const k of ['org.nom', 'org.representant', 'org.email', 'org.telephone', 'org.ville', 'presta.titre', 'repr.lieuNom', 'repr.lieuAdresse', 'repr.horaires', 'repr.nbRepresentations', 'repr.duree', 'vhr.hebergement', 'lignes.0.titre', 'lignes.0.detail', 'lignes.0.pu', 'lignes.1.detail', 'lignes.1.pu', 'lignes.2.titre', 'lignes.2.pu', 'valable']) saisi[k] = await val(k);
 assert.deepEqual(saisi, { 'org.nom': 'Commune de Testville', 'org.representant': 'Camille Durand', 'org.email': 'fetes@testville.test', 'org.telephone': '06 39 98 00 01', 'org.ville': 'Testville',
@@ -280,7 +280,7 @@ step('demande du site : devis pré-rempli, envoyé, modifié, accepté, contrat 
 
 // demandes incomplètes : sans commune ni prix, venue d'un particulier, ou contact saisi à la main
 demande('L2', { type: 'devis', structure: 'particulier', jours: 1, repasFournis: true, hebergementFourni: true, commune: { code: '' }, estimation: { lignes: [{ id: 'effacé', titre: 'Spectacle retiré', reps: 1, jours: 1, prix: null, voyage: null, repas: null, hebergement: null, distance: null }], commune: null, bas: null, haut: null, manque: ['tarif'], tva: '' }, lieuPrecis: '', horaires: '' }, { place: '', event_date: '', campaign: null });
-const ouvreDemande = async (id) => { await page.goto(`${ADMIN}#/commercial/demandes`); await page.click(`[data-devis="${id}"]`); await page.waitForSelector('#form [data-path="lignes.0.pu"]'); };
+const ouvreDemande = async (id) => { await page.goto(`${ADMIN}#/affaires/contact`); await page.click(`[data-devis="${id}"]`); await page.waitForSelector('#form [data-path="lignes.0.pu"]'); };
 await ouvreDemande('L2'); assert.deepEqual([await val('presta.titre'), await val('lignes.0.pu'), await val('vhr.repas'), await page.locator('.ligne').count()], ['Spectacle retiré', '', 'organisateur', 1]); assert.match(plat(await page.innerText('.demande')), /particulier/i);
 assert.match(plat(await page.innerText('main')), /médiateur de la consommation/);
 await page.selectOption('#fromCatalogue', { label: 'Tambours et compagnie' }); assert.deepEqual([await val('presta.titre'), await val('lignes.1.titre'), await val('lignes.1.pu')], ['Spectacle retiré + Tambours et compagnie', 'Tambours et compagnie', '550']);
@@ -293,10 +293,77 @@ await page.click('#suppr'); await page.click('.modal #ok'); await page.waitForFu
 await page.goto(`${ADMIN}#/devis/${id7}`); await page.waitForSelector('#suivi'); await ouvreDemande(l3.id);
 for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 844 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `saisie du devis à ${w} px`); }
 await page.screenshot({ path: `${OUT}/devis-saisie-390.png`, fullPage: true });
-await page.click('#openPreview'); await page.waitForSelector('.preview-pane.open .dv'); await page.goBack(); await page.waitForFunction(() => window.location.hash.startsWith('#/commercial')); assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'la page suivante défile');
+await page.click('#openPreview'); await page.waitForSelector('.preview-pane.open .dv'); await page.goBack(); await page.waitForFunction(() => window.location.hash.startsWith('#/affaires')); assert.equal(await page.evaluate(() => document.body.style.overflow), '', 'la page suivante défile');
 await page.goto(`${ADMIN}#/devis/${id7}`); await page.waitForSelector('#suivi'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'suivi du devis sur téléphone'); await page.screenshot({ path: `${OUT}/devis-suivi-390.png`, fullPage: true });
 await page.setViewportSize({ width: 1280, height: 900 });
 step('demandes incomplètes, contact saisi à la main, téléphone');
+
+// ------------------------------------------------------------------ « Aujourd'hui » : une carte par affaire, un geste par carte
+const piege = '<img src=x onerror="window.__xss=1">';
+demande('L4', { type: 'devis', structure: 'association', jours: 1, repasFournis: true, hebergementFourni: true, commune: { code: '91999', ...estimation.commune }, estimation, lieuPrecis: '', horaires: '' }, { org: `Comité ${piege}`, created_at: new Date(Date.now() - 3 * 864e5).toISOString() });
+demande('L5', { type: 'contact', sujet: 'autre', discipline: '', dates: '', video: '', budget: '', fin: '' }, { source: 'contact:autre', offer_id: null, org: '', name: 'Alix Martin', email: 'alix@exemple.test', phone: '', event_date: '', place: '', message: `Bonjour ${piege}`, campaign: null });
+const q8 = await api('quote_send', { id: (await api('quote_save', { data: donnees({ org: { ...donnees().org, nom: 'Camping du Test' } }) })).id, email: true });
+sql(`UPDATE quotes SET emailed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-3 days', '+20 hours') WHERE id = '${q8.id}'`);
+const accueil = async () => { await page.goto('about:blank'); await page.goto(`${ADMIN}#/`); await page.waitForFunction(() => document.querySelector('#titre')?.textContent); };
+/** Titres des cartes du jour, dans l'ordre ; celles remises à plus tard n'y sont pas. */
+const cartes = async () => (await page.$$eval('#actions .act', (l) => l.filter((x) => !x.closest('details')?.querySelector('summary').textContent.startsWith('Remises')).map((x) => x.querySelector('h2').textContent))).map(plat);
+const carteDe = (titre) => page.locator('#actions .act', { has: page.locator(`h2:has-text("${titre}")`) });
+await accueil();
+let jourJ = await cartes(); assert.equal(await page.innerText('#titre'), `${jourJ.length} actions aujourd'hui`);
+assert.deepEqual(jourJ.slice(0, 5).map((t) => t.split(' : ')[0]), ['Devis accepté avec une question', 'Contrat à envoyer', 'Devis accepté', 'Répondre à une demande du site', 'Répondre à un message du site'], jourJ.join('\n'));
+for (const t of ['Devis à terminer : Commune de Testville', 'Devis à terminer : Camping du Test', 'Tâche automatique arrêtée']) assert.ok(jourJ.includes(t), `${t}\n${jourJ.join('\n')}`); assert.ok(jourJ.some((t) => /^Relance automatique (demain|aujourd'hui) : Camping du Test$/.test(t))); assert.ok(jourJ.some((t) => /documents à ajouter au coffre-fort$/.test(t)));
+assert.equal(await page.locator('#actions img').count(), 0); assert.equal(await page.evaluate(() => window.__xss), undefined, 'un nom de client ne devient jamais du code');
+assert.match(plat(await page.innerText('.arg')), /1 400,25 €\s*de devis en attente/); await page.screenshot({ path: `${OUT}/aujourdhui.png`, fullPage: true });
+// « Plus tard » : la carte se range, le clavier passe à la suivante, un rechargement ne la ramène pas
+await page.locator('#actions [data-tard]').first().focus(); await page.keyboard.press('Enter'); await page.waitForSelector('.toast >> text=/^Revient /');
+assert.deepEqual(await cartes(), jourJ.slice(1)); assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('#actions [data-tard]')), true); await page.waitForSelector('summary:has-text("Remises à plus tard (1)")');
+await accueil(); assert.equal(await page.innerText('#titre'), `${jourJ.length - 1} actions aujourd'hui`);
+await page.click('summary:has-text("Voir l")'); await page.click('[data-repondu]'); await page.waitForSelector('.toast >> text=Relances arrêtées'); await page.waitForFunction(() => !document.querySelector('[data-repondu]')); assert.ok((await api('quote_get', { id: q8.id })).replied_at);
+await appel(client, 'devis_question', { token: jeton(q8), message: `Et la nuit ? ${piege}` }); await accueil(); assert.equal((await cartes())[0], 'Question sur un devis : Camping du Test'); assert.match(plat(await carteDe('Question sur un devis').innerText()), /Et la nuit \?/); assert.equal(await page.locator('#actions img').count(), 0);
+await carteDe('Devis accepté').first().locator('[data-accepte]').click(); await page.waitForSelector('#form [data-path="prix.montant"]', { state: 'attached' }); assert.equal(await val('org.nom'), 'Mairie de Testville'); const c1 = page.url().split('/').pop();
+await accueil(); assert.ok(!(await cartes()).some((t) => t.startsWith('Devis accepté')), 'une affaire passée au contrat change de carte'); assert.ok((await cartes()).includes('Contrat à envoyer : Mairie de Testville'));
+await carteDe('Répondre à une demande du site').locator('[data-devis]').click(); await page.waitForSelector('#form [data-path="lignes.0.pu"]'); assert.equal(await val('org.nom'), `Comité ${piege}`);
+await accueil(); const l6 = await api('lead_add', { org: 'Théâtre du Test' }); const revient = (h) => page.evaluate((n) => { const vrai = Date.now; Date.now = () => vrai() + n * 36e5; document.dispatchEvent(new Event('visibilitychange')); Date.now = vrai; }, h);
+await revient(0.5); await page.waitForTimeout(300); assert.ok(!(await cartes()).some((t) => /Théâtre/.test(t)), 'revenu tout de suite : rien ne bouge');
+await revient(2); await page.waitForSelector('#actions .act >> text=Recontacter le Théâtre du Test'); await api('lead_delete', { id: l6.id });
+step("« Aujourd'hui » : cartes dans l'ordre, « Plus tard », relance arrêtée, contrat et devis en un geste");
+
+// ------------------------------------------------------------------ « Affaires en cours », contact ajouté, recherche
+const etapes = async () => plat(await page.innerText('.etapes')).split(/\s+/).join(' ');
+await page.goto(`${ADMIN}#/affaires`); await page.waitForSelector('.etapes'); assert.equal(await etapes(), 'Contact 1 Devis 4 Accepté 1 Contrat 2'); assert.match(await page.innerText('.etapes [aria-current]'), /^Contact\s+1$/);
+await page.waitForSelector('.act >> text=Faire un devis'); assert.equal(await page.getAttribute('.act .btn.gold', 'href'), 'mailto:alix%40exemple.test?subject=Votre%20message%20%C3%A0%20CREANYX');
+await page.click('#neufContact'); await page.click('.modal .gold'); await page.waitForSelector('.modal .alert.err'); await page.fill('.modal [name=org]', 'École du Test'); await page.fill('.modal [name=phone]', '06 39 98 00 02'); await page.fill('.modal [name=event_date]', jour(90)); await page.click('.modal .gold');
+await page.waitForSelector('.act:has-text("École du Test")'); assert.equal(await page.locator('.modal').count(), 0); assert.equal(await page.getAttribute('.act:has-text("École du Test") .duo a', 'href'), 'tel:0639980002'); assert.match(await page.innerText('.act:has-text("École du Test")'), /Contact ajouté aujourd'hui/);
+await page.click('.act:has-text("École du Test") summary'); await page.click('.act:has-text("École du Test") label.check'); await page.waitForSelector('.etapes a:has-text("Contact 1")'); assert.equal(await etapes(), 'Contact 1 Devis 4 Accepté 1 Contrat 2');
+await page.click('summary:has-text("Demandes traitées")'); await page.click('.act:has-text("École du Test") summary'); await page.click('.act:has-text("École du Test") [data-del]'); await page.click('.modal #ok'); await page.waitForFunction(() => !document.body.textContent.includes('École du Test'));
+await page.click('.etapes a:has-text("Devis")'); await page.waitForSelector('.etapes [aria-current]:has-text("Devis")'); await page.waitForSelector('.act:has-text("Une question vous attend")'); await page.screenshot({ path: `${OUT}/affaires-devis.png`, fullPage: true });
+await page.click('.etapes a:has-text("Accepté")'); await page.waitForSelector('.act [data-accepte]'); await page.click('.etapes a:has-text("Contrat")'); await page.waitForSelector(`.act a[href="#/c/${c1}"]`); assert.match(plat(await page.innerText('.somme')), /^5 800 € à faire signer/);
+await page.click('[data-cherche]'); await page.fill('.modal input', 'lanternes VILLE'); await page.waitForSelector('.modal .rows a'); assert.ok(await page.locator('.modal .rows a:has-text("Contrat")').count()); await page.fill('.modal input', 'zzz'); await page.waitForSelector('.modal >> text=Rien trouvé'); await page.fill('.modal input', `D-${an}-001`); await page.click('.modal .rows a'); await page.waitForSelector('#suivi'); assert.equal(await page.locator('.modal').count(), 0, 'la fenêtre se ferme en changeant de page');
+await page.goto(`${ADMIN}#/affaires/contact`); await page.waitForSelector('#neufContact'); await page.click('#neufContact'); await page.goBack(); await page.waitForSelector('#suivi'); assert.equal(await page.locator('.modal').count(), 0, 'un retour en arrière ferme la fenêtre');
+step('affaires en cours : étapes et totaux, contact ajouté, traité puis supprimé, recherche');
+
+// ------------------------------------------------------------------ téléphone, au doigt : menu en bas, rien ne dépasse, rien sous 44 px
+const doigt = await browser.newContext({ storageState: await ctx.storageState(), viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const petit = await doigt.newPage(); watch(petit, 'au doigt');
+const ecrans = [['', '#actions .act'], ['affaires/contact', '.etapes'], ['affaires/devis', '.act'], ['affaires/contrat', '.act'], ['plus', '.item'], ['contrats', '#new'], [`devis/${id7}`, '#suivi'], ['catalogue', '.tabs'], ['commercial', '.tabs'], ['outils', '.tabs'], ['parametres', '.tabs'], ['site', '.tabs'],
+  ...['commercial/contacts', 'commercial/mois', 'commercial/calendrier', 'commercial/clients', 'commercial/chances', 'commercial/espaces', 'outils/tarifs', 'outils/marches', 'outils/pyro', 'site/prestations', 'site/statistiques', 'site/reglages', 'parametres/documents'].map((r) => [r, '.tabs'])];
+const ecarts = [];
+for (const [route, attend] of ecrans) {
+  await petit.goto('about:blank'); await petit.goto(`${ADMIN}#/${route}`); await petit.waitForSelector(attend); await petit.waitForTimeout(150);
+  assert.deepEqual([await petit.isVisible('.topbar'), await petit.isVisible('.onglets'), await petit.locator('.onglets [aria-current]').count()], [false, !(await petit.locator('.actionbar').count()), 1], `menu du bas : ${route}`);
+  for (const width of [320, 360, 375, 390, 430]) {
+    await petit.setViewportSize({ width, height: 844 }); const l = await petit.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)); if (l > width) ecarts.push(`${route || 'accueil'} à ${width} px : ${l}`);
+  }
+  await petit.setViewportSize({ width: 390, height: 844 });
+  ecarts.push(...await petit.evaluate((r) => [...document.querySelectorAll('button, .btn, summary, .onglets a, .etapes a, .tabs a, .seg span, label.check, .rows > a, select, input:not([type=checkbox]):not([type=radio]):not([type=file])')].filter((x) => x.checkVisibility() && x.offsetWidth && x.getBoundingClientRect().height < 43.5).map((x) => `${r || 'accueil'} : ${x.tagName} « ${x.textContent.trim().slice(0, 30)} » ${Math.round(x.getBoundingClientRect().height)} px`), route));
+  // sans cadre, deux cartes qui se touchent n'en font plus qu'une
+  ecarts.push(...await petit.evaluate((r) => { const f = '.card, .item, .panel, .act'; return [...document.querySelectorAll(f)].filter((x) => x.checkVisibility() && !x.parentElement.closest('.card-body') && x.nextElementSibling?.matches(f) && x.nextElementSibling.getBoundingClientRect().top - x.getBoundingClientRect().bottom < 6)
+    .map((x) => `${r || 'accueil'} : cartes collées après « ${x.textContent.trim().slice(0, 30)} »`); }, route));
+  if (['', 'affaires/devis', 'plus'].includes(route)) await petit.screenshot({ path: `${OUT}/tel-${route.replace('/', '-') || 'aujourdhui'}.png` });
+}
+assert.deepEqual(ecarts, []);
+await petit.goto(`${ADMIN}#/c/${c1}`); await petit.waitForSelector('.actionbar'); await petit.waitForFunction(() => document.body.classList.contains('plein')); assert.ok(await petit.isHidden('.onglets'), "dans l'éditeur, ses boutons prennent la place du menu"); await petit.goBack(); await petit.waitForSelector('.onglets >> visible=true');
+await petit.click('.onglets a:has-text("Plus")'); await petit.click('.item:has-text("Outils")'); await petit.waitForSelector('.tabs'); assert.equal(await petit.innerText('.onglets [aria-current]'), 'Plus');
+step('téléphone : menu du bas, 320 à 430 px sans débordement, boutons de 44 px');
 
 await browser.close(); smtp.close();
 assert.deepEqual(errors, []);

@@ -581,7 +581,7 @@ try {
             out($summary() + [
                 'archived' => $archived, 'archiveError' => $archiveError, 'reminders' => $reminders, 'esignPending' => esign_pending_count(),
                 'veilleNew' => veille_pending_count(), 'pyroAlerts' => pyro_alerts(), 'tarifsAlert' => tarifs_alert(),
-                'mailConfigured' => smtp_config()['configured'], 'lastCron' => meta_get('last_cron'),
+                'autoReminders' => smtp_config()['configured'] && reminder_config()['actif'], 'lastCron' => meta_get('last_cron'),
                 'docAlerts' => docs_alerts(),
                 'leadDelay' => (int)(site_settings()['relanceDemandesH'] ?? 48),
                 'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, l.event_date, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC')->fetchAll(),

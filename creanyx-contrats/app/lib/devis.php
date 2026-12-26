@@ -66,7 +66,7 @@ function devis_admin(array $q, array $questions = []): array {
 }
 /** Tous les devis, ou seulement ceux qui attendent quelque chose (écran « Aujourd'hui »). */
 function devis_list(bool $open = false): array {
-    $where = $open ? "WHERE status IN ('brouillon', 'envoye') OR (status = 'accepte' AND contract_id IS NULL) OR id IN (SELECT quote_id FROM quote_messages WHERE handled = 0)" : '';
+    $where = $open ? "WHERE status IN ('brouillon', 'envoye') OR (status = 'accepte' AND (contract_id IS NULL OR contract_id IN (SELECT id FROM contracts WHERE status = 'brouillon'))) OR id IN (SELECT quote_id FROM quote_messages WHERE handled = 0)" : '';
     $questions = [];
     foreach (db()->query('SELECT quote_id, message, created_at FROM quote_messages WHERE handled = 0 ORDER BY id')->fetchAll() as $m) $questions[$m['quote_id']][] = $m;
     return array_map(fn($q) => devis_admin($q, $questions[$q['id']] ?? []), db()->query("SELECT * FROM quotes $where ORDER BY updated_at DESC")->fetchAll());

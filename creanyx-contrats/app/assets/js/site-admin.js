@@ -406,7 +406,7 @@ async function tabStats(box, days = 30) {
   const max = Math.max(1, ...S.jours.map((d) => +d.n));
   const all = []; for (let t = new Date(S.depuis); t <= new Date(); t.setDate(t.getDate() + 1)) all.push(t.toISOString().slice(0, 10));
   const byDay = Object.fromEntries(S.jours.map((d) => [d.day, +d.n]));
-  box.innerHTML = `<div class="toolbar"><p class="note" style="flex:1;margin:0">Pages vues, sans cookie ni adresse IP (robots exclus). Les demandes de devis et leur origine sont dans Commercial → Demandes reçues.</p>
+  box.innerHTML = `<div class="toolbar"><p class="note" style="flex:1;margin:0">Pages vues, sans cookie ni adresse IP (robots exclus). Les demandes de devis et leur origine sont dans Affaires, étape Contact.</p>
       <select id="days">${[30, 90, 365].map((d) => `<option value="${d}" ${d === days ? 'selected' : ''}>${d} derniers jours</option>`).join('')}</select></div>
     <div class="kpis"><div><b>${S.total}</b><span>pages vues</span></div><div><b>${S.demandes}</b><span>demandes reçues par le site</span></div><div><b>${S.total ? (100 * S.demandes / S.total).toFixed(1).replace('.', ',') : '0'} %</b><span>demandes / pages vues</span></div></div>
     <div class="card"><div class="card-body" style="padding-top:14px"><div class="bars">${all.map((d) => `<span title="${d} : ${byDay[d] || 0}" style="height:${Math.round(100 * (byDay[d] || 0) / max)}%"></span>`).join('')}</div></div></div>

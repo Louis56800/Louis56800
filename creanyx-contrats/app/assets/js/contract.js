@@ -62,6 +62,15 @@ export const ORG_TYPES = {
 export const CHARGE = { creanyx: 'À la charge de CREANYX', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
 export const VHR = { inclus: 'Inclus dans le prix', organisateur: "À la charge de l'Organisateur", na: 'Sans objet' };
 
+/** Où en est un contrat. */
+export const STATUS = {
+  brouillon: 'Brouillon', envoye: 'Envoyé – en attente', a_renvoyer: 'Modifié – à renvoyer',
+  modification_demandee: 'Modification demandée', signe: 'Signé',
+  avenant: 'Signé – avenant en préparation', avenant_envoye: 'Signé – avenant envoyé',
+};
+export const isSigned = (c) => ['signe', 'avenant', 'avenant_envoye'].includes(c.status);
+export const docLabel = (r) => (r.kind === 'avenant' ? `Avenant n°${r.amend_no}` : `Contrat v${r.version}`);
+
 export function newContractData(settings = DEFAULT_SETTINGS) {
   return {
     redactionDate: todayISO(),

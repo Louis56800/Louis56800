@@ -4,34 +4,27 @@ import {
   store, api, registerPasskey, loginWithPasskey, passkeysSupported, deviceName,
 } from './store.js?v=dev';
 import {
-  DEFAULT_SETTINGS, ORG_TYPES, PARTIES, CHARGE, VHR, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
+  DEFAULT_SETTINGS, ORG_TYPES, PARTIES, CHARGE, VHR, STATUS, isSigned, docLabel, newContractData, buildContract, buildAvenant, buildFromSnapshot, diffContract, computeDates, validate,
 } from './contract.js?v=dev';
 import { contractHTML, contractPDF, downloadPDF, fileName, signedFromRequest, toPdfImage } from './render.js?v=dev';
 import {
-  esc, euros, dateCourte, dateLongue, parseISO, debounce, deepClone, canonicalJSON, sha256Hex,
+  esc, euros, addDays, dateCourte, dateFr, dateLongue, parseISO, toISO, debounce, deepClone, canonicalJSON, sha256Hex,
   urlToDataURL, uuid,
 } from './util.js?v=dev';
 import {
-  toast, modal, confirmBox, copyText, opt, field, select, check, section, bindForm, bindDates, bindPreview,
+  toast, modal, confirmBox, copyText, occupe, opt, field, select, check, section, bindForm, bindDates, bindPreview,
 } from './ui.js?v=dev';
 import {
-  viewCommercial, viewDocuments, catalogueTabs, adviceBoxHTML, cronRetard, CRON_ALERTE, offerToPresta, guessSegment,
+  viewCommercial, viewDocuments, catalogueTabs, conseilsDuJour, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
 import { nouveauDevis, viewDevis } from './devis-admin.js?v=dev';
+import { aFaire, bloc, brancheCartes, brancheEnTete, carte, enTete, montant, viewAffaires } from './affaires.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
 import { viewSite } from './site-admin.js?v=dev';
 
 window.__crxStarted = true;
 const app = document.getElementById('app');
 let serverVersion = 'dev';
-const STATUS = {
-  brouillon: 'Brouillon', envoye: 'Envoyé – en attente', a_renvoyer: 'Modifié – à renvoyer',
-  modification_demandee: 'Modification demandée', signe: 'Signé',
-  avenant: 'Signé – avenant en préparation', avenant_envoye: 'Signé – avenant envoyé',
-};
-const SIGNED_STATES = ['signe', 'avenant', 'avenant_envoye'];
-const isSigned = (c) => SIGNED_STATES.includes(c.status);
-const docLabel = (r) => (r.kind === 'avenant' ? `Avenant n°${r.amend_no}` : `Contrat v${r.version}`);
 
 let settings = { ...DEFAULT_SETTINGS };
 const defaultImages = {
@@ -46,8 +39,12 @@ function images() {
 }
 
 function setNav(name) {
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === name));
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    const ici = a.dataset.nav.split(' ').includes(name);
+    a.classList.toggle('active', ici); if (ici) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
 }
+const menus = (visibles) => document.querySelectorAll('.topbar, .onglets').forEach((m) => { m.hidden = !visibles; });
 
 function firstDate(c) { return computeDates(c.data).first; }
 
@@ -101,7 +98,7 @@ async function pastOrgs(saufContrat = '') {
 }
 
 function commercialCtx() {
-  const ctx = { settings, computeDates, createContractFrom, contractData, pastOrgs };
+  const ctx = { settings, computeDates, createContract, createContractFrom, contractData, pastOrgs };
   return Object.assign(ctx, { nouveauDevis: (demande) => nouveauDevis(ctx, demande) });
 }
 
@@ -143,7 +140,7 @@ const lastSignedReq = (reqs) => reqs.filter((r) => r.status === 'signe').sort((a
 
 // ------------------------------------------------------------ routeur
 
-let enCours = Promise.resolve();
+let enCours = Promise.resolve(), dessinee = 0;
 /** Une seule page se dessine à la fois : une page lente, déjà quittée, ne recouvre plus la suivante (8 s d'attente au plus). */
 function route() {
   const { hash } = window.location;
@@ -155,12 +152,14 @@ async function drawPage() {
   const hash = window.location.hash.replace(/^#/, '') || '/';
   const [, view, id, arg] = hash.split('/');
   window.scrollTo(0, 0); document.body.style.overflow = ''; // aperçu resté ouvert au moment d'un retour en arrière
+  dessinee = Date.now();
   try {
-    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'devis') { setNav('commercial'); await viewDevis(id, commercialCtx()); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'site') { setNav('site'); await viewSite(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
+    if (!view) { setNav('accueil'); await viewDashboard(); } else if (view === 'affaires') { setNav('affaires'); await viewAffaires(id, commercialCtx()); } else if (view === 'plus') { setNav('plus'); viewPlus(); } else if (view === 'contrats') { setNav('contrats'); await viewList(); } else if (view === 'archives') { setNav('contrats'); await viewArchives(id); } else if (view === 'c') { setNav('contrats'); await viewEditor(id); } else if (view === 'devis') { setNav('affaires'); await viewDevis(id, commercialCtx()); } else if (view === 'catalogue') { setNav('catalogue'); await catalogueTabs(id, viewCatalogue); } else if (view === 'commercial' && id === 'demandes') { window.location.replace('#/affaires/contact'); } else if (view === 'commercial') { setNav('commercial'); await viewCommercial(id, arg, commercialCtx()); } else if (view === 'documents') { window.location.replace('#/parametres/documents'); } else if (view === 'signatures') { window.location.replace(`#/outils/signatures${id ? `/${id}` : ''}`); } else if (view === 'outils') { setNav('outils'); await viewOutils(id, arg); } else if (view === 'site') { setNav('site'); await viewSite(id, arg); } else if (view === 'parametres') { setNav('parametres'); sectionShell('Réglages', 'parametres', { '': 'Général', documents: 'Documents administratifs' }, id === 'documents' ? 'documents' : ''); await (id === 'documents' ? viewDocuments() : viewSettings()); } else { window.location.hash = '#/'; }
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="alert err">Erreur : ${esc(e.message)}</div><a class="btn" href="#/">Retour</a>`;
   }
+  document.body.classList.toggle('plein', Boolean(app.querySelector('.actionbar'))); // sur téléphone, les boutons de l'éditeur prennent la place du menu
 }
 
 // ------------------------------------------------------------ liste
@@ -270,7 +269,7 @@ async function viewEditor(id) {
   const hasRequests = reqs0.length > 0;
   // Une fois le contrat signé, toute modification passe par un avenant.
   const signedContractReq = reqs0.find((r) => r.status === 'signe' && r.kind !== 'avenant');
-  if (signedContractReq && !SIGNED_STATES.includes(contract.status)) {
+  if (signedContractReq && !isSigned(contract)) {
     contract.status = reqs0.some((r) => r.status === 'en_attente') ? 'avenant_envoye' : 'avenant';
     contract = await store.saveContract(contract);
     contract.data = { ...newContractData(settings), ...contract.data };
@@ -753,7 +752,7 @@ async function viewEditor(id) {
   await renderSigPanel();
 }
 
-// ------------------------------------------------------------ vue d'ensemble
+// ------------------------------------------------------------ aujourd'hui
 
 const DAY = 864e5;
 const daysBetween = (a, b) => Math.round((b - a) / DAY);
@@ -762,9 +761,8 @@ const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 async function viewDashboard() {
-  const dash = api('dashboard');
-  const [D, adviceHTML] = await Promise.all([dash, adviceBoxHTML(dash, computeDates)]);
-  if (D.archived) toast(`${plural(D.archived, 'contrat')} de plus d'un an archivé(s) automatiquement`);
+  const dash = api('dashboard'), ctx = commercialCtx();
+  const [D, avis] = await Promise.all([dash, conseilsDuJour(dash)]);
   const today = startOfToday();
   const real = D.contracts.filter((c) => !c.is_test).map((c) => ({ ...c, cd: computeDates(c.data), montant: Number(c.data.prix?.montant) || 0 }));
   const reqsBy = {}; D.requests.forEach((r) => { (reqsBy[r.contract_id] ||= []).push(r); });
@@ -772,121 +770,81 @@ async function viewDashboard() {
   const byId = Object.fromEntries(D.contracts.map((c) => [c.id, c]));
   const pendingReq = (c) => (reqsBy[c.id] || []).find((r) => r.status === 'en_attente');
   const year = today.getFullYear();
+  const link = (c) => `#/c/${c.id}`;
 
-  // --- indicateurs
+  // --- chiffres
   const signedAt = (c) => (reqsBy[c.id] || []).filter((r) => r.status === 'signe' && r.kind !== 'avenant').map((r) => r.signed_at).sort().shift();
   const signedYear = real.filter((c) => isSigned(c) && signedAt(c) && new Date(signedAt(c)).getFullYear() === year);
   const waiting = real.filter((c) => pendingReq(c) && pendingReq(c).kind !== 'avenant');
   const upcoming = real.filter((c) => c.cd.first && c.cd.last >= today && daysBetween(today, c.cd.first) <= 30);
-  const nextShow = real.filter((c) => c.cd.first && c.cd.first >= today).sort((a, b) => a.cd.first - b.cd.first)[0];
   const signedReqs = D.requests.filter((r) => r.status === 'signe' && realIds.has(r.contract_id));
   const delays = signedReqs.map((r) => (new Date(r.signed_at) - new Date(r.created_at)) / DAY);
   const avgDelay = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : null;
-  const sum = (arr) => arr.reduce((a, c) => a + c.montant, 0);
-
-  // --- alertes
-  const alerts = [];
-  const link = (c) => `#/c/${c.id}`;
-  const who = (c) => `${esc(c.data.org?.nom || 'Sans organisateur')} · ${esc(c.ref || '')}`;
-  if (D.archiveError) alerts.push({ lvl: 'critical', ic: '⛔', t: 'Archivage automatique impossible', d: esc(D.archiveError), href: '#/archives' });
-  real.forEach((c) => {
-    const pr = pendingReq(c);
-    const f = c.cd.first;
-    const dTo = f ? daysBetween(today, f) : null;
-    if (f && dTo >= 0 && dTo <= 14 && !isSigned(c)) alerts.push({ lvl: 'critical', ic: '⛔', t: `Représentation dans ${plural(dTo, 'jour')}, contrat non signé`, d: who(c), href: link(c), k: dTo });
-    if (c.status === 'modification_demandee') alerts.push({ lvl: 'warning', ic: '✏️', t: 'Modification demandée par le client', d: who(c), href: link(c), k: 20 });
-    if (c.status === 'a_renvoyer') alerts.push({ lvl: 'warning', ic: '↻', t: 'Contrat modifié, à renvoyer pour signature', d: who(c), href: link(c), k: 21 });
-    if (c.status === 'avenant' && !pr) alerts.push({ lvl: 'warning', ic: '✎', t: 'Avenant en préparation, pas encore envoyé', d: who(c), href: link(c), k: 21 });
-    const open = D.changes.filter((x) => x.contract_id === c.id && !x.handled).length;
-    if (open && c.status !== 'modification_demandee') alerts.push({ lvl: 'warning', ic: '✏️', t: `${plural(open, 'demande')} de modification non traitée(s)`, d: who(c), href: link(c), k: 20 });
-    if (pr && pr.signers?.length > 1) {
-      const done = pr.signers.filter((x) => x.status === 'signe').length;
-      if (done) alerts.push({ lvl: 'info', ic: '✍︎', t: `${docLabel(pr)} : ${done} signature(s) sur ${pr.signers.length}`, d: who(c), href: link(c), k: 39 });
-    }
-    if (pr) {
-      const exp = daysBetween(today, new Date(pr.expires_at));
-      if (exp <= 7) alerts.push({ lvl: 'warning', ic: '⏳', t: `Lien de signature expirant dans ${plural(Math.max(exp, 0), 'jour')}`, d: who(c), href: link(c), k: 22 });
-      const auto = D.mailConfigured && pr.signers?.some((x) => x.emailed_at && x.status !== 'signe');
-      if (!pr.viewed_at && daysBetween(new Date(pr.created_at), today) >= 3) alerts.push({ lvl: 'info', ic: '✉️', t: `Envoyé il y a ${plural(daysBetween(new Date(pr.created_at), today), 'jour')}, jamais ouvert${auto ? ' (relances automatiques actives)' : ' : relancer ?'}`, d: who(c), href: link(c), k: 40 });
-      else if (pr.viewed_at && daysBetween(new Date(pr.viewed_at), today) >= 5) alerts.push({ lvl: 'info', ic: '👁', t: `Consulté il y a ${plural(daysBetween(new Date(pr.viewed_at), today), 'jour')}, pas encore signé`, d: who(c), href: link(c), k: 41 });
-    }
-    if (c.status === 'brouillon' && f && dTo > 14 && dTo <= 45) alerts.push({ lvl: 'info', ic: '📝', t: `Brouillon : représentation dans ${plural(dTo, 'jour')}`, d: who(c), href: link(c), k: 42 });
-    if (isSigned(c) && c.cd.echeance) {
-      const late = daysBetween(c.cd.echeance, today);
-      if (late > 0 && late <= 30) alerts.push({ lvl: 'info', ic: '€', t: `Échéance de paiement dépassée de ${plural(late, 'jour')} (${euros(c.montant)}) : vérifiez le règlement`, d: who(c), href: link(c), k: 43 });
-    }
-  });
-  (D.leads || []).forEach((l) => {
-    const late = (Date.now() - new Date(l.created_at)) / 36e5 > (D.leadDelay || 48);
-    const src = l.source === 'devis' ? 'Demande de devis (site)' : l.source?.startsWith('contact') ? 'Message du site' : 'Espace programmateur';
-    alerts.push({ lvl: late ? 'critical' : 'warning', ic: '📩', t: `${late ? 'Sans réponse depuis plus de ' + (D.leadDelay || 48) + ' h' : 'Nouvelle demande'} : ${esc(l.org || l.name)}`, d: `${esc(l.offer_title || src)} · ${dateCourte(new Date(l.created_at))}`, href: '#/commercial/demandes', k: late ? 3 : 19 });
-  });
-  if (cronRetard(D.lastCron)) alerts.push({ lvl: 'warning', ic: '⚠', t: 'Tâche automatique arrêtée', d: `${CRON_ALERTE} Réglages → E-mails et relances`, href: '#/parametres', k: 26 });
-  if (D.veilleNew) alerts.push({ lvl: 'warning', ic: '📢', t: `${D.veilleNew} ${D.veilleNew > 1 ? 'nouveaux avis' : 'nouvel avis'} de marché public`, d: 'Outils → Marchés publics', href: '#/outils/marches', k: 24 });
-  (D.pyroAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '🎆', t: esc(a.t), d: esc(a.d), href: `#/outils/pyro/${a.id}`, k: a.lvl === 'critical' ? 2 : 18 }));
-  if (D.tarifsAlert) alerts.push({ lvl: D.tarifsAlert.lvl, ic: '€', t: esc(D.tarifsAlert.t), d: esc(D.tarifsAlert.d), href: '#/outils/tarifs', k: 50 });
-  if (D.esignPending) alerts.push({ lvl: 'info', ic: '✍︎', t: `${plural(D.esignPending, 'envoi')} de documents en attente de signature`, d: 'Outils → Signatures', href: '#/outils/signatures', k: 45 });
-  (D.docAlerts || []).forEach((a) => alerts.push({ lvl: a.lvl, ic: '📄', t: esc(a.t), d: 'Réglages → Documents administratifs', href: '#/parametres/documents', k: a.lvl === 'info' ? 60 : 25 }));
-  const rank = { critical: 0, warning: 1, info: 2, good: 3 };
-  alerts.sort((a, b) => rank[a.lvl] - rank[b.lvl] || (a.k ?? 99) - (b.k ?? 99));
-  if (D.reminders?.sent) alerts.push({ lvl: 'good', ic: '✉️', t: `${plural(D.reminders.sent, 'relance')} envoyée(s) automatiquement`, d: 'Signataires n\'ayant pas encore signé', href: '#/contrats' });
-  if (D.reminders?.failed) alerts.push({ lvl: 'warning', ic: '⚠', t: `${plural(D.reminders.failed, 'relance')} en échec`, d: 'Vérifiez la configuration e-mail', href: '#/parametres', k: 30 });
-  if (D.archived) alerts.push({ lvl: 'good', ic: '🗄', t: `${plural(D.archived, 'contrat')} archivé(s) automatiquement`, d: 'Contrats dont la représentation date de plus d\'un an', href: '#/archives' });
-  const LVL = { critical: 'Urgent', warning: 'À faire', info: 'À suivre', good: 'Info' };
-
-  // --- prochaines dates & échéances
+  const sum = (arr) => montant(arr.reduce((a, c) => a + c.montant, 0)) || '0 €';
   const nextShows = real.filter((c) => c.cd.first && c.cd.last >= today && daysBetween(today, c.cd.first) <= 90).sort((a, b) => a.cd.first - b.cd.first).slice(0, 8);
   const nextPay = real.filter((c) => isSigned(c) && c.cd.echeance && c.cd.echeance >= today && daysBetween(today, c.cd.echeance) <= 60).sort((a, b) => a.cd.echeance - b.cd.echeance);
+  const chiffres = [
+    [montant(D.quotes.filter((q) => q.status === 'envoye').reduce((a, q) => a + q.total, 0)) || '0 €', 'de devis en attente'],
+    [sum(nextPay), 'à encaisser sous 60 jours'],
+    [sum(waiting), `à signer, ${plural(waiting.length, 'contrat')}`],
+    [sum(signedYear), `signés en ${year}, ${plural(signedYear.length, 'contrat')}`],
+    [upcoming.length, `représentation${upcoming.length > 1 ? 's' : ''} sous 30 jours`],
+    [avgDelay === null ? '—' : avgDelay < 1 ? '< 1 jour' : plural(Math.round(avgDelay), 'jour'), 'pour signer un contrat, en moyenne'],
+  ];
 
   // --- activité récente
   const ev = [];
   D.requests.forEach((r) => {
     const c = byId[r.contract_id]; if (!c) return;
-    ev.push({ at: r.created_at, ic: '✉️', t: `${docLabel(r)} envoyé pour signature`, c });
+    ev.push({ at: r.created_at, t: `${docLabel(r)} envoyé pour signature`, c });
     (r.signers || []).forEach((x) => {
-      if (x.viewed_at) ev.push({ at: x.viewed_at, ic: '👁', t: `Consulté par ${x.name || 'le client'}`, c });
-      if (x.signed_at) ev.push({ at: x.signed_at, ic: '✔', t: `${docLabel(r)} signé par ${x.name}`, c });
+      if (x.viewed_at) ev.push({ at: x.viewed_at, t: `Consulté par ${x.name || 'le client'}`, c });
+      if (x.signed_at) ev.push({ at: x.signed_at, t: `${docLabel(r)} signé par ${x.name}`, c });
     });
   });
-  D.changes.forEach((x) => { const c = byId[x.contract_id]; if (c) ev.push({ at: x.created_at, ic: '✏️', t: 'Modification demandée', c }); });
+  D.changes.forEach((x) => { const c = byId[x.contract_id]; if (c) ev.push({ at: x.created_at, t: 'Modification demandée', c }); });
   ev.sort((a, b) => b.at.localeCompare(a.at));
 
-  const testCount = D.contracts.filter((c) => c.is_test).length;
-  app.innerHTML = `
-    <div class="toolbar"><h1 style="margin:0;flex:1">Vue d'ensemble</h1>
-      <button class="btn" id="newTest">🧪 Contrat test</button><button class="btn primary" id="new">+ Nouveau contrat</button></div>
-    <div class="kpis">
-      <div class="kpi"><div class="l">Contrats signés en ${year}</div><div class="v">${euros(sum(signedYear)).replace(',00', '')}</div><div class="s">${plural(signedYear.length, 'contrat')}</div></div>
-      <div class="kpi"><div class="l">En attente de signature</div><div class="v">${waiting.length}</div><div class="s">${euros(sum(waiting))}</div></div>
-      <div class="kpi"><div class="l">Représentations (30 jours)</div><div class="v">${upcoming.length}</div><div class="s">${nextShow ? `Prochaine : ${dateCourte(nextShow.cd.first)}` : 'Aucune de prévue'}</div></div>
-      <div class="kpi"><div class="l">Délai moyen de signature</div><div class="v">${avgDelay === null ? '—' : avgDelay < 1 ? '< 1 j' : `${Math.round(avgDelay)} j`}</div><div class="s">${delays.length ? `sur ${plural(delays.length, 'signature')}` : 'pas encore de signature'}</div></div>
-    </div>
+  const testCount = D.contracts.filter((c) => c.is_test).length, large = window.matchMedia('(min-width: 1000px)').matches; // sur téléphone, les listes restent repliées
+  const rows = (l, vide) => `<div class="rows">${l.join('') || `<div class="r note">${vide}</div>`}</div>`;
+  app.innerHTML = `${enTete()}<h1 id="titre" tabindex="-1"></h1>
     <div class="dash">
+      <div><div id="actions"></div>
+        <div class="duo"><button class="btn" id="newDevis">+ Nouveau devis</button><button class="btn" id="new">+ Nouveau contrat</button></div></div>
       <div>
-        <section class="panel"><h2>À traiter ${alerts.filter((a) => a.lvl !== 'good').length ? `<span class="count">${alerts.filter((a) => a.lvl !== 'good').length}</span>` : ''}</h2>
-          <div class="alerts">${alerts.length ? alerts.map((a) => `<a class="alert-row ${a.lvl}" href="${a.href}"><span class="ic" aria-hidden="true">${a.ic}</span>
-            <span><span class="t">${LVL[a.lvl]} · ${a.t}</span><br><span class="d">${a.d}</span></span></a>`).join('')
-    : '<div class="alert-row good"><span class="ic">✔</span><span><span class="t">Rien à signaler</span><br><span class="d">Tous les contrats sont à jour.</span></span></div>'}</div>
-        </section>
-        <section class="panel" style="margin-top:16px"><div class="chart-head"><h2 style="margin:0">Montants signés par mois de représentation</h2>
-          <span class="note"><button class="btn small" id="yPrev" aria-label="Année précédente">‹</button> <b id="yLbl"></b> <button class="btn small" id="yNext" aria-label="Année suivante">›</button></span></div>
-          <div class="chart" id="chart"></div>
-          <details><summary class="note" style="cursor:pointer;margin-top:6px">Voir le tableau</summary><div id="chartTable"></div></details>
-        </section>
-      </div>
-      <div>
-        ${adviceHTML}
-        <section class="panel"><h2>Prochaines représentations</h2><div class="rows">${nextShows.length ? nextShows.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.first)}</span>
-          <span class="grow">${esc(c.data.org?.nom || '—')}<br><span class="note">${esc(c.data.presta?.titre || '')}</span></span><span class="badge ${c.status}">${STATUS[c.status]}</span></a>`).join('') : '<div class="r note">Aucune représentation dans les 90 prochains jours.</div>'}</div></section>
-        <section class="panel" style="margin-top:16px"><h2>Échéances de paiement à venir</h2><div class="rows">${nextPay.length ? nextPay.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.echeance)}</span>
-          <span class="grow">${esc(c.data.org?.nom || '—')}</span><span class="amt">${euros(c.montant)}</span></a>`).join('') : '<div class="r note">Aucune échéance dans les 60 prochains jours.</div>'}</div></section>
-        <section class="panel" style="margin-top:16px"><h2>Activité récente</h2><div class="rows">${ev.length ? ev.slice(0, 8).map((e) => `<a href="#/c/${e.c.id}"><span class="when">${dateCourte(new Date(e.at))}</span>
-          <span class="grow"><span aria-hidden="true">${e.ic}</span> ${esc(e.t)}<br><span class="note">${esc(e.c.data.org?.nom || '')}${e.c.is_test ? ' · 🧪 test' : ''}</span></span></a>`).join('') : '<div class="r note">Pas encore d\'activité.</div>'}</div></section>
-        <p class="note" style="margin-top:12px">${testCount ? `${plural(testCount, 'contrat')} de test exclu(s) des statistiques. ` : ''}${D.archives.length ? `<a href="#/archives">${plural(D.archives.reduce((a, x) => a + x.count, 0), 'contrat')} archivé(s)</a>.` : ''}</p>
+        <div class="arg">${chiffres.map(([v, t]) => `<span><b>${v}</b>${t}</span>`).join('')}</div>
+        ${bloc('Prochaines représentations', rows(nextShows.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.first)}</span>
+          <span class="grow">${esc(c.data.org?.nom || '—')}<br><span class="note">${esc(c.data.presta?.titre || '')}</span></span><span class="badge ${c.status}">${STATUS[c.status]}</span></a>`), 'Aucune représentation dans les 90 prochains jours.'), large)}
+        ${bloc('Échéances de paiement à venir', rows(nextPay.map((c) => `<a href="${link(c)}"><span class="when">${dateCourte(c.cd.echeance)}</span>
+          <span class="grow">${esc(c.data.org?.nom || '—')}</span><span class="amt">${euros(c.montant)}</span></a>`), 'Aucune échéance dans les 60 prochains jours.'), large)}
+        ${bloc('Montants signés par mois de représentation', `<div class="chart-head"><button class="btn small" id="yPrev" aria-label="Année précédente">‹</button> <b id="yLbl"></b> <button class="btn small" id="yNext" aria-label="Année suivante">›</button></div>
+          <div class="chart" id="chart"></div><details><summary class="note">Voir le tableau</summary><div id="chartTable"></div></details>`, large)}
+        ${bloc('Activité récente', `${rows(ev.slice(0, 8).map((e) => `<a href="${link(e.c)}"><span class="when">${dateCourte(new Date(e.at))}</span>
+          <span class="grow">${esc(e.t)}<br><span class="note">${esc(e.c.data.org?.nom || '')}${e.c.is_test ? ' (test)' : ''}</span></span></a>`), 'Pas encore d\'activité.')}
+          <p class="note">${testCount ? `${plural(testCount, 'contrat')} de test, non compté${testCount > 1 ? 's' : ''} dans les chiffres. ` : ''}${D.archives.length ? `<a href="#/archives">Voir les ${D.archives.reduce((a, x) => a + x.count, 0)} contrats archivés</a>` : ''}</p>`, large)}
       </div>
     </div>`;
-  app.querySelector('#new').addEventListener('click', () => createContract(false));
-  app.querySelector('#newTest').addEventListener('click', () => createContract(true));
+  brancheEnTete(app);
+  app.querySelector('#new').addEventListener('click', (e) => occupe(e.currentTarget, () => createContract(false)));
+  app.querySelector('#newDevis').addEventListener('click', (e) => occupe(e.currentTarget, () => ctx.nouveauDevis()));
+
+  // --- actions du jour ; « Plus tard » les redessine sans relire le serveur
+  const titre = app.querySelector('#titre'), actions = app.querySelector('#actions'), jour = (iso) => dateFr(parseISO(iso), { weekday: 'long', day: 'numeric', month: 'long' });
+  const dessine = () => {
+    const { cartes, plusTard, suivi } = aFaire(D, avis), n = cartes.length, reste = cartes.slice(6);
+    titre.textContent = n ? `${plural(n, 'action')} aujourd'hui` : "Rien d'urgent aujourd'hui";
+    actions.innerHTML = `${cartes.slice(0, 6).map(carte).join('')}${n ? '' : '<p>Tout est à jour. Un moment devant vous ? <a href="#/commercial/contacts">Voir qui contacter</a></p>'}
+      ${reste.length ? bloc(reste.length > 1 ? `Voir les ${reste.length} suivantes` : 'Voir la suivante', reste.map(carte).join('')) : ''}
+      ${suivi.length ? bloc(`À suivre (${suivi.length})`, rows(suivi.map((x) => `<a href="${esc(x.href)}"><span class="grow"><b>${esc(x.t)}</b><br><span class="note">${esc(x.d)}</span></span></a>`)), large) : ''}
+      ${plusTard.length ? bloc(`Remises à plus tard (${plusTard.length})`, plusTard.map((c) => carte({ ...c, d: `Revient ${jour(D.snooze[c.key])}. ${c.d}`, b2: null })).join('')) : ''}`;
+    brancheCartes(actions, D.quotes, ctx, viewDashboard);
+    actions.querySelectorAll('[data-tard]').forEach((b, i) => b.addEventListener('click', () => occupe(b, async () => {
+      const { tard, jours } = b.dataset; await api('snooze', { key: tard, days: +jours });
+      D.snooze[tard] = toISO(addDays(new Date(), +jours)); toast(b.textContent === 'Plus tard' ? `Revient ${jour(D.snooze[tard])}` : 'C\'est noté'); dessine();
+      (actions.querySelectorAll('[data-tard]')[i] || titre).focus(); // le clavier passe à la carte suivante
+    })));
+  };
+  dessine();
 
   let shownYear = year;
   const drawChart = () => {
@@ -901,6 +859,14 @@ async function viewDashboard() {
   app.querySelector('#yPrev').onclick = () => { shownYear -= 1; drawChart(); };
   app.querySelector('#yNext').onclick = () => { shownYear += 1; drawChart(); };
   drawChart();
+}
+
+/** Le reste du menu, sur téléphone. */
+function viewPlus() {
+  app.innerHTML = `<h1>Plus</h1><div class="list">${[
+    ['commercial', 'Commercial', 'Qui contacter cette semaine, messages prêts, calendrier, chances'], ['site', 'Site creanyx.fr', 'Pages, prestations, statistiques'],
+    ['outils', 'Outils', 'Signatures, tarifs minimum, marchés publics, pyrotechnie'], ['parametres', 'Réglages', 'Votre société, e-mails et relances, documents administratifs'],
+  ].map(([k, t, d]) => `<a class="item" href="#/${k}"><span class="t">${t}</span><br><span class="s">${d}</span></a>`).join('')}</div>`;
 }
 
 /** Histogramme une série (montants par mois) : barres fines, coins arrondis côté valeur, infobulle au survol. */
@@ -1245,7 +1211,7 @@ function recoveryCodesHTML(codes) {
 }
 
 function authShell(inner) {
-  document.getElementById('topbar').hidden = true;
+  menus(false);
   app.innerHTML = `<div class="login"><img src="${esc(defaultImages.logo)}" alt="CREANYX">${inner}</div>`;
   return app.querySelector('.login');
 }
@@ -1349,11 +1315,13 @@ async function authenticate() {
 let started = false;
 async function start() {
   await authenticate();
-  document.getElementById('topbar').hidden = false;
+  menus(true);
   settings = await store.getSettings();
   if (!started) {
     started = true;
     window.addEventListener('hashchange', route);
+    // rouvert après plus d'une heure (écran d'accueil du téléphone) : la liste du moment, pas celle de la veille
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - dessinee > 36e5 && /^(#\/?|#\/affaires.*)?$/.test(window.location.hash)) route(); });
     window.addEventListener('crx-auth-lost', async () => {
       if (document.querySelector('.login')) return;
       toast('Session expirée : reconnectez-vous.');

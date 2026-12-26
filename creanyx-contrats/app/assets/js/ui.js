@@ -4,7 +4,7 @@ import { esc, getPath, setPath, parseISO, toISO, addDays } from './util.js?v=dev
 
 export function toast(msg) {
   document.querySelectorAll('.toast').forEach((o) => o.remove());
-  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
 
@@ -13,8 +13,9 @@ export function modal(html, onMount, onClose) {
   back.className = 'modal-back';
   back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   const m = back.firstElementChild;
-  const close = () => { back.remove(); if (from?.isConnected) from.focus(); onClose?.(); };
-  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  const close = () => { window.removeEventListener('hashchange', close); back.remove(); if (from?.isConnected) from.focus(); onClose?.(); };
+  window.addEventListener('hashchange', close); // une fenêtre ne reste pas ouverte par-dessus la page suivante
+  back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('a[href^="#"]')) close(); });
   back.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { close(); return; }
     if (e.key !== 'Tab') return;

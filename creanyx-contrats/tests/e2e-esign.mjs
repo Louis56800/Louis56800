@@ -107,7 +107,7 @@ await page.fill('#pw', PASSWORD); await page.fill('#pw2', PASSWORD);
 await page.click('button:has-text("Continuer")');
 await page.waitForSelector('text=Vos codes de secours');
 await page.click('#next'); await page.click('#go');
-await page.waitForSelector("text=Vue d'ensemble");
+await page.waitForSelector('h1:has-text("aujourd\'hui")');
 await page.goto(`${ADMIN}#/parametres`);
 await page.waitForSelector('#smtpF');
 await page.fill('[data-k="emailNotification"]', 'louis@example.org');

@@ -30,7 +30,7 @@ await page.waitForSelector('text=Installation');
 await page.fill('#code', 'TEST-CODE-1234'); await page.fill('#pw', PW); await page.fill('#pw2', PW);
 await page.click('button:has-text("Continuer")'); await page.waitForSelector('text=Vos codes de secours');
 await page.click('#next'); await page.waitForSelector('#go'); await page.click('#go');
-await page.waitForSelector("text=Vue d'ensemble"); step('installation gestion');
+await page.waitForSelector('h1:has-text("aujourd\'hui")'); step('installation gestion');
 const api = (a, body = {}) => page.evaluate(async ([a, body]) => (await fetch(`../api.php?a=${a}`, { method: 'POST', headers: { 'X-CRX': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(), [a, body]).then((j) => (j.ok ? j.data : { error: j.error || JSON.stringify(j) }));
 // SMTP de test
 await page.goto(`${ADMIN}#/parametres`); await page.waitForSelector('#smtpF');
@@ -132,7 +132,7 @@ console.log('mails:', mails.map((m) => `${m.to} | ${m.subject}`));
 // gestion : demande -> contrat
 await page.goto(ADMIN + '#/'); await page.waitForTimeout(800);
 await page.screenshot({ path: `${OUT}/dashboard.png`, fullPage: true });
-await page.goto(ADMIN + '#/commercial/demandes'); await page.waitForTimeout(1000);
+await page.goto(ADMIN + '#/affaires/contact'); await page.waitForTimeout(1000); await page.locator('.act summary').first().click();
 await page.screenshot({ path: `${OUT}/demandes.png`, fullPage: true });
 const btn = page.locator('button:has-text("Créer le contrat")').first();
 if (await btn.count()) { await btn.click(); await page.waitForSelector('#form', { timeout: 6000 }).catch(() => errs.push('formulaire contrat non ouvert')); await page.waitForTimeout(800);

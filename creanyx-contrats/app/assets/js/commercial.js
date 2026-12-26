@@ -1,9 +1,10 @@
-// Outils commerciaux : qui contacter cette semaine, calendrier de conseils, mailings, espaces programmateurs, demandes reçues,
+// Outils commerciaux : qui contacter cette semaine, calendrier de conseils, mailings, espaces programmateurs, contenu des demandes reçues,
 // prestations importées du site et coffre-fort administratif.
 
 import { api } from './store.js?v=dev';
-import { esc, euros, dateCourte, dateFr, capitalize, parseISO, todayISO, MOIS } from './util.js?v=dev';
-import { toast, modal, confirmBox, copyText, occupe } from './ui.js?v=dev';
+import { esc, euros, dateCourte, dateFr, capitalize, parseISO, toISO, todayISO, MOIS } from './util.js?v=dev';
+import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
+import { computeDates } from './contract.js?v=dev';
 
 const app = () => document.getElementById('app');
 const DAY = 864e5;
@@ -12,7 +13,7 @@ const KIND_ICON = { spectacle: '🎭', pyrotechnie: '🎆', costumes: '🧵', au
 const fmtD = (iso) => (iso ? dateFr(new Date(iso), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
-const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const docUrl = (id) => `../doc.php?d=${encodeURIComponent(id)}`;
 
 let adviceCache = null;
@@ -89,7 +90,7 @@ export function limitDate(action, month) {
 }
 const fmtLong = (d) => dateFr(d, { day: 'numeric', month: 'long', year: 'numeric' });
 const fmtShort = (d) => dateFr(d, { day: 'numeric', month: 'short' });
-function daysLeft(d) { return Math.ceil((d - new Date()) / DAY); }
+function daysLeft(d, now = new Date()) { return Math.ceil((d - now) / DAY); }
 function deadlineLine(a, A, month) {
   const d = limitDate(a, month); if (!d) return '';
   const n = daysLeft(d); const L = a.limite;
@@ -146,9 +147,9 @@ function ownStats(contracts, requests, segments, computeDates) {
 }
 
 /** Clients dont la date anniversaire approche (dans 1 à 6 mois) et qui n'ont pas reprogrammé. */
-function toRecontact(contracts, requests, computeDates) {
+function toRecontact(contracts, requests, computeDates, now = new Date()) {
   const signed = new Set(requests.filter((r) => r.status === 'signe').map((r) => r.contract_id));
-  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const today = new Date(now); today.setHours(12, 0, 0, 0);
   const byOrg = {};
   contracts.filter((c) => !c.is_test && signed.has(c.id) && c.data.org?.nom).forEach((c) => {
     const first = computeDates(c.data).first; if (!first) return;
@@ -198,29 +199,52 @@ export function etapes(A, campagnes, now = new Date()) {
 }
 
 /** Marchés publics encore ouverts, à décider dans les trois semaines. */
-const marchesOuverts = (avis) => avis.filter((a) => a.status !== 'ignore' && a.date_limite).map((a) => ({ ...a, j: daysLeft(new Date(a.date_limite)) }))
+const marchesOuverts = (avis, now) => avis.filter((a) => a.status !== 'ignore' && a.date_limite).map((a) => ({ ...a, j: daysLeft(new Date(a.date_limite), now) }))
   .filter((a) => a.j >= 0 && a.j <= 21).sort((x, y) => x.j - y.j);
 const groupesPrets = (R) => Object.entries(R.groupes).map(([k, g]) => ({ ...g, k, ...(R.n[k]?.pret || { n: 0 }) })).filter((g) => g.n);
 const prete = (n) => `${nb(n)} ${n > 1 ? 'adresses prêtes' : 'adresse prête'}`;
-const jours = (n) => (n <= 0 ? 'aujourd\'hui' : `dans ${n} jour${n > 1 ? 's' : ''}`);
+export const dans = (n) => (n <= 0 ? 'aujourd\'hui' : n === 1 ? 'demain' : `dans ${n} jours`);
+/** Comment joindre quelqu'un : l'appeler, sinon lui écrire, sinon `ouvrir`. */
+export const joindre = ({ telephone, email }, sujet, ouvrir = null) => (telephone ? ['Appeler', `tel:${telephone.replace(/[^\d+]/g, '')}`]
+  : email ? ['Écrire', `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(sujet)}`] : ouvrir);
 
-/** Encadré de la vue d'ensemble. `dash` : promesse des contrats, déjà demandés par la page. */
-export async function adviceBoxHTML(dash, computeDates) {
-  try {
-    const [A, W, D] = await Promise.all([advice(), api('semaine'), dash]);
-    const { cours, suite } = etapes(A, W.campagnes);
-    const L = [
-      ...toRecontact(D.contracts, D.requests, computeDates).map((r) => [`#/c/${r.c.id}`, r.c.data.org.nom, `Client de l'an dernier, date anniversaire le ${fmtShort(r.anniv)}`]),
-      ...marchesOuverts(W.avis).map((a) => ['#/outils/marches', a.objet, `Marché public, réponse ${jours(a.j)}`]),
-      ...cours.map((e) => ['#/commercial/semaine', e.liste, `${nb(e.n)} contacts${e.a.limite?.m ? `, avant le ${fmtShort(e.fin)}` : ''}`]),
-      ...groupesPrets(W.radar).map((g) => [`#/commercial/contacts/${g.k}`, g.titre, prete(g.n)]),
-    ];
-    const s = suite[0];
-    return `<section class="panel" style="margin-bottom:16px"><h2>Qui contacter cette semaine</h2><div class="rows">
-      ${L.slice(0, 6).map(([h, t, d]) => `<a href="${h}"><span class="grow"><b>${esc(t)}</b><br><span class="note">${esc(d)}</span></span></a>`).join('')}
-      ${s ? `<a href="#/commercial/semaine"><span class="grow">Prochain envoi : ${esc(s.liste)}<br><span class="note">${nb(s.n)} contacts, à partir du ${fmtLong(s.du)}</span></span></a>` : ''}
-      </div>${L.length > 6 ? `<p class="note"><a href="#/commercial/semaine">Voir les ${L.length - 6} autres</a></p>` : ''}</section>`;
-  } catch { return ''; }
+/** Ce que les conseils ajoutent à l'écran « Aujourd'hui » : une carte par sorte au plus, puis le prochain envoi pour information. */
+export function conseils(A, W, D, now = new Date()) {
+  const { cours, suite: [s] } = etapes(A, W.campagnes, now), clients = toRecontact(D.contracts, D.requests, computeDates, now);
+  const marches = marchesOuverts(W.avis, now), groupes = groupesPrets(W.radar), semaine = '#/commercial/semaine';
+  const liste = (l, max = 3) => new Intl.ListFormat('fr').format(l.length > max ? [...l.slice(0, max - 1), `${l.length - max + 1} autres`] : l);
+  const out = [];
+  if (clients.length) {
+    const [{ c, first, anniv }] = clients, { org, presta } = c.data, mois = (d) => `${MOIS[d.getMonth()]} ${d.getFullYear()}`, seul = clients.length === 1;
+    out.push({ key: `clients:${clients.at(-1).c.id}`, t: `Proposer l'édition ${anniv.getFullYear()}`,
+      d: seul ? [`${org.nom} a accueilli « ${presta?.titre} » le ${fmtLong(first)}.`, org.telephone].filter(Boolean).join(' ')
+        : `${liste(clients.map((x) => x.c.data.org.nom))} ont accueilli un de vos spectacles ${clients.every((x) => mois(x.first) === mois(first)) ? `en ${mois(first)}` : 'il y a bientôt un an'}.`,
+      b: seul ? joindre(org, `Votre édition ${anniv.getFullYear()}`, ['Voir le contrat', `#/c/${c.id}`]) : ['Voir la liste', semaine] });
+  }
+  if (marches.length) {
+    const [a] = marches;
+    out.push({ key: `marches:${marches.map((x) => x.idweb).sort().at(-1)}`, t: marches.length > 1 ? `${marches.length} marchés publics à décider` : 'Marché public à décider',
+      d: marches.length > 1 ? `Le premier se termine ${dans(a.j)} : ${a.objet}.` : `${a.objet}, ${a.acheteur}. Réponse ${dans(a.j)}.`, b: ['Voir les avis', '#/outils/marches'] });
+  }
+  if (cours.length) {
+    const [e] = cours;
+    out.push({ key: `envois:${toISO(cours.at(-1).du)}`, t: cours.length > 1 ? `${cours.length} messages à envoyer` : `Écrire à ${nb(e.n)} contacts`,
+      d: cours.length > 1 ? `${liste(cours.map((x) => `${x.liste} (${nb(x.n)})`), 5)}. Les textes sont prêts.`
+        : `${e.liste}, ${e.au >= now - DAY / 2 ? `envoi prévu du ${fmtShort(e.du)} au ${fmtShort(e.au)}` : `envoi en retard, encore utile jusqu'au ${fmtShort(e.fin)}`}. Le texte est prêt.`,
+      b: [cours.length > 1 ? 'Voir la liste' : 'Préparer l\'envoi', semaine] });
+  }
+  if (groupes.length) {
+    const n = groupes.reduce((t, g) => t + g.n, 0);
+    out.push({ key: `groupes:${groupes.map((g) => g.k).join('-')}`, t: `Écrire à ${nb(n)} structure${n > 1 ? 's' : ''}`,
+      d: groupes.length > 1 ? `${groupes.map((g) => `${g.titre} (${nb(g.n)})`).join(', ')}.` : `${groupes[0].titre}.`, b: ['Voir la liste', groupes.length > 1 ? semaine : `#/commercial/contacts/${groupes[0].k}`] });
+  }
+  out.forEach((x) => { x.jours = 7; });
+  if (s) out.push({ t: `Prochain envoi : ${s.liste}`, d: `${nb(s.n)} contacts, à partir du ${fmtLong(s.du)}.`, href: semaine });
+  return out;
+}
+/** Les conseils du moment ; aucun si leur lecture échoue, l'écran du jour s'affiche quand même. `dash` : promesse des contrats, déjà demandés par la page. */
+export async function conseilsDuJour(dash) {
+  try { return conseils(...await Promise.all([advice(), api('semaine'), dash])); } catch { return []; }
 }
 
 async function tabSemaine(box, ctx) {
@@ -249,17 +273,17 @@ async function tabSemaine(box, ctx) {
   box.innerHTML = `
     ${cronRetard(W.cron) ? `<div class="alert warn">${CRON_ALERTE} <a href="#/parametres">Ouvrir les réglages</a></div>` : ''}
     <div class="dash"><div>
-      ${clients.length || marches.length ? `<section class="panel" style="margin-bottom:16px"><h2>À traiter en premier</h2><div class="rows">
+      ${clients.length || marches.length ? `<section class="panel"><h2>À traiter en premier</h2><div class="rows">
         ${clients.map((r) => `<a href="#/c/${r.c.id}"><span class="when">${fmtShort(r.anniv)}</span><span class="grow"><b>${esc(r.c.data.org.nom)}</b><br><span class="note">Client de l'an dernier (${esc(r.c.data.presta?.titre || '')}) : appelez-le avant qu'il choisisse un autre spectacle.</span></span></a>`).join('')}
-        ${marches.map((a) => `<a href="#/outils/marches"><span class="when">${jours(a.j)}</span><span class="grow"><b>${esc(a.objet)}</b><br><span class="note">Marché public · ${esc(a.acheteur)}</span></span></a>`).join('')}</div></section>` : ''}
+        ${marches.map((a) => `<a href="#/outils/marches"><span class="when">${dans(a.j)}</span><span class="grow"><b>${esc(a.objet)}</b><br><span class="note">Marché public · ${esc(a.acheteur)}</span></span></a>`).join('')}</div></section>` : ''}
       ${cours.map(carte).join('')}${groupesPrets(W.radar).map(carteGroupe).join('')}
       ${cours.length || groupesPrets(W.radar).length ? '' : '<div class="empty">Aucun envoi prévu cette semaine. Profitez-en pour rappeler les personnes qui ont répondu.</div>'}
     </div><div>
       <section class="panel"><h2>Prochains envois</h2><div class="rows">${suite.slice(0, 4).map(ligne).join('')}</div>
         <details><summary class="note">Voir les ${toutes.length} envois de l'année</summary><div class="rows">${toutes.map(ligne).join('')}</div></details></section>
-      ${attente.length ? `<section class="panel" style="margin-top:16px"><h2>Résultats à noter</h2><div class="rows">${attente.map((c) => `<a href="#/commercial/chances"><span class="when">${fmtShort(parseISO(c.sent_on))}</span>
+      ${attente.length ? `<section class="panel"><h2>Résultats à noter</h2><div class="rows">${attente.map((c) => `<a href="#/commercial/chances"><span class="when">${fmtShort(parseISO(c.sent_on))}</span>
         <span class="grow">${esc(c.note || A.actions.find((a) => a.id === c.action_id)?.titre || '')}<br><span class="note">${nb(c.envoyes)} contacts : combien de réponses, de devis, de contrats ?</span></span></a>`).join('')}</div></section>` : ''}
-      <section class="panel" style="margin-top:16px"><h2>D'où viennent ces conseils</h2>
+      <section class="panel"><h2>D'où viennent ces conseils</h2>
         <p class="note">${cronRetard(W.cron) ? '' : 'Tout se met à jour seul. '}Registre des licences : chaque jour (dernière lecture : ${lu(E.compagnies.ok)}). Fêtes des communes : chaque semaine (${lu(E.fetes.ok)}). Marchés publics : chaque jour (${lu(W.veille)}). Adresses e-mail : chaque heure.</p>
         ${[E.compagnies, E.fetes].filter((x) => x.erreur).map((x) => `<div class="alert warn">${esc(x.erreur)}</div>`).join('')}
         <a class="btn small" href="#/commercial/contacts">Voir toutes les structures suivies</a></section>
@@ -390,12 +414,12 @@ const boiteMessage = (titre, id, objet, corps) => `<div class="mail-box"><h3 cla
 const brancheCopie = (m) => m.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => copyText(m.querySelector(`#${b.dataset.cp}`).value)));
 
 /** La tâche automatique passe chaque heure ; sans elle, rien ne se met à jour. */
-export const cronRetard = (last) => !last || Date.now() - new Date(last) > 3 * 36e5;
+export const cronRetard = (last, now = Date.now()) => !last || now - new Date(last) > 3 * 36e5;
 export const CRON_ALERTE = 'La tâche automatique de l\'hébergement ne tourne pas : marchés publics, registres et adresses ne se mettent plus à jour seuls.';
 
 // ------------------------------------------------------------ page Commercial
 
-const TABS = { semaine: 'Cette semaine', contacts: 'Qui contacter', mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs', demandes: 'Demandes reçues' };
+const TABS = { semaine: 'Cette semaine', contacts: 'Qui contacter', mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs' };
 
 export async function viewCommercial(sub, arg, ctx) {
   const tab = TABS[sub] ? sub : 'semaine';
@@ -409,8 +433,7 @@ export async function viewCommercial(sub, arg, ctx) {
   if (tab === 'calendrier') return tabCalendar(box, ctx);
   if (tab === 'clients') return tabSegments(box);
   if (tab === 'chances') return tabChances(box);
-  if (tab === 'espaces') return tabShowcases(box, ctx);
-  return tabLeads(box, ctx);
+  return tabShowcases(box, ctx);
 }
 
 async function tabMonth(box, openId, ctx) {
@@ -434,7 +457,7 @@ async function tabMonth(box, openId, ctx) {
           <div class="rows">${recontact.length ? recontact.map((r) => `<a href="#/c/${r.c.id}"><span class="when">${dateCourte(r.anniv)}</span>
             <span class="grow">${esc(r.c.data.org.nom)}<br><span class="note">${esc(r.c.data.presta?.titre || '')} · ${dateCourte(r.first)}${r.c.data.org.email ? ` · ${esc(r.c.data.org.email)}` : ''}</span></span></a>`).join('')
     : '<div class="r note">Personne à recontacter dans les 6 prochains mois.</div>'}</div></section>
-        <section class="panel" style="margin-top:16px"><h2>Vos chiffres par type de client</h2>
+        <section class="panel"><h2>Vos chiffres par type de client</h2>
           ${stats.rows.length ? `<table class="plain"><tr><th>Type</th><th class="n">Contrats</th><th class="n">Délai habituel*</th><th class="n">Dernière minute</th></tr>
             ${stats.rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.n}</td><td class="n">${r.med === null ? '—' : `${(Math.round(r.med / 30.4 * 10) / 10).toLocaleString('fr-FR')} mois`}</td><td class="n">${r.last}</td></tr>`).join('')}</table>` : '<p class="note">Pas encore de contrat signé avec un type de client renseigné.</p>'}
           <p class="note">* Délai médian entre la signature et la représentation, <b>hors contrats de dernière minute</b> (signés moins d'un mois avant). Ce chiffre reflète vos habitudes, pas celles du marché : certaines mairies signent tard même quand elles décident tôt. Les conseils ci-contre restent la référence pour prospecter.
@@ -561,7 +584,7 @@ async function tabSegments(box) {
     ${Object.entries(groups).map(([g, list]) => `<h2 class="section">${esc(g)}</h2>${list.map(([k, s]) => {
     const acts = A.actions.filter((a) => a.segments.includes(k));
     const [cl, cc] = CONF[s.conf] || CONF.estimation;
-    return `<details class="card"><summary>${esc(s.label)} <span class="badge ${cc}">${cl}</span> ${chanceBadge(A.chances?.segments?.[k])}</summary><div class="card-body">
+    return `<details class="card advice"><summary>${esc(s.label)} <span class="badge ${cc}">${cl}</span> ${chanceBadge(A.chances?.segments?.[k])}</summary><div class="card-body">
       <dl class="kv"><dt>Qui décide</dt><dd>${esc(s.decideur)}</dd><dt>Budget</dt><dd>${esc(s.budget)}</dd><dt>Délai</dt><dd>${esc(s.delai)}</dd><dt>Temps forts</dt><dd>${esc(s.saison)}</dd>
       <dt>À proposer</dt><dd>${s.prestations.map(esc).join(' · ')} · <i>créations sur mesure</i></dd><dt>Conseil</dt><dd>${esc(s.attention)}</dd>
       ${A.chances?.segments?.[k] ? segMarket(A.chances.segments[k], A) : ''}
@@ -701,7 +724,7 @@ function showcaseDialog(s, offers, done) {
   });
 }
 
-const LEAD_SRC = { espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
+export const LEAD_SRC = { manuel: 'Ajouté par vous', espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
 const STRUCT = { commune: 'Commune ou collectivité', association: 'Association', entreprise: 'Entreprise ou CSE', particulier: 'Particulier', autre: 'Autre' };
 const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)} €`);
 export function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
@@ -753,30 +776,6 @@ function leadPatch(l) {
 export function leadOpts(l, offers) {
   const patch = leadPatch(l);
   return { org: { nom: l.org || '', representant: l.name || '', email: l.email || '', telephone: l.phone || '' }, offer: offers.find((o) => o.id === l.offer_id) || null, lieu: l.place || '', note: patch ? '' : (l.event_date || ''), patch };
-}
-
-async function tabLeads(box, ctx) {
-  const L = await api('leads_list');
-  box.innerHTML = `<p class="note">Demandes reçues par le site (créateur de devis, formulaires) et par vos espaces programmateurs. Vous êtes aussi prévenu par e-mail.</p>
-    ${L.length ? L.map((l) => `<div class="card ${l.handled ? 'muted' : ''}"><div class="card-body" style="padding-top:12px">
-      <div class="row"><b style="flex:1">${esc(l.org || l.name)}${l.offer_title ? ` · ${esc(l.offer_title)}` : ''}</b><span class="badge ${l.source === 'devis' ? 'signe' : 'envoye'}">${esc(LEAD_SRC[l.source] || l.source || 'Espace programmateur')}</span>${l.campaign ? `<span class="badge">campagne ${esc(l.campaign)}</span>` : ''}<span class="note">${fmtDT(l.created_at)}</span></div>
-      ${leadInfos(l)}
-      <div class="row">${String(l.source || '').startsWith('contact') && !l.offer_id ? `<a class="btn small primary" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Votre message à CREANYX')}">Répondre</a>` : `<button class="btn small" data-contract="${esc(l.id)}">Créer le contrat</button>`}
-        <button class="btn small gold" data-devis="${esc(l.id)}">Faire le devis</button>
-        <label class="check"><input type="checkbox" data-done="${esc(l.id)}" ${l.handled ? 'checked' : ''}> Traitée</label>
-        <span class="spacer"></span><button class="btn small danger" data-del="${esc(l.id)}">Supprimer</button></div>
-    </div></div>`).join('') : '<div class="empty">Aucune demande pour l\'instant.</div>'}`;
-  box.querySelectorAll('[data-done]').forEach((c) => c.addEventListener('change', async () => { await api('lead_handled', { id: c.dataset.done, handled: c.checked }); tabLeads(box, ctx); }));
-  box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmBox('Supprimer définitivement cette demande et les coordonnées associées ?', 'Supprimer'))) return;
-    await api('lead_delete', { id: b.dataset.del }); tabLeads(box, ctx);
-  }));
-  box.querySelectorAll('[data-contract]').forEach((b) => b.addEventListener('click', async () => {
-    const l = L.find((x) => x.id === b.dataset.contract);
-    await ctx.createContractFrom(leadOpts(l, (await api('offers_list')).offers));
-    await api('lead_handled', { id: l.id, handled: true });
-  }));
-  box.querySelectorAll('[data-devis]').forEach((b) => b.addEventListener('click', () => occupe(b, () => ctx.nouveauDevis(L.find((x) => x.id === b.dataset.devis)))));
 }
 
 // ------------------------------------------------------------ prestations importées du site

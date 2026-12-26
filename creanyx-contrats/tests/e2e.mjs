@@ -198,7 +198,7 @@ await page.click('#next');
 await page.waitForSelector('#go');
 await page.screenshot({ path: `${OUT}/0-activer-faceid.png` });
 await page.click('#go');
-await page.waitForSelector("text=Vue d'ensemble");
+await page.waitForSelector('h1:has-text("aujourd\'hui")');
 step('Face ID (virtuel) enregistré, accès à l\'application');
 
 // déconnexion puis reconnexion : mot de passe + Face ID
@@ -217,7 +217,7 @@ await page.screenshot({ path: `${OUT}/0-connexion-faceid.png` });
 await page.click('#pk');
 await page.waitForSelector("text=Sécurité de l'accès"); // retour sur la page quittée
 await page.goto(`${ADMIN}#/`);
-await page.waitForSelector("text=Vue d'ensemble");
+await page.waitForSelector('h1:has-text("aujourd\'hui")');
 step('reconnexion mot de passe + Face ID OK, vue d\'ensemble affichée');
 
 // page lente quittée avant d'être affichée : elle ne recouvre pas la page suivante
@@ -524,13 +524,13 @@ await page.click('button:has-text("Se connecter")');
 await page.waitForSelector('text=Sécurité de l\'accès');
 step('connexion par code de secours OK');
 await page.goto(`${ADMIN}#/`);
-await page.waitForSelector('.kpis');
+await page.waitForSelector('.arg');
 await page.screenshot({ path: `${OUT}/7-accueil-mobile.png`, fullPage: true });
 // bureau : connexion avec le même mot de passe + code de secours n°2 (autre appareil)
 await dp.goto(ADMIN); await dp.fill('#pw', PASSWORD); await dp.click('button:has-text("Continuer")');
 await dp.click('#useCode'); await dp.fill('#rc', codes[1]); await dp.click('button:has-text("Se connecter")');
 await dp.waitForSelector("text=Sécurité de l'accès");
-await dp.goto(`${ADMIN}#/`); await dp.waitForSelector('.kpis');
+await dp.goto(`${ADMIN}#/`); await dp.waitForSelector('.arg');
 await dp.click('#yNext'); await dp.locator('#chart rect[data-i="0"]').hover();
 await dp.screenshot({ path: `${OUT}/8-accueil-bureau.png`, fullPage: true });
 step('vue d\'ensemble (mobile + bureau) capturée');
@@ -660,8 +660,7 @@ step('coffre-fort : alertes (manquant, expiré), faux PDF et SVG refusés, assur
 
 // conseils du mois → mailing, relance et espace programmateur
 await dp.goto(`${ADMIN}#/`);
-await dp.waitForSelector('.kpis');
-await dp.waitForSelector('h2:has-text("Qui contacter cette semaine")');
+await dp.waitForSelector('.arg');
 await dp.goto(`${ADMIN}#/commercial/calendrier`);
 await dp.waitForSelector('.month-grid .mact');
 const nCal = await dp.locator('.month-grid .mact').count();
@@ -759,10 +758,10 @@ step('espace programmateur : prix « à partir de » + mention VHR, fiche techni
 await dp.goto(`${ADMIN}#/commercial/espaces`);
 await dp.waitForSelector('text=1 consultation');
 await dp.waitForSelector('text=1 demande');
-await dp.goto(`${ADMIN}#/commercial/demandes`);
-await dp.waitForSelector('[data-contract]');
+await dp.goto(`${ADMIN}#/commercial/demandes`); // ancienne adresse
+await dp.waitForSelector('.act'); if (!dp.url().endsWith('#/affaires/contact')) throw new Error('ancienne adresse des demandes'); await dp.click('.act summary');
 if ((await dp.locator('[data-contract]').count()) !== 1) throw new Error('le robot a créé une demande');
-if (await dp.locator('#tab img').count()) throw new Error('XSS dans la demande');
+if (await dp.locator('.act img').count()) throw new Error('XSS dans la demande');
 await dp.screenshot({ path: `${OUT}/13-demandes.png` });
 await dp.click('[data-contract]');
 await dp.waitForSelector('#form');
@@ -781,8 +780,8 @@ r = await ap.request.get(new URL(fLink, progUrl).toString());
 if (r.status() !== 404) throw new Error('fiche servie après désactivation');
 // alertes du coffre-fort et demandes sur la vue d'ensemble
 await dp.goto(`${ADMIN}#/`);
-await dp.waitForSelector('.kpis');
-if (!(await dp.locator('text=expiré(e) depuis').count())) throw new Error('alerte coffre-fort absente de l\'accueil');
+await dp.waitForSelector('.arg');
+if (!(await dp.locator('.act:has-text("expiré(e) depuis")').count())) throw new Error('alerte coffre-fort absente de l\'accueil');
 await dp.screenshot({ path: `${OUT}/14-accueil-conseils.png`, fullPage: true });
 await anonDoc.close();
 step('demandes : contrat pré-rempli depuis la demande, lien désactivé, alertes sur l\'accueil');

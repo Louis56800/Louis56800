@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3f0eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Contrats">
@@ -21,17 +21,25 @@
 <body>
   <header class="topbar" id="topbar" hidden>
     <a class="brand" href="#/"><img src="../assets/img/icon-192.png" alt=""><span>CREANYX</span></a>
-    <nav class="nav">
-      <a href="#/" data-nav="accueil">Accueil</a>
+    <nav class="nav" aria-label="Menu">
+      <a href="#/" data-nav="accueil">Aujourd'hui</a>
+      <a href="#/affaires" data-nav="affaires">Affaires</a>
       <a href="#/contrats" data-nav="contrats">Contrats</a>
-      <a href="#/commercial" data-nav="commercial">Commercial</a>
       <a href="#/catalogue" data-nav="catalogue">Catalogue</a>
+      <a href="#/commercial" data-nav="commercial">Commercial</a>
       <a href="#/site" data-nav="site">Site</a>
       <a href="#/outils" data-nav="outils">Outils</a>
       <a href="#/parametres" data-nav="parametres">Réglages</a>
     </nav>
   </header>
   <main id="app"><p class="note">Chargement…</p></main>
+  <nav class="onglets" aria-label="Menu" hidden>
+    <a href="#/" data-nav="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>Aujourd'hui</a>
+    <a href="#/affaires" data-nav="affaires"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg>Affaires</a>
+    <a href="#/contrats" data-nav="contrats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>Contrats</a>
+    <a href="#/catalogue" data-nav="catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Catalogue</a>
+    <a href="#/plus" data-nav="plus commercial site outils parametres"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3.5" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>Plus</a>
+  </nav>
   <script src="../assets/js/boot.js?v=dev"></script>
   <script type="module" src="../assets/js/admin.js?v=dev"></script>
 </body>

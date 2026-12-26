@@ -248,8 +248,7 @@ await ecran.goto(ADMIN);
 await ecran.fill('#code', 'TEST-CODE-1234'); await ecran.fill('#pw', PASSWORD); await ecran.fill('#pw2', PASSWORD);
 await ecran.click('button:has-text("Continuer")');
 await ecran.waitForSelector('text=Vos codes de secours'); await ecran.click('#next'); await ecran.click('#go');
-await ecran.waitForSelector('h2:has-text("Qui contacter cette semaine")');
-await ecran.waitForSelector('.alert-row:has-text("Tâche automatique arrêtée")');
+await ecran.waitForSelector('.act:has-text("Tâche automatique arrêtée")', { state: 'attached' });
 const photo = async (nom) => { for (const [t, w] of [['pc', 1280], ['tel', 390]]) {
   await ecran.setViewportSize({ width: w, height: 900 }); await ecran.screenshot({ path: `${OUT}/${nom}-${t}.png`, fullPage: true });
   const large = await ecran.evaluate(() => document.body.scrollWidth); assert.ok(large <= w, `${nom} déborde à ${w} px : ${large}`); // sur body : la page cache ce qui dépasse
