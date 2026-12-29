@@ -91,6 +91,7 @@ export function newContractData(settings = DEFAULT_SETTINGS) {
     // si les autorités interdisent la date : type 'report' (date) ou 'forfait' (pct du prix dû) ; partie + part = ce qui est visé et sa part du prix, vides pour tout
     // 'spectacle' (spectacle, prix) n'est plus proposé depuis le 26/12/2026 : il reste lu pour ne pas changer un contrat déjà fait
     planB: { type: '', date: '', pct: 50, partie: '', part: '' }, // 50 % : choix de Louis du 26/12/2026, modifiable contrat par contrat
+    reportSeul: true, // aucun remplacement promis (Louis, 27/12/2026) ; absent des contrats plus anciens, dont le texte ne change pas
     captation: 'communication',
     clausesParticulieres: '',
     signataires: [], // signataires supplémentaires : { nom, qualite, email, partie: 'organisateur' | 'tiers', organisme, adresse, siret, role }
@@ -387,7 +388,7 @@ export function buildContract(d, s, meta = {}) {
       ],
     },
     { p: `Si, en lieu et place d'une annulation, les parties conviennent par avenant d'un report de la représentation dans un délai de 12 mois, aucune indemnité d'annulation n'est due ; le prix initial est maintenu, sauf frais supplémentaires justifiés.` },
-    { p: `En cas d'empêchement de CREANYX, hors cas de force majeure, CREANYX en informe L'ORGANISATEUR sans délai et s'efforce de proposer une date de report ou une prestation équivalente. À défaut d'accord, le contrat est résilié et aucune somme n'est due par L'ORGANISATEUR.` },
+    { p: `En cas d'empêchement de CREANYX, hors cas de force majeure, CREANYX en informe L'ORGANISATEUR sans délai et s'efforce de proposer une date de report${d.reportSeul ? '' : ' ou une prestation équivalente'}. À défaut d'accord, le contrat est résilié et aucune somme n'est due par L'ORGANISATEUR.` },
   ]);
 
   art('Force majeure', [

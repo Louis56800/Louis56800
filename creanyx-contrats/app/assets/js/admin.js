@@ -263,7 +263,7 @@ async function viewEditor(id) {
   const siteOffers = await api('offers_list').then((r) => r.offers.filter((o) => !o.hidden)).catch(() => []);
   const segments = await api('advice_get').then((r) => r.segments).catch(() => ({}));
   if (!contract) { app.innerHTML = '<div class="alert err">Contrat introuvable.</div><a class="btn" href="#/">Retour</a>'; return; }
-  contract.data = { ...newContractData(settings), ...contract.data };
+  contract.data = { ...newContractData(settings), reportSeul: false, ...contract.data };
   const clients = await pastOrgs(id);
 
   const reqs0 = await store.listRequests(contract.id);
@@ -273,7 +273,7 @@ async function viewEditor(id) {
   if (signedContractReq && !isSigned(contract)) {
     contract.status = reqs0.some((r) => r.status === 'en_attente') ? 'avenant_envoye' : 'avenant';
     contract = await store.saveContract(contract);
-    contract.data = { ...newContractData(settings), ...contract.data };
+    contract.data = { ...newContractData(settings), reportSeul: false, ...contract.data };
   }
   const d = contract.data;
   d.test = Boolean(contract.is_test);

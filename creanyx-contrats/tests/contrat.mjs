@@ -72,6 +72,12 @@ const tests = {
     assert.match(texte, /se substitue au prix de cession/);
     assert.match(texte, /sans indemnité de part ni d'autre/);
   },
+  'empêchement de CREANYX : report seul pour un nouveau contrat, texte inchangé pour un ancien'() {
+    const texte = (d) => plat(JSON.stringify(build(d)));
+    const neuf = contrat({}), ancien = contrat({}); delete ancien.reportSeul;
+    assert.match(texte(neuf), /proposer une date de report\. À défaut/);
+    assert.match(texte(ancien), /proposer une date de report ou une prestation équivalente\. À défaut/);
+  },
   'seul le feu est visé : le reste joue, seule sa part du prix change'() {
     const t = clause(contrat({ ...REPORT, ...FEU })).texte, u = clause(contrat({ ...SPECTACLE, ...FEU })).texte;
     assert.match(t, /interdit le feu d'artifice à la date prévue/);
