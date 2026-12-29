@@ -376,7 +376,7 @@ try {
     require_auth();
     $db = db();
     $decode = fn($row, array $jsonCols) => array_merge($row, array_combine($jsonCols, array_map(fn($c) => json_decode($row[$c] ?? 'null'), $jsonCols)));
-    $decodeContract = fn($r) => array_merge($decode($r, ['data']), ['is_test' => (bool)$r['is_test']]);
+    $decodeContract = fn($r) => array_merge($decode($r, ['data', 'interne']), ['is_test' => (bool)$r['is_test']]);
     $contract = function (string $id) use ($db, $decodeContract) {
         $s = $db->prepare('SELECT * FROM contracts WHERE id = ?'); $s->execute([$id]);
         $r = $s->fetch(); return $r ? $decodeContract($r) : null;
@@ -772,6 +772,8 @@ try {
             meta_set('snooze', json_encode([$key => gmdate('Y-m-d', strtotime(devis_today() . " +$days days"))] + $snoozes())); out(true);
 
         // --- devis
+        case 'interne_save': // coût, contrôle et facture d'une date : jamais dans ce que voit le client
+            try { out(interne_save((string)($in['table'] ?? ''), (string)($in['id'] ?? ''), $in['data'] ?? null)); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
         case 'quotes_list': out(devis_list());
         case 'quote_get': public_base(true); out(devis_get((string)($in['id'] ?? '')));
         case 'quote_save': public_base(true); out(devis_save($in));
@@ -814,7 +816,10 @@ try {
 
         // --- signature de documents PDF
         // --- outils : tarifs minimum, veille des marchés publics, pyrotechnie
-        case 'tarifs_get': out(['grille' => tarifs_grille(), 'coefs' => tarifs_coefs()]);
+        case 'tarifs_get':
+            $s = site_settings();
+            out(['grille' => tarifs_grille(), 'coefs' => tarifs_coefs(),
+                'frais' => ['km' => $s['kmTarif'], 'repas' => $s['repasPrix'], 'nuit' => $s['nuitPrix'], 'repasParJour' => $s['repasParJour'], 'seuilNuitKm' => $s['seuilNuitKm']]]);
         case 'tarifs_coefs_save': out(tarifs_coefs_save($in));
         // --- qui contacter (registres publics) ; les lectures longues rendent la session pour ne pas bloquer les autres onglets
         case 'radar_list': out(radar_list((string)($in['groupe'] ?? ''), (string)($in['vue'] ?? 'pret')));

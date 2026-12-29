@@ -18,6 +18,7 @@ import {
   viewCommercial, viewDocuments, catalogueTabs, conseilsDuJour, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
 import { nouveauDevis, viewDevis } from './devis-admin.js?v=dev';
+import { dossierContrat } from './dossier.js?v=dev';
 import { aFaire, bloc, brancheCartes, brancheEnTete, carte, enTete, montant, viewAffaires } from './affaires.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
 import { viewSite } from './site-admin.js?v=dev';
@@ -298,6 +299,7 @@ async function viewEditor(id) {
           ${hasRequests ? '' : '<br><button class="btn small" id="toReal" style="margin-top:8px">Transformer en vrai contrat</button>'}</div>`
     : (hasRequests ? '' : '<div class="row" style="margin-bottom:10px"><button class="btn small" id="toTest">🧪 Passer en contrat de test</button></div>')}
         <div id="sigPanel"></div>
+        <div id="dossier"></div>
         <form id="form" autocomplete="off">
         ${amending ? `<div class="card avenant-card"><div class="card-body" style="padding-top:14px">
           <h2 class="section" style="margin-top:0">✎ Avenant n°${amendNo} en préparation</h2>
@@ -460,7 +462,9 @@ async function viewEditor(id) {
     box.querySelectorAll('[data-rmsig]').forEach((b) => b.addEventListener('click', () => { d.signataires.splice(+b.dataset.rmsig, 1); renderSignataires(); fillForm(); changed(); }));
   }
 
+  let coutAJour = () => {};
   function updateConditional() {
+    coutAJour();
     app.querySelectorAll('[data-planb]').forEach((el) => { el.hidden = !el.dataset.planb.split(' ').includes(d.planB.type); });
     app.querySelectorAll('[data-tiers]').forEach((el) => { el.hidden = d.signataires[+el.dataset.tiers]?.partie !== 'tiers'; });
     if (amending) {
@@ -749,6 +753,7 @@ async function viewEditor(id) {
   updateConditional();
   renderPreview();
   await renderSigPanel();
+  coutAJour = await dossierContrat(app.querySelector('#dossier'), contract, { signe: isSigned(contract) ? baseReq?.snapshot.data || d : null, prixVente: () => Number(d.prix.montant) || 0 });
 }
 
 // ------------------------------------------------------------ aujourd'hui
@@ -781,7 +786,7 @@ async function viewDashboard() {
   const avgDelay = delays.length ? delays.reduce((a, b) => a + b, 0) / delays.length : null;
   const sum = (arr) => montant(arr.reduce((a, c) => a + c.montant, 0)) || '0 €';
   const nextShows = real.filter((c) => c.cd.first && c.cd.last >= today && daysBetween(today, c.cd.first) <= 90).sort((a, b) => a.cd.first - b.cd.first).slice(0, 8);
-  const nextPay = real.filter((c) => isSigned(c) && c.cd.echeance && c.cd.echeance >= today && daysBetween(today, c.cd.echeance) <= 60).sort((a, b) => a.cd.echeance - b.cd.echeance);
+  const nextPay = real.filter((c) => isSigned(c) && !c.interne?.facture?.payee && c.cd.echeance && c.cd.echeance >= today && daysBetween(today, c.cd.echeance) <= 60).sort((a, b) => a.cd.echeance - b.cd.echeance);
   const chiffres = [
     [montant(D.quotes.filter((q) => q.status === 'envoye').reduce((a, q) => a + q.total, 0)) || '0 €', 'de devis en attente'],
     [sum(nextPay), 'à encaisser sous 60 jours'],
@@ -836,7 +841,7 @@ async function viewDashboard() {
       ${reste.length ? bloc(reste.length > 1 ? `Voir les ${reste.length} suivantes` : 'Voir la suivante', reste.map(carte).join('')) : ''}
       ${suivi.length ? bloc(`À suivre (${suivi.length})`, rows(suivi.map((x) => `<a href="${esc(x.href)}"><span class="grow"><b>${esc(x.t)}</b><br><span class="note">${esc(x.d)}</span></span></a>`)), large) : ''}
       ${plusTard.length ? bloc(`Remises à plus tard (${plusTard.length})`, plusTard.map((c) => carte({ ...c, d: `Revient ${jour(D.snooze[c.key])}. ${c.d}`, b2: null })).join('')) : ''}`;
-    brancheCartes(actions, D.quotes, ctx, viewDashboard);
+    brancheCartes(actions, D.quotes, ctx, viewDashboard, D.contracts);
     actions.querySelectorAll('[data-tard]').forEach((b, i) => b.addEventListener('click', () => occupe(b, async () => {
       const { tard, jours } = b.dataset; await api('snooze', { key: tard, days: +jours });
       D.snooze[tard] = toISO(addDays(new Date(), +jours)); toast(b.textContent === 'Plus tard' ? `Revient ${jour(D.snooze[tard])}` : 'C\'est noté'); dessine();

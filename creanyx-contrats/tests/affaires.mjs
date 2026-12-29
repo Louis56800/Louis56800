@@ -101,6 +101,16 @@ const tests = {
     assert.match(un(aFaire(D({ contracts: [contrat({ status: 'signe' })], changes: [{ contract_id: 'c1', handled: 0 }] }), [], NOW)), /^Modification demandée/);
   },
 
+  'contrat signé : contrôle avant le spectacle, facture à faire, puis paiement'() {
+    const c = (dans, interne = {}) => cartes({ contracts: [contrat({ status: 'signe', interne }, { repr: { dates: [jour(dans)] } })] }), dpae = { controle: { objet: '1', dpae: true }, cout: { personnes: [{ nb: 1, cachets: 1, brut: 150, min: 130 }] } };
+    assert.deepEqual(vue(c(5)), ["Avant le spectacle : Mairie de Testville | 2 400 € | Les Lanternes du Test, 31 décembre 2026. C'est dans 5 jours. Il manque le numéro d'objet, la déclaration d'embauche et le salaire minimum à vérifier."]);
+    assert.equal(c(3)[0].rang, 0); assert.deepEqual([c(20), c(5, dpae)], [[], []]);
+    const f = c(-2)[0]; assert.match(f.t, /^Facture à faire/); assert.deepEqual(f.b2, ['Déjà envoyée', { envoyee: 'c1' }]);
+    assert.deepEqual(c(-2, { facture: { envoyee: jour(-1) } }), []);
+    assert.deepEqual(c(-90), [], 'ancien contrat jamais suivi : rien'); assert.match(c(-90, { facture: { envoyee: jour(-80) } })[0].t, /^Règlement à vérifier/);
+    assert.deepEqual(c(-40, { facture: { payee: jour(-1) } }), []);
+  },
+
   'coffre-fort : une carte pour ce qui expire, une seule pour tout ce qui manque'() {
     const r = aFaire(D({ docAlerts: [{ lvl: 'critical', kind: 'licence', label: 'Licence', days: -3, t: 'Licence expiré(e) depuis 3 jour(s)' }, { lvl: 'info', kind: 'rib', label: 'RIB', days: 45, t: 'RIB : échéance dans 45 jour(s)' },
       { lvl: 'info', kind: 'assurance', label: 'Assurance', days: null, t: 'À ajouter au coffre-fort : Assurance' }, { lvl: 'info', kind: 'vigilance', label: 'Attestation de vigilance', days: null, t: '' }] }), [], NOW);

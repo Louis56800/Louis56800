@@ -199,7 +199,7 @@ app/                        → devient public_html/contrat
   lib/veille.php            veille des marchés publics (BOAMP)
   lib/radar.php             QUI CONTACTER : registres publics, recherche des adresses, messages et fichier pour CyberMailer
   lib/pyro.php              dossiers de tir pyrotechnique : échéancier, alertes
-  lib/devis.php             devis : numéro, total, envoi, relances, accord du client
+  lib/devis.php             devis : numéro, total, envoi, relances, accord du client ; dossier interne d'une date
   assets/js/affaires.js     « Aujourd'hui » et « Affaires en cours »
   assets/js/devis*.js       calcul du devis, saisie, page du client, PDF
   assets/js/outils.js       onglet Outils (tarifs, marchés, pyrotechnie, remplissage du Cerfa)
@@ -214,7 +214,7 @@ app/                        → devient public_html/contrat
   assets/js/contract.js     TEXTE DU CONTRAT (articles) et calculs
 build.sh                    fabrique l'archive à installer
 tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans navigateur, moins d'une seconde)
-tests/affaires.mjs, devis.mjs  actions du jour et calcul des devis (sans navigateur)
+tests/affaires.mjs, devis.mjs, dossier.mjs  actions du jour, devis, coût d'une date et facture (sans navigateur)
 tests/base.mjs              copie horaire de la base (sans navigateur)
 tests/affiche.mjs           couleur des affiches, typographie, mise à jour des fiches (sans navigateur)
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
@@ -260,7 +260,7 @@ ADMIN_SLUG=gestion-test SETUP_CODE=TEST-CODE-1234 OUT=/tmp/crx/dist ./build.sh
 rm -rf /tmp/crx/creanyx-contrats-data && php -S localhost:8765 -t /tmp/crx/dist &
 node tests/e2e.mjs /tmp/crx/out
 # sans serveur ni navigateur : texte du contrat, calcul des devis, actions du jour
-node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs && node tests/base.mjs && node tests/affiche.mjs
+node tests/contrat.mjs && node tests/devis.mjs && node tests/affaires.mjs && node tests/dossier.mjs && node tests/base.mjs && node tests/affiche.mjs
 # module Signatures (base vierge ; PDFLIB = chemin de pdf-lib.esm.js pour fabriquer les PDF de test)
 PDFLIB=…/pdf-lib.esm.js node tests/e2e-esign.mjs /tmp/crx/out
 ```

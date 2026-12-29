@@ -5,6 +5,7 @@ import { esc, addDays, dateFr, dateLongue, debounce, parseISO, toISO, todayISO }
 import { toast, modal, confirmBox, copyText, occupe, field, select, section, bindForm, bindDates, bindPreview } from './ui.js?v=dev';
 import { ORG_TYPES, CHARGE, VHR } from './contract.js?v=dev';
 import { devisHTML, telechargeDevis, montantLigne, totalDevis, prix, jourParis } from './devis.js?v=dev';
+import { feuilleCout } from './dossier.js?v=dev';
 import { offerToPresta, leadPayload, leadInfos, leadOpts } from './commercial.js?v=dev';
 
 const LOGO = new URL('../img/logo.png', import.meta.url).toString();
@@ -103,15 +104,18 @@ export async function viewDevis(id, ctx) {
     <div class="editor-head"><a class="btn small" href="#/affaires/devis">‹ Affaires</a><h1>Devis ${esc(q.number)}${q.version > 1 ? `, version ${q.version}` : ''}</h1>
       <span class="badge ${couleur}">${etat}</span><span class="spacer"></span><span class="savestate" id="saveState" role="status"></span></div>
     <div class="editor">
-      <div>${saisie ? demande : ''}<div id="corps"></div>${saisie ? '' : demande}</div>
+      <div>${saisie ? demande : ''}<div id="corps"></div><div id="dossier"></div>${saisie ? '' : demande}</div>
       <div class="preview-pane" id="previewPane" tabindex="0" role="region" aria-label="Aperçu du devis"><button class="btn preview-close only-mobile" id="closePreview">✕ Fermer</button><div id="preview"></div></div>
     </div>
     <div class="actionbar"><button class="btn only-mobile" id="openPreview">Aperçu</button><button class="btn" id="pdf">PDF</button>${saisie ? '<button class="btn gold" id="send">Envoyer le devis</button>' : ''}</div>`;
-  const page = app.querySelector('#preview'), apercu = () => { page.innerHTML = devisHTML(vue(), logo); };
+  const page = app.querySelector('#preview'), apercu = () => { page.innerHTML = devisHTML(vue(), logo); coutAJour(); };
+  let coutAJour = () => {};
   bindPreview(app, apercu);
   app.querySelector('#pdf').addEventListener('click', (e) => occupe(e.currentTarget, () => telechargeDevis(vue(), logo)));
   await (saisie ? editeur : suivi)(app.querySelector('#corps'), q, ctx, apercu);
   apercu();
+  const distance = q.lead && leadPayload(q.lead).estimation?.lignes.map((x) => x.distance || 0);
+  coutAJour = await feuilleCout(app.querySelector('#dossier'), { table: 'quotes', id: q.id, interne: q.interne, data: q.data, prix: () => totalDevis(q.data.lignes), distance: distance?.length ? Math.max(...distance) || null : null });
 }
 
 async function editeur(corps, q, ctx, apercu) {

@@ -571,3 +571,15 @@ table.sim td:last-child, table.sim th:last-child { text-align: right; white-spac
   .tabs a, .seg span { display: inline-flex; align-items: center; }
   summary { padding-block: 13px; }
 }
+
+/* ------------------------------------------------------------ dossier d'une date : coût, contrôle, facture */
+.trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.etat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 13px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.etat:last-child { border-bottom: 0; }
+.etat > b { white-space: nowrap; }
+.etat.ok > b { color: #1f5a37; }
+.etat.non > b { color: #7d1a14; }
+.etat > :is(.note, label) { grid-column: 1 / -1; margin: 0; }
+.etat > .note:empty { display: none; }
+.copie { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
+.copie .btn { min-height: 44px; }

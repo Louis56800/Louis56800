@@ -61,7 +61,7 @@ function devis_next_reminder(array $q): ?int {
 function devis_admin(array $q, array $questions = []): array {
     $next = devis_next_reminder($q);
     unset($q['token'], $q['signer_ua']);
-    return ['data' => json_decode($q['data'], true), 'status' => devis_status($q), 'total' => (float)$q['total'], 'questions' => $questions,
+    return ['data' => json_decode($q['data'], true), 'interne' => (object)json_decode($q['interne'], true), 'status' => devis_status($q), 'total' => (float)$q['total'], 'questions' => $questions,
         'next_reminder' => $next ? gmdate('Y-m-d\TH:i:s\Z', $next) : null] + $q;
 }
 /** Tous les devis, ou seulement ceux qui attendent quelque chose (écran « Aujourd'hui »). */
@@ -194,6 +194,19 @@ function devis_contract(string $id, string $contractId): void {
     $s = db()->prepare("UPDATE quotes SET contract_id = (SELECT id FROM contracts WHERE id = ?), updated_at = ? WHERE id = ? AND status = 'accepte'");
     $s->execute([$contractId, now(), $id]);
     if (!$s->rowCount()) throw new RuntimeException('Seul un devis accepté donne un contrat.');
+    $q = devis_row($id); // le coût déjà calculé suit la vente ; les lignes de prix serviront à la facture
+    interne_save('contracts', $contractId, json_decode($q['interne'], true) + ['lignes' => json_decode($q['data'], true)['lignes']]);
+}
+
+/** Dossier interne d'un devis ou d'un contrat : chaque partie envoyée remplace l'ancienne, les autres restent. */
+function interne_save(string $table, string $id, $data): bool {
+    if (!in_array($table, ['quotes', 'contracts'], true) || !is_array($data) || array_diff(array_keys($data), ['cout', 'controle', 'facture', 'lignes']) || array_filter($data, fn($x) => !is_array($x)))
+        throw new RuntimeException('Dossier invalide.');
+    $s = db()->prepare("SELECT interne FROM $table WHERE id = ?"); $s->execute([$id]);
+    $old = $s->fetchColumn(); if ($old === false) throw new RuntimeException('Dossier introuvable.');
+    $json = json_encode((object)($data + json_decode($old, true)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (strlen($json) > 60_000) throw new RuntimeException('Dossier trop long.');
+    return db()->prepare("UPDATE $table SET interne = ? WHERE id = ?")->execute([$json, $id]);
 }
 
 function devis_delete(string $id): void {

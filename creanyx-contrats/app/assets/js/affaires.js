@@ -4,6 +4,7 @@ import { api } from './store.js?v=dev';
 import { esc, capitalize, dateFr, dateLongue, parseISO, todayISO } from './util.js?v=dev';
 import { toast, modal, confirmBox, occupe } from './ui.js?v=dev';
 import { STATUS, computeDates, docLabel, isSigned } from './contract.js?v=dev';
+import { aRegler } from './dossier.js?v=dev';
 import { prix } from './devis.js?v=dev';
 import { LEAD_SRC, leadInfos, leadOpts, leadPayload, joindre, dans, norm, cronRetard, CRON_ALERTE } from './commercial.js?v=dev';
 import { STATUTS, etatDevis, contratDepuisDevis } from './devis-admin.js?v=dev';
@@ -35,11 +36,13 @@ export const carte = ({ t, m, d, b, b2, plus = '' }) => `<article class="act"><d
 export const bloc = (titre, corps, ouvert = false) => `<details class="card" ${ouvert ? 'open' : ''}><summary>${titre}</summary><div class="card-body">${corps}</div></details>`;
 
 /** Boutons des cartes qui agissent, communs à « Aujourd'hui » et « Affaires en cours ». `refait` redessine la page. */
-export function brancheCartes(box, quotes, ctx, refait) {
+export function brancheCartes(box, quotes, ctx, refait, contrats = []) {
   const agit = (nom, fn) => box.querySelectorAll(`[data-${nom}]`).forEach((b) => b.addEventListener('click', () => occupe(b, () => fn(b.dataset[nom]))));
   agit('devis', async (id) => ctx.nouveauDevis((await api('leads_list')).find((l) => l.id === id)));
   agit('accepte', (id) => contratDepuisDevis(quotes.find((q) => q.id === id), ctx));
   agit('repondu', async (id) => { await api('quote_mark', { id, what: 'repondu' }); toast('Relances arrêtées'); await refait(); });
+  const facture = (quoi) => async (id) => { await api('interne_save', { table: 'contracts', id, data: { facture: { ...contrats.find((c) => c.id === id).interne?.facture, [quoi]: todayISO() } } }); toast("C'est noté"); await refait(); };
+  agit('envoyee', facture('envoyee')); agit('payee', facture('payee'));
 }
 
 // ------------------------------------------------------------ ce qu'il y a à faire aujourd'hui
@@ -50,15 +53,16 @@ export function brancheCartes(box, quotes, ctx, refait) {
  */
 export function aFaire(D, avis = [], now = new Date()) {
   const cartes = [], suivi = [], depuis = (iso) => ecart(iso, now);
-  const add = (rang, key, t, d, b, { m, jours = 1, autre = 'Plus tard' } = {}) => cartes.push({ rang, key, t, m, d, b, b2: [autre, { tard: key, jours }] });
+  const add = (rang, key, t, d, b, { m, jours = 1, autre = 'Plus tard' } = {}) => cartes.push({ rang, key, t, m, d, b, b2: Array.isArray(autre) ? autre : [autre, { tard: key, jours }] });
 
   D.contracts.filter((c) => !c.is_test).forEach((c) => {
-    const { org = {}, presta = {} } = c.data, { first, echeance } = computeDates(c.data), nom = org.nom || 'sans organisateur', m = montant(+c.data.prix?.montant), signe = isSigned(c);
+    const { org = {}, presta = {} } = c.data, { first, last, echeance } = computeDates(c.data), nom = org.nom || 'sans organisateur', m = montant(+c.data.prix?.montant), signe = isSigned(c), fact = c.interne?.facture || {};
     const reste = first && ecart(now, first), retard = signe && echeance ? ecart(echeance, now) : 0, pr = D.requests.find((r) => r.contract_id === c.id && r.status === 'en_attente');
     const lien = `#/c/${c.id}`, une = (rang, quoiFaire, t, d, b = ['Ouvrir le contrat', lien], x = {}) => add(rang, `c:${c.id}:${quoiFaire}`, t, quoi(presta.titre, first) + d, b, { m, ...x });
     const n = pr ? depuis(pr.created_at) : 0, faits = pr?.signers?.filter((x) => x.status === 'signe').length || 0, auto = D.autoReminders && pr?.signers?.some((x) => x.emailed_at && x.status !== 'signe');
     const envoye = pr && `${pr.kind === 'avenant' ? docLabel(pr) : 'Contrat'} envoyé ${ilYA(n)}, ${faits ? `${pluriel(faits, 'signature')} sur ${pr.signers.length}` : pr.viewed_at ? `ouvert le ${dateFr(new Date(pr.viewed_at), { day: 'numeric', month: 'long' })}, pas encore signé` : 'pas encore ouvert'}.`;
     if (!signe && first && reste >= 0 && reste <= 14) une(0, 'date', `Contrat à faire signer : ${nom}`, `Représentation ${dans(reste)}, contrat non signé.`);
+    else if (signe && first && reste >= 0 && reste <= 14 && aRegler(c, now).length) une(reste <= 3 ? 0 : 2, 'controle', `Avant le spectacle : ${nom}`, `C'est ${dans(reste)}. Il manque ${new Intl.ListFormat('fr').format(aRegler(c, now).map((x) => x.court))}.`, ['Compléter', lien]);
     else if (c.status === 'modification_demandee' || D.changes.some((x) => x.contract_id === c.id && !x.handled)) une(4, 'modif', `Modification demandée : ${nom}`, 'Votre client a écrit ce qu\'il veut changer.', ['Voir la demande', lien]);
     else if (c.status === 'a_renvoyer') une(4, 'renvoi', `Contrat à renvoyer : ${nom}`, "Vous l'avez modifié : il faut le renvoyer pour signature.");
     else if (c.status === 'avenant' && !pr) une(4, 'avenant', `Avenant à envoyer : ${nom}`, 'Il est en préparation, pas encore envoyé.');
@@ -67,7 +71,8 @@ export function aFaire(D, avis = [], now = new Date()) {
     else if (n >= 3 || faits) suivi.push({ t: nom, d: `${envoye}${auto ? ' Les relances partent toutes seules.' : ''}`, href: lien });
     else if (c.status === 'brouillon' && D.quotes.some((q) => q.contract_id === c.id)) une(2, 'envoi', `Contrat à envoyer : ${nom}`, 'Votre client a accepté le devis : il attend le contrat.');
     else if (c.status === 'brouillon' && reste > 14 && reste <= 45) une(5, 'brouillon', `Contrat à envoyer : ${nom}`, `Représentation ${dans(reste)}, contrat encore en brouillon.`, undefined, { jours: 3 });
-    else if (retard > 0 && retard <= 30) une(4, 'paiement', `Règlement à vérifier : ${nom}`, `Il devait arriver avant le ${jourDe(echeance)}.`, undefined, { jours: 60, autre: "C'est réglé" });
+    else if (retard > 0 && !fact.payee && (retard <= 30 || fact.envoyee)) une(4, 'paiement', `Règlement à vérifier : ${nom}`, `Il devait arriver avant le ${jourDe(echeance)}.`, undefined, { autre: ["C'est réglé", { payee: c.id }] });
+    else if (signe && last && !fact.envoyee && !fact.payee && ecart(last, now) > 0 && retard <= 0) une(4, 'facture', `Facture à faire : ${nom}`, `Le spectacle a eu lieu ${ilYA(ecart(last, now))}.`, ['Préparer la facture', lien], { autre: ['Déjà envoyée', { envoyee: c.id }] });
   });
 
   // les plus anciennes d'abord

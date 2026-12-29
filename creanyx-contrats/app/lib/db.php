@@ -264,6 +264,12 @@ SQL);
         site_typos_v11($db);
         $db->exec('PRAGMA user_version = 16');
     }
+    if ($v < 17) {
+        // Coût d'une date, contrôle avant spectacle, facture : à part de « data », qui part chez le client.
+        foreach (['contracts', 'quotes'] as $t)
+            if (!in_array('interne', $db->query("PRAGMA table_info($t)")->fetchAll(PDO::FETCH_COLUMN, 1), true)) $db->exec("ALTER TABLE $t ADD COLUMN interne TEXT NOT NULL DEFAULT '{}'");
+        $db->exec('PRAGMA user_version = 17');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
