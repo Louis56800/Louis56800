@@ -3,7 +3,7 @@
 
 import { api } from './store.js?v=dev';
 import { esc, debounce, dateFr } from './util.js?v=dev';
-import { toast, modal, confirmBox } from './ui.js?v=dev';
+import { toast, modal, confirmBox, occupe } from './ui.js?v=dev';
 import { sectionShell } from './outils.js?v=dev';
 
 const TABS = { '': 'Pages', prestations: 'Prestations', statistiques: 'Statistiques', reglages: 'Réglages du site' };
@@ -252,12 +252,51 @@ async function shrink(file, max = 2000) {
 // ------------------------------------------------------------ prestations
 
 const KINDS = { spectacle: 'Spectacle', pyrotechnie: 'Feux d\'artifice', costumes: 'Costumes', materiel: 'Matériel technique', autre: 'Autre' };
+const prixDe = (o) => Number(o.extra.prix1 || o.extra.prixDes) || 0;
+const eur = (v) => (v ? `${v.toLocaleString('fr-FR')} €` : 'aucun');
+
+/** Une ligne par spectacle, « Nom ; prix ». Une ligne mal comprise porte une erreur : rien n'est deviné. */
+export function lirePrix(texte, offres) {
+  const vus = new Set();
+  return texte.split('\n').map((l) => l.trim()).filter(Boolean).map((ligne) => {
+    const m = /^(.+?)\s*[;:\t]\s*(\d[\d\s]*(?:[.,]\d{1,2})?)\s*€?$/.exec(ligne);
+    if (!m) return { ligne, erreur: 'écrivez « Nom ; prix »' };
+    const o = offres.find((x) => x.kind === 'spectacle' && slugify(x.title) === slugify(m[1])), prix = Number(m[2].replace(/\s/g, '').replace(',', '.'));
+    if (!o) return { ligne, erreur: 'spectacle introuvable' };
+    if (!prix) return { ligne, erreur: 'prix à zéro' };
+    if (vus.has(o.id)) return { ligne, erreur: 'spectacle écrit deux fois' };
+    vus.add(o.id);
+    return { ligne, o, avant: prixDe(o), prix };
+  });
+}
+
+function changerPrix(offres) {
+  modal(`<h3>Changer plusieurs prix</h3><p class="note">Un spectacle par ligne : <b>Nom ; prix de la 1re représentation</b>. Rien ne change avant « Enregistrer ». Les devis déjà faits gardent leur prix.</p>
+    <label class="f full"><span>Votre liste</span><textarea id="pxT" rows="9" placeholder="Les Kobolds ; 1000"></textarea></label><div id="pxV" aria-live="polite"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" data-close>Annuler</button><button class="btn primary" id="pxOk" disabled>Enregistrer</button></div>`, (m, close) => {
+    const ok = m.querySelector('#pxOk'); let change = [];
+    m.querySelector('#pxT').oninput = (e) => {
+      const l = lirePrix(e.target.value, offres);
+      change = l.filter((x) => x.o && x.prix !== x.avant);
+      m.querySelector('#pxV').innerHTML = l.length ? `<ul>${l.map((x) => `<li>${x.erreur ? `<b>À corriger</b> : « ${esc(x.ligne)} », ${x.erreur}` : `${esc(x.o.title)} : ${x.prix === x.avant ? `${eur(x.prix)}, inchangé` : `${eur(x.avant)}, puis <b>${eur(x.prix)}</b>`}`}</li>`).join('')}</ul>` : '';
+      ok.disabled = !change.length || l.some((x) => x.erreur);
+    };
+    ok.onclick = () => occupe(ok, async () => {
+      try {
+        // un prix du jour supplémentaire recopié du prix d'avant suit le nouveau prix
+        for (const { o, avant, prix } of change) await api('site_offer_save', { id: o.id, fields: { prix1: prix, ...(avant && Number(o.extra.prixJourSupp) === avant ? { prixJourSupp: prix } : {}) } });
+        toast(`${change.length} prix enregistré(s)`); close();
+      } finally { OV = null; viewSite('prestations'); }
+    });
+  });
+}
+
 function tabOffers(box) {
   const list = OV.offers;
   const ready = list.filter((o) => o.visible && o.kind === 'spectacle' && !o.todo.includes('prix'));
   box.innerHTML = `<div class="alert info">Ce que vous saisissez ici sert à la fois à la fiche du site, au créateur de devis et aux contrats. Les prix ne sont jamais affichés : ils servent seulement à calculer la fourchette.
       <br><b>${ready.length}</b> spectacle(s) sur ${list.filter((o) => o.kind === 'spectacle').length} ont un prix : les autres affichent « Prix sur mesure » dans le devis.</div>
-    <div class="toolbar"><input type="search" id="q" placeholder="Rechercher une prestation"><button class="btn small" type="button" id="newGear">+ Matériel à louer</button><select id="fk"><option value="">Toutes</option><option value="todo">À compléter</option><option value="masque">Masquées</option></select></div>
+    <div class="toolbar"><input type="search" id="q" placeholder="Rechercher une prestation"><button class="btn small" type="button" id="prixListe">Changer plusieurs prix</button><button class="btn small" type="button" id="newGear">+ Matériel à louer</button><select id="fk"><option value="">Toutes</option><option value="todo">À compléter</option><option value="masque">Masquées</option></select></div>
     <div class="list" id="ol"></div>`;
   const render = () => {
     const q = box.querySelector('#q').value.toLowerCase(), fk = box.querySelector('#fk').value;
@@ -268,6 +307,7 @@ function tabOffers(box) {
         <div class="meta">${o.todo.length ? `<span class="note">À compléter : ${esc(o.todo.join(', '))}</span>` : '<span class="note ok-t">✓ Fiche complète</span>'}</div></div></a>`).join('') || '<div class="empty">Aucune prestation.</div>';
   };
   box.querySelector('#q').oninput = render; box.querySelector('#fk').onchange = render; render();
+  box.querySelector('#prixListe').onclick = () => changerPrix(list);
   box.querySelector('#newGear').onclick = async () => {
     const title = prompt('Nom de l\'article (ex. « Projecteur LED PAR 18 × 10 W »)');
     if (!title?.trim()) return;

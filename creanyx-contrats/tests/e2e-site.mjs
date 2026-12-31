@@ -72,9 +72,24 @@ await page.goto(ADMIN + '#/site/prestation/' + offer.id); await page.waitForTime
 await page.screenshot({ path: `${OUT}/site-presta-edit.png`, fullPage: true });
 const sv = await api('site_offer_save', { id: offer.id, fields: { prix1: 1200, personnes: 3, vehicules: 1, villeDepart: 'Ploërmel', jauge: 'Tout public' } });
 if (sv.error) errs.push('offer save ' + sv.error); else step('prestation enregistrée (prix test 1200 €)');
+// plusieurs prix d'un coup : une ligne fausse bloque tout, puis l'ancien et le nouveau prix sont montrés avant d'enregistrer
+{
+  await api('site_offer_save', { id: offer.id, fields: { prixJourSupp: 1200 } });
+  await page.goto(ADMIN + '#/site/prestations'); await page.reload(); await page.click('#prixListe');
+  await page.fill('#pxT', `${offer.title} ; 1 450 €\nSpectacle inconnu ; 900\n${offer.title} : 12\nsans prix`);
+  if (await page.locator('#pxV li:has-text("À corriger")').count() !== 3 || !(await page.isDisabled('#pxOk'))) errs.push('liste de prix : une ligne fausse ne bloque pas');
+  await page.fill('#pxT', `${offer.title.toUpperCase()} ; 1 450 €`);
+  if (!/1.200 €, puis 1.450 €/.test(await page.textContent('#pxV'))) errs.push('liste de prix : ancien et nouveau prix absents');
+  await page.screenshot({ path: `${OUT}/site-prix.png` });
+  await page.click('#pxOk'); await page.waitForSelector('.modal-back', { state: 'detached' });
+  const x = (await api('site_overview')).offers.find((o) => o.id === offer.id).extra;
+  if (x.prix1 !== 1450 || x.prixJourSupp !== 1450) errs.push('liste de prix mal enregistrée : ' + x.prix1 + ' / ' + x.prixJourSupp); else step('plusieurs prix changés d\'un coup');
+  await api('site_offer_save', { id: offer.id, fields: { prix1: 1200, prixJourSupp: '' } });
+}
 // cadrage par image : enregistré pour une image de la fiche, ignoré pour une image étrangère, appliqué en object-position
 if (offer.images_site?.length) {
   const src0 = offer.images_site[0];
+  await page.goto(ADMIN + '#/site/prestation/' + offer.id); await page.waitForSelector('[data-cadp]');
   await page.locator(`[data-cad="${src0}"] [data-cadp]`).first().selectOption('85').catch(() => errs.push('cadrage : réglage absent de la fiche'));
   const cs = await api('site_offer_save', { id: offer.id, fields: { cadrage: { [src0]: [50, 10], '/media/0000000000000000.jpg': [0, 0] } } });
   if (cs.error || JSON.stringify(cs.extra.cadrage) !== JSON.stringify({ [src0]: [50, 10] })) errs.push('cadrage mal enregistré : ' + JSON.stringify(cs.extra?.cadrage || cs.error));
