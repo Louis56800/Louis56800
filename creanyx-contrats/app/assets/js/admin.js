@@ -17,8 +17,9 @@ import {
 import {
   viewCommercial, viewDocuments, catalogueTabs, conseilsDuJour, offerToPresta, guessSegment,
 } from './commercial.js?v=dev';
-import { nouveauDevis, viewDevis } from './devis-admin.js?v=dev';
+import { devisSuivant, nouveauDevis, viewDevis } from './devis-admin.js?v=dev';
 import { dossierContrat } from './dossier.js?v=dev';
+import { suiteContrat } from './suite.js?v=dev';
 import { aFaire, bloc, brancheCartes, brancheEnTete, carte, enTete, montant, viewAffaires } from './affaires.js?v=dev';
 import { viewOutils, sectionShell } from './outils.js?v=dev';
 import { viewSite } from './site-admin.js?v=dev';
@@ -299,7 +300,7 @@ async function viewEditor(id) {
           ${hasRequests ? '' : '<br><button class="btn small" id="toReal" style="margin-top:8px">Transformer en vrai contrat</button>'}</div>`
     : (hasRequests ? '' : '<div class="row" style="margin-bottom:10px"><button class="btn small" id="toTest">🧪 Passer en contrat de test</button></div>')}
         <div id="sigPanel"></div>
-        <div id="dossier"></div>
+        <div id="dossier"></div><div id="suite"></div>
         <form id="form" autocomplete="off">
         ${amending ? `<div class="card avenant-card"><div class="card-body" style="padding-top:14px">
           <h2 class="section" style="margin-top:0">✎ Avenant n°${amendNo} en préparation</h2>
@@ -754,6 +755,7 @@ async function viewEditor(id) {
   renderPreview();
   await renderSigPanel();
   coutAJour = await dossierContrat(app.querySelector('#dossier'), contract, { signe: isSigned(contract) ? baseReq?.snapshot.data || d : null, prixVente: () => Number(d.prix.montant) || 0 });
+  await suiteContrat(app.querySelector('#suite'), contract, { versDevis: (dates) => devisSuivant(contract, dates) });
 }
 
 // ------------------------------------------------------------ aujourd'hui

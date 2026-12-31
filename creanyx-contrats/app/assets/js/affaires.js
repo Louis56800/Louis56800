@@ -41,6 +41,7 @@ export function brancheCartes(box, quotes, ctx, refait, contrats = []) {
   agit('devis', async (id) => ctx.nouveauDevis((await api('leads_list')).find((l) => l.id === id)));
   agit('accepte', (id) => contratDepuisDevis(quotes.find((q) => q.id === id), ctx));
   agit('repondu', async (id) => { await api('quote_mark', { id, what: 'repondu' }); toast('Relances arrêtées'); await refait(); });
+  agit('versee', async (id) => { await api('interne_save', { table: 'contracts', id, data: { compagnie: { ...contrats.find((c) => c.id === id).interne.compagnie, verse: todayISO() } } }); toast("C'est noté"); await refait(); });
   const facture = (quoi) => async (id) => { await api('interne_save', { table: 'contracts', id, data: { facture: { ...contrats.find((c) => c.id === id).interne?.facture, [quoi]: todayISO() } } }); toast("C'est noté"); await refait(); };
   agit('envoyee', facture('envoyee')); agit('payee', facture('payee'));
 }
@@ -72,13 +73,17 @@ export function aFaire(D, avis = [], now = new Date()) {
     else if (c.status === 'brouillon' && D.quotes.some((q) => q.contract_id === c.id)) une(2, 'envoi', `Contrat à envoyer : ${nom}`, 'Votre client a accepté le devis : il attend le contrat.');
     else if (c.status === 'brouillon' && reste > 14 && reste <= 45) une(5, 'brouillon', `Contrat à envoyer : ${nom}`, `Représentation ${dans(reste)}, contrat encore en brouillon.`, undefined, { jours: 3 });
     else if (retard > 0 && !fact.payee && (retard <= 30 || fact.envoyee)) une(4, 'paiement', `Règlement à vérifier : ${nom}`, `Il devait arriver avant le ${jourDe(echeance)}.`, undefined, { autre: ["C'est réglé", { payee: c.id }] });
+    else if (signe && fact.payee && c.interne.compagnie?.id && !c.interne.compagnie.verse) une(4, 'versement', `Part à verser : ${D.compagnies?.[c.interne.compagnie.id] || 'une compagnie'}`, `${nom} a payé le ${jourDe(fact.payee)}. Vous versez sous 15 jours.`, undefined, { autre: ["C'est versé", { versee: c.id }] });
     else if (signe && last && !fact.envoyee && !fact.payee && ecart(last, now) > 0 && retard <= 0) une(4, 'facture', `Facture à faire : ${nom}`, `Le spectacle a eu lieu ${ilYA(ecart(last, now))}.`, ['Préparer la facture', lien], { autre: ['Déjà envoyée', { envoyee: c.id }] });
+    else if (signe && last && !c.interne?.apres?.merci && ecart(last, now) > 0 && ecart(last, now) <= 45) une(5, 'merci', `Remercier ${nomme(nom)}`, "Le message est prêt, avec le lien pour l'avis Google et la date de l'an prochain.", ['Voir le message', lien]);
+    else if (signe && first && reste > 21 && reste <= 180 && !c.interne?.autour?.fait) une(7, 'autour', `Une deuxième date près de ${c.data.repr?.lieuNom || nom} ?`, "L'équipe se déplace déjà : les communes proches et le message sont prêts.", ['Voir les communes', lien], { jours: 30 });
   });
 
   // les plus anciennes d'abord
   [...D.leads].reverse().forEach((l) => {
     const nom = l.org || l.name, n = depuis(l.created_at), message = estMessage(l), reste = (now - new Date(l.created_at)) / 36e5 > D.leadDelay ? ', toujours sans réponse' : '';
     if (l.source === 'manuel') add(3, `l:${l.id}`, `Recontacter ${nomme(nom)}`, `${quoi(l.event_date)}Contact ajouté ${ilYA(n)}.`, ['Voir le contact', '#/affaires/contact'], { jours: 3 });
+    else if (l.source === 'compagnie') add(2, `l:${l.id}`, `Contrat à faire pour ${leadPayload(l).nomCompagnie}`, `${quoi(leadPayload(l).spectacle, l.event_date)}Vendu à ${nomme(nom)}, date reçue ${ilYA(n)}.`, ['Voir la date', '#/affaires/contact']);
     else add(3, `l:${l.id}`, message ? 'Répondre à un message du site' : l.source === 'devis' ? 'Répondre à une demande du site' : "Répondre à la demande d'un programmateur",
       `${quoi(nom, l.offer_title, l.event_date)}${message ? 'Reçu' : 'Reçue'} ${ilYA(n)}${reste}.`, message ? ['Lire le message', '#/affaires/contact'] : ['Faire le devis', { devis: l.id }]);
   });
@@ -130,10 +135,10 @@ const ETAPES = {
 };
 
 const carteContact = (l) => {
-  const message = estMessage(l), titres = leadPayload(l).estimation?.lignes.map((x) => x.titre).join(' + ') || l.offer_title, devis = { devis: l.id };
+  const message = estMessage(l), titres = leadPayload(l).spectacle || leadPayload(l).estimation?.lignes.map((x) => x.titre).join(' + ') || l.offer_title, devis = { devis: l.id };
   return {
     t: l.org || l.name, d: `${quoi(titres, l.event_date)}${l.source === 'manuel' ? 'Contact ajouté' : message ? 'Message reçu' : 'Demande reçue'} ${ilYA(ecart(l.created_at, new Date()))}.`,
-    b: message ? joindre({ email: l.email }, 'Votre message à CREANYX', ['Faire un devis', devis]) : ['Faire le devis', devis],
+    b: l.source === 'compagnie' ? ['Créer le contrat', { contract: l.id }] : message ? joindre({ email: l.email }, 'Votre message à CREANYX', ['Faire un devis', devis]) : ['Faire le devis', devis],
     b2: message ? l.email && ['Faire un devis', devis] : joindre({ telephone: l.phone, email: l.email }, 'Votre demande à CREANYX'),
     plus: `<details><summary>Voir ${message ? 'le message' : l.source === 'manuel' ? 'le contact' : 'la demande'}</summary>${leadInfos(l)}
       <p class="note">${esc(LEAD_SRC[l.source] || LEAD_SRC.espace)}${l.campaign ? `, campagne ${esc(l.campaign)}` : ''}</p>
@@ -179,7 +184,10 @@ export async function viewAffaires(sub, ctx) {
   $('#neufDevis')?.addEventListener('click', (e) => occupe(e.currentTarget, () => ctx.nouveauDevis()));
   $('#neufContrat')?.addEventListener('click', (e) => occupe(e.currentTarget, () => ctx.createContract()));
   chaque('done', 'change', (b, l) => occupe(b, async () => { await api('lead_handled', { id: l.id, handled: b.checked }); await refait(); }));
-  chaque('contract', 'click', (b, l) => occupe(b, async () => ctx.createContractFrom({ ...leadOpts(l, (await api('offers_list')).offers), avant: () => api('lead_handled', { id: l.id, handled: true }) })));
+  chaque('contract', 'click', (b, l) => occupe(b, async () => ctx.createContractFrom({ ...leadOpts(l, (await api('offers_list')).offers), avant: async (c) => {
+    if (leadPayload(l).compagnie) await api('interne_save', { table: 'contracts', id: c.id, data: { compagnie: { id: leadPayload(l).compagnie } } });
+    await api('lead_handled', { id: l.id, handled: true });
+  } })));
   chaque('del', 'click', async (b, l) => {
     if (!(await confirmBox('Supprimer définitivement cette demande et les coordonnées associées ?', 'Supprimer'))) return;
     await occupe(b, async () => { await api('lead_delete', { id: l.id }); await refait(); });

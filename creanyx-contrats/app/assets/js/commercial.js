@@ -5,6 +5,7 @@ import { api } from './store.js?v=dev';
 import { esc, euros, dateCourte, dateFr, capitalize, parseISO, toISO, todayISO, MOIS } from './util.js?v=dev';
 import { toast, modal, confirmBox, copyText } from './ui.js?v=dev';
 import { computeDates } from './contract.js?v=dev';
+import { tabCompagnies } from './suite.js?v=dev';
 
 const app = () => document.getElementById('app');
 const DAY = 864e5;
@@ -434,7 +435,7 @@ export const CRON_ALERTE = 'La tâche automatique de l\'hébergement ne tourne p
 
 // ------------------------------------------------------------ page Commercial
 
-const TABS = { semaine: 'Cette semaine', contacts: 'Qui contacter', mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs' };
+const TABS = { semaine: 'Cette semaine', contacts: 'Qui contacter', mois: 'Conseils du mois', calendrier: 'Calendrier', clients: 'Types de clients', chances: 'Chances', espaces: 'Espaces programmateurs', compagnies: 'Compagnies' };
 
 export async function viewCommercial(sub, arg, ctx) {
   const tab = TABS[sub] ? sub : 'semaine';
@@ -448,6 +449,7 @@ export async function viewCommercial(sub, arg, ctx) {
   if (tab === 'calendrier') return tabCalendar(box, ctx);
   if (tab === 'clients') return tabSegments(box);
   if (tab === 'chances') return tabChances(box);
+  if (tab === 'compagnies') return tabCompagnies(box);
   return tabShowcases(box, ctx);
 }
 
@@ -739,7 +741,7 @@ function showcaseDialog(s, offers, done) {
   });
 }
 
-export const LEAD_SRC = { manuel: 'Ajouté par vous', espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
+export const LEAD_SRC = { manuel: 'Ajouté par vous', compagnie: 'Espace d\'une compagnie', espace: 'Espace programmateur', devis: 'Site · créateur de devis', 'contact:general': 'Site · contact', 'contact:compagnie': 'Site · Production d\'artistes', 'contact:costumes': 'Site · costumes', 'contact:feux': 'Site · feux d\'artifice', 'contact:evenement': 'Site · création d\'événement', 'contact:son': 'Site · location de son' };
 const STRUCT = { commune: 'Commune ou collectivité', association: 'Association', entreprise: 'Entreprise ou CSE', particulier: 'Particulier', autre: 'Autre' };
 const eur0 = (v) => (v == null ? '—' : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(v)}\u00a0€`);
 export function leadPayload(l) { try { return JSON.parse(l.payload || '{}'); } catch { return {}; } }
@@ -752,6 +754,7 @@ function leadDetails(l) {
     bits.push(e.bas ? `Fourchette affichée : <b>${eur0(e.bas)} à ${eur0(e.haut)}</b>` : 'Aucune fourchette affichée (tarifs à compléter)');
     if (e.manque?.length) bits.push(`<span class="note">Manquait : ${esc(e.manque.join(', '))}</span>`);
   }
+  if (p.type === 'compagnie') bits.push(`Vendu par <b>${esc(p.nomCompagnie)}</b> : ${esc(p.spectacle)}, ${eur0(p.prix)}`);
   const extra = ['discipline', 'dates', 'budget'].filter((k) => p[k]).map((k) => `${k === 'dates' ? 'Dates par an' : k[0].toUpperCase() + k.slice(1)} : ${esc(p[k])}`);
   if (p.video) extra.push(`<a href="${esc(p.video)}" target="_blank" rel="noopener">Vidéo</a>`);
   if (extra.length) bits.push(extra.join(' · '));
@@ -766,7 +769,9 @@ export function leadInfos(l) {
 }
 /** Contrat pré-rempli depuis une demande du créateur de devis : dates, représentations, VHR, prix estimé. */
 function leadPatch(l) {
-  const p = leadPayload(l); if (p.type !== 'devis') return null;
+  const p = leadPayload(l);
+  if (p.type === 'compagnie') return (d) => { Object.assign(d.presta, { titre: p.spectacle }); d.prix.montant = p.prix; d.repr.dates = [l.event_date]; d.repr.lieuAdresse = l.place; d.repr.lieuNom = ''; };
+  if (p.type !== 'devis') return null;
   return (d) => {
     const e = p.estimation || {}, x = e.lignes?.[0] || {};
     d.org.type = p.structure === 'commune' ? 'public' : p.structure === 'association' ? 'association' : 'entreprise';

@@ -200,7 +200,7 @@ function devis_contract(string $id, string $contractId): void {
 
 /** Dossier interne d'un devis ou d'un contrat : chaque partie envoyée remplace l'ancienne, les autres restent. */
 function interne_save(string $table, string $id, $data): bool {
-    if (!in_array($table, ['quotes', 'contracts'], true) || !is_array($data) || array_diff(array_keys($data), ['cout', 'controle', 'facture', 'lignes']) || array_filter($data, fn($x) => !is_array($x)))
+    if (!in_array($table, ['quotes', 'contracts'], true) || !is_array($data) || array_diff(array_keys($data), ['cout', 'controle', 'facture', 'lignes', 'autour', 'apres', 'compagnie']) || array_filter($data, fn($x) => !is_array($x)))
         throw new RuntimeException('Dossier invalide.');
     $s = db()->prepare("SELECT interne FROM $table WHERE id = ?"); $s->execute([$id]);
     $old = $s->fetchColumn(); if ($old === false) throw new RuntimeException('Dossier introuvable.');

@@ -79,6 +79,13 @@ export async function nouveauDevis(ctx, lead = null) {
   window.location.hash = `#/devis/${q.id}`;
 }
 
+/** Devis de l'an prochain : même client, même spectacle et mêmes prix, aux dates de la prochaine édition. */
+export async function devisSuivant(contrat, dates) {
+  const { org, presta, repr, vhr, prix } = contrat.data, lignes = contrat.interne.lignes?.length ? contrat.interne.lignes : [{ titre: presta.titre, detail: '', qte: 1, pu: Number(prix.montant) || 0 }];
+  const d = { org, presta, repr: { ...repr, dates }, vhr, lignes, paiement: PAIEMENT, note: '' }; d.valable = validite(d);
+  window.location.hash = `#/devis/${(await api('quote_save', { data: d })).id}`;
+}
+
 /** Contrat rempli avec le devis accepté, puis relié à lui. */
 export function contratDepuisDevis(q, ctx) {
   const { org, presta, repr, vhr, paiement, note } = q.data;

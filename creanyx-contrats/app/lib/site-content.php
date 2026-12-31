@@ -203,7 +203,7 @@ function site_default_pages(): array {
                 ['type' => 'part', 'title' => 'Calculez votre part', 'intro' => ''],
                 ['type' => 'split', 'title' => 'Sans licence ou sans administrateur ?', 'body' => "CREANYX, titulaire des licences d'entrepreneur de spectacles, devient votre producteur : nous signons les contrats, facturons et salarions vos artistes.\n\nVous gardez la main sur votre spectacle.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'pricing', 'title' => 'Un tarif clair', 'items' => [
-                    ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession et signature électronique\n- devis, factures, Chorus Pro et relances\n- paie, déclarations, calcul des minima conventionnels\n- documents administratifs pour les mairies\n- un seul interlocuteur"],
+                    ['title' => 'Gestion de production', 'price' => '{{commission}} %', 'text' => "des montants facturés pour vos dates.\n- contrats de cession et signature électronique\n- votre espace privé : dates, contrats et relevés\n- devis, factures, Chorus Pro et relances\n- paie, déclarations, calcul des minima conventionnels\n- documents administratifs pour les mairies\n- un seul interlocuteur"],
                     ['title' => 'Diffusion', 'price' => '20 %', 'text' => "des montants des dates vendues par CREANYX, en option.\n- mailings aux communes, espaces programmateurs\n- catalogue du site\nAucun chiffre de ventes n'est promis."],
                 ]],
                 ['type' => 'steps', 'title' => 'Comment ça marche', 'intro' => '', 'items' => [

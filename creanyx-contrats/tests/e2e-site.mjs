@@ -217,6 +217,7 @@ step('bouton de l\'en-tête par métier');
   const c = await browser.newContext({ javaScriptEnabled: false }), q = await c.newPage(); await q.goto(B + 'licence-entrepreneur-spectacles/');
   if (await q.locator('.test-rep h3:visible').count() !== 5) errs.push('test de la licence : réponses invisibles sans JavaScript'); await c.close();
   for (const f of ['docx', 'pdf']) if ((await fetch(B + `assets/modeles/contrat-cession-spectacle.${f}`)).status !== 200) errs.push('modèle de contrat introuvable : ' + f);
+  if (!/href="[^"]+\.docx" download>/.test(await (await fetch(B + 'modele-contrat-cession-spectacle/')).text())) errs.push('le modèle Word doit se télécharger, pas s\'afficher');
 }
 step('test à questions et modèle de contrat');
 { // article créé dans l'outil : programmé il est absent partout, paru il entre dans la liste, le pied de page et le plan du site

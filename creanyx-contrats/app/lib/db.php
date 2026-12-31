@@ -270,6 +270,12 @@ SQL);
             if (!in_array('interne', $db->query("PRAGMA table_info($t)")->fetchAll(PDO::FETCH_COLUMN, 1), true)) $db->exec("ALTER TABLE $t ADD COLUMN interne TEXT NOT NULL DEFAULT '{}'");
         $db->exec('PRAGMA user_version = 17');
     }
+    if ($v < 18) {
+        // Espace privé de chaque compagnie produite par CREANYX.
+        require_once __DIR__ . '/suite.php';
+        compagnies_schema($db);
+        $db->exec('PRAGMA user_version = 18');
+    }
 }
 
 function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }

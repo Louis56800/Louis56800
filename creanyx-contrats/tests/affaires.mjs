@@ -106,9 +106,17 @@ const tests = {
     assert.deepEqual(vue(c(5)), ["Avant le spectacle : Mairie de Testville | 2 400 € | Les Lanternes du Test, 31 décembre 2026. C'est dans 5 jours. Il manque le numéro d'objet, la déclaration d'embauche et le salaire minimum à vérifier."]);
     assert.equal(c(3)[0].rang, 0); assert.deepEqual([c(20), c(5, dpae)], [[], []]);
     const f = c(-2)[0]; assert.match(f.t, /^Facture à faire/); assert.deepEqual(f.b2, ['Déjà envoyée', { envoyee: 'c1' }]);
-    assert.deepEqual(c(-2, { facture: { envoyee: jour(-1) } }), []);
+    assert.deepEqual(c(-2, { facture: { envoyee: jour(-1) } }).map((x) => x.t), ['Remercier la Mairie de Testville'], 'facture partie : place au remerciement');
     assert.deepEqual(c(-90), [], 'ancien contrat jamais suivi : rien'); assert.match(c(-90, { facture: { envoyee: jour(-80) } })[0].t, /^Règlement à vérifier/);
-    assert.deepEqual(c(-40, { facture: { payee: jour(-1) } }), []);
+    const paye = { facture: { payee: jour(-1) } }; assert.deepEqual(c(-40, paye).map((x) => x.t), ['Remercier la Mairie de Testville']);
+    assert.deepEqual([c(-40, { ...paye, apres: { merci: jour(-1) } }), c(-50, paye)], [[], []], 'remerciement envoyé, ou trop tard');
+  },
+
+  'date signée : deuxième date à chercher autour, part de la compagnie à verser'() {
+    const c = (dans, interne = {}) => cartes({ compagnies: { k1: 'Compagnie du Test' }, contracts: [contrat({ status: 'signe', interne }, { repr: { dates: [jour(dans)] } })] }).map((x) => x.t);
+    assert.match(c(60)[0], /^Une deuxième date près de/); assert.deepEqual([c(21), c(181), c(60, { autour: { fait: jour(0) } })], [[], [], []]);
+    const k = { facture: { payee: jour(-1) }, compagnie: { id: 'k1' } }; assert.deepEqual(c(-5, k), ['Part à verser : Compagnie du Test']);
+    assert.deepEqual(c(-5, { ...k, compagnie: { id: 'k1', verse: jour(0) } }), ['Remercier la Mairie de Testville']);
   },
 
   'coffre-fort : une carte pour ce qui expire, une seule pour tout ce qui manque'() {

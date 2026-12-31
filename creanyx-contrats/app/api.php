@@ -22,6 +22,7 @@ require __DIR__ . '/lib/veille.php';
 require __DIR__ . '/lib/radar.php';
 require __DIR__ . '/lib/pyro.php';
 require __DIR__ . '/lib/site.php';
+require __DIR__ . '/lib/suite.php';
 
 const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
 
@@ -217,6 +218,13 @@ try {
         $token = (string)($in['token'] ?? '');
         if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
         out(devis_public($action, $token, $in));
+    }
+
+    // ================================================ PUBLIC : espace d'une compagnie
+    if (in_array($action, ['compagnie_get', 'compagnie_date'], true)) {
+        $token = (string)($in['token'] ?? '');
+        if (strlen($token) < 24 || strlen($token) > 100) throw new ApiError('Lien invalide.', 404);
+        out(compagnie_public($action, $token, $in));
     }
 
     // ================================================ PUBLIC : espace programmateur
@@ -567,6 +575,7 @@ try {
                 'offers' => offers_all(), 'documents' => docs_all(), 'showcases' => $db->query('SELECT * FROM showcases')->fetchAll(),
                 'leads' => $db->query('SELECT * FROM leads')->fetchAll(),
                 'quotes' => $db->query('SELECT * FROM quotes')->fetchAll(), 'quoteMessages' => $db->query('SELECT * FROM quote_messages')->fetchAll(),
+                'compagnies' => $db->query('SELECT * FROM compagnies')->fetchAll(),
                 'settings' => json_decode($db->query('SELECT data FROM settings WHERE id = 1')->fetchColumn() ?: '{}'),
             ]);
 
@@ -585,7 +594,8 @@ try {
                 'autoReminders' => smtp_config()['configured'] && reminder_config()['actif'], 'lastCron' => meta_get('last_cron'), 'copieErreur' => meta_get('copie_erreur'),
                 'docAlerts' => docs_alerts(),
                 'leadDelay' => (int)(site_settings()['relanceDemandesH'] ?? 48),
-                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, l.event_date, o.title AS offer_title FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC')->fetchAll(),
+                'leads' => $db->query('SELECT l.id, l.org, l.name, l.created_at, l.source, l.event_date, o.title AS offer_title, CASE WHEN l.source = \'compagnie\' THEN l.payload END AS payload FROM leads l LEFT JOIN offers o ON o.id = l.offer_id WHERE l.handled = 0 ORDER BY l.created_at DESC')->fetchAll(),
+                'compagnies' => (object)$db->query('SELECT id, nom FROM compagnies')->fetchAll(PDO::FETCH_KEY_PAIR),
                 'quotes' => devis_list(true), 'snooze' => (object)$snoozes(),
                 'archives' => class_exists('ZipArchive') ? archive_list() : [],
             ]);
@@ -774,6 +784,11 @@ try {
         // --- devis
         case 'interne_save': // coût, contrôle et facture d'une date : jamais dans ce que voit le client
             try { out(interne_save((string)($in['table'] ?? ''), (string)($in['id'] ?? ''), $in['data'] ?? null)); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+        // --- gagner plus avec une date signée (lib/suite.php)
+        case 'autour_get': case 'apres_get': case 'apres_article': case 'compagnie_save':
+            try { out($action === 'compagnie_save' ? compagnie_save($in) : $action((string)($in['id'] ?? ''))); } catch (RuntimeException $e) { throw new ApiError($e->getMessage()); }
+        case 'compagnies_list': public_base(true); out(compagnies_list());
+
         case 'quotes_list': out(devis_list());
         case 'quote_get': public_base(true); out(devis_get((string)($in['id'] ?? '')));
         case 'quote_save': public_base(true); out(devis_save($in));

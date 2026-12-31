@@ -583,3 +583,10 @@ table.sim td:last-child, table.sim th:last-child { text-align: right; white-spac
 .etat > .note:empty { display: none; }
 .copie { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 8px 0; overflow-wrap: anywhere; }
 .copie .btn { min-height: 44px; }
+
+/* Communes autour d'une date, et espace d'une compagnie. */
+.autour { max-height: 420px; overflow: auto; margin: 13px 0; }
+.autour > div { display: flex; gap: 13px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#suite textarea { width: 100%; }
+.sign-card > h2 { margin-top: 0; }
+@media print { .sans-papier, .prog-foot { display: none; } .sign-card { break-inside: avoid; } }

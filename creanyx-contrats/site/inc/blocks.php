@@ -8,9 +8,9 @@ function buttons(array $btns): string {
     if (!$btns) return '';
     $or = (bool)array_filter($btns, fn($b) => ($b['style'] ?? '') !== 'secondaire');
     $h = '<div class="btns">';
-    // Le catalogue à imprimer et les PDF s'ouvrent dans un nouvel onglet.
+    // Le catalogue à imprimer et les PDF s'ouvrent dans un nouvel onglet ; un fichier Word se télécharge (le serveur l'annonce comme du texte).
     foreach ($btns as $b) $h .= '<a class="' . (($b['style'] ?? '') !== 'secondaire' ? 'btn btn-gold' : ($or ? 'lien' : 'btn btn-line')) . '" href="' . e($b['href'] ?: '#') . '"'
-        . (preg_match('~^/spectacles/catalogue/|\.pdf$~', (string)$b['href']) ? ' target="_blank" rel="noopener"' : '') . '>' . e(site_vars($b['label'])) . '</a>';
+        . (preg_match('~^/spectacles/catalogue/|\.pdf$~', (string)$b['href']) ? ' target="_blank" rel="noopener"' : (str_ends_with((string)$b['href'], '.docx') ? ' download' : '')) . '>' . e(site_vars($b['label'])) . '</a>';
     return $h . '</div>';
 }
 /** Catégories en clair : « Déambulation, historique, jeunesse ». */

@@ -97,7 +97,7 @@ export function etatFacture(contrat, now = new Date()) {
 
 const euro = 'min="0" step="0.01" inputmode="decimal"', entier = 'min="0" step="1" inputmode="numeric"';
 const QUI = { creanyx: 'CREANYX', compagnie: 'Leur compagnie, qui me facture' };
-const carte = (id, titre, corps, ouvert) => `<details class="card" id="${id}" ${ouvert ? 'open' : ''}><summary>${titre}</summary><div class="card-body">${corps}</div></details>`;
+export const carte = (id, titre, corps, ouvert) => `<details class="card" id="${id}" ${ouvert ? 'open' : ''}><summary>${titre}</summary><div class="card-body">${corps}</div></details>`;
 
 /** Grille des minimums, coûts employeur et frais des réglages du site. */
 const lireTarifs = () => api('tarifs_get').then(({ grille: G, coefs, frais }) => ({
@@ -108,7 +108,7 @@ const lireTarifs = () => api('tarifs_get').then(({ grille: G, coefs, frais }) =>
 }));
 
 /** Enregistre au fil de la saisie, un envoi après l'autre. */
-function enregistreur(table, id, interne) {
+export function enregistreur(table, id, interne) {
   let file = Promise.resolve();
   const envoie = (cle) => { file = file.then(() => api('interne_save', { table, id, data: { [cle]: interne[cle] } })).catch((e) => toast(`Dossier non enregistré : ${e.message}`)); };
   const attente = {};
