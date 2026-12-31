@@ -167,8 +167,17 @@ function site_all_urls(): array {
         if ($p['status'] !== 'publie' || str_starts_with($p['slug'], 'c/') || $p['slug'] === 'ma-selection') continue;
         $u[] = ['loc' => $p['slug'] === 'accueil' ? '/' : '/' . $p['slug'] . '/', 'title' => $p['title'], 'group' => $p['group'], 'lastmod' => $p['updated_at']];
     }
+    if ($a = site_articles()) $u[] = ['loc' => '/actualites/', 'title' => 'Actualités', 'group' => 'Pages', 'lastmod' => $a[0]['date']];
     foreach (site_shows() as $o) $u[] = ['loc' => '/spectacles/' . $o['slug'] . '/', 'title' => $o['title'], 'group' => 'Fiches spectacles', 'lastmod' => $o['updated_at']];
     return $u;
+}
+/** Liste des articles parus ; la page n'existe pas tant qu'il n'y en a aucun. */
+function view_actualites(): void {
+    $a = site_articles(); if (!$a) site_404();
+    render_page(['slug' => 'actualites', 'title' => 'Actualités', 'description' => 'Les dernières nouvelles de CREANYX : spectacles, feux d\'artifice, costumes et conseils pour vos fêtes.', 'blocks' => [
+        ['type' => 'hero', 'title' => 'Actualités', 'text' => '', 'image' => '', 'buttons' => []],
+        ['type' => 'doors', 'title' => '', 'style' => 'photos', 'items' => array_map(fn($p) => ['title' => $p['title'], 'text' => date_fr_long($p['date']) . '. ' . $p['text'], 'href' => '/' . $p['slug'] . '/', 'image' => $p['image']], $a)],
+    ]]);
 }
 function view_sitemap(): void {
     header('Content-Type: application/xml; charset=utf-8');

@@ -69,7 +69,7 @@ function md(string $s, bool $inline = false): string {
     }
     return $html;
 }
-function plain(string $s): string { return trim(preg_replace('/\s+/', ' ', strip_tags(md($s)))); }
+function plain(string $s): string { return html_entity_decode(trim(preg_replace('/\s+/', ' ', strip_tags(md($s)))), ENT_QUOTES | ENT_HTML5, 'UTF-8'); }
 
 /** Typographie française du HTML affiché : apostrophes courbes, espaces insécables, codes et composés courts jamais coupés. Ne touche ni aux balises, ni aux scripts, ni aux champs. */
 function typo_fr(string $html): string {
@@ -158,11 +158,11 @@ function offer_photo(array $o, bool $lazy = true, string $sizes = ''): string {
 function nav_items(): array {
     return [
         ['/spectacles/', 'Spectacles', [['/spectacle-de-rue/', 'Déambulations'], ['/spectacles/?theme=scene', 'Spectacles de scène'], ['/spectacles/?theme=jeunesse', 'Jeune public']]],
-        ['/#fetes', 'Fêtes et Noël', [['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacle-marche-de-noel/', 'Noël'], ['/animation-medievale/', 'Fêtes médiévales'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
-        ['/feux-artifice/', 'Feux d\'artifice', [['/feux-hiver-voeux-du-maire/', 'Feux d\'hiver et vœux'], ['/feu-artifice-interdit/', 'Si le feu est interdit']]],
+        ['/#fetes', 'Fêtes et Noël', [['/fetes-ete-14-juillet/', 'Fêtes d\'été et 14 juillet'], ['/spectacle-marche-de-noel/', 'Noël'], ['/animation-medievale/', 'Fêtes médiévales'], ['/animation-fete-de-village/', 'Fêtes de village'], ['/arbre-de-noel-entreprise/', 'Arbres de Noël d\'entreprise'], ['/creation-evenements/', 'Événements sur mesure'], ['/collectivites/', 'Pour les collectivités']]],
+        ['/feux-artifice/', 'Feux d\'artifice', [['/prix-feu-artifice/', 'Prix d\'un feu'], ['/feux-hiver-voeux-du-maire/', 'Feux d\'hiver et vœux'], ['/feu-artifice-interdit/', 'Si le feu est interdit']]],
         ['/costumes/', 'Costumes', [['/costumes/location/', 'Location'], ['/costumes/creation/', 'Création sur mesure']]],
         ['/location-materiel/', 'Matériel', []],
-        ['/production-artistes/', 'Artistes et compagnies', []],
+        ['/production-artistes/', 'Artistes et compagnies', [['/licence-entrepreneur-spectacles/', 'Test de la licence'], ['/modele-contrat-cession-spectacle/', 'Modèle de contrat'], ['/jouer-sans-creer-de-structure/', 'Jouer sans structure']]],
     ];
 }
 
@@ -206,7 +206,7 @@ function render_page(array $page, array $opt = []): void {
     layout($docTitle, site_vars($page['description'] ?? ''), $body, [
         'scene' => $une[2] ?? '', 'colle' => !in_array($page['slug'], ['accueil', 'contact', 'devis', 'ma-selection', '404'], true) && in_array('hero', array_column($page['blocks'], 'type'), true), 'path' => $page['slug'] === 'accueil' ? '/' : '/' . $page['slug'] . '/', 'og' => $og,
         'noindex' => !empty($opt['noindex']) || !empty($opt['draft']), 'draft' => !empty($opt['draft']),
-        'jsonld' => array_merge($page['slug'] === 'accueil' ? [jsonld_org()] : [], jsonld_faq($page['blocks'])),
+        'jsonld' => array_merge($page['slug'] === 'accueil' ? [jsonld_org()] : [], ($d = site_article_date($page['blocks'])) !== '' ? [['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $title, 'datePublished' => $d, 'dateModified' => max($d, substr((string)$page['updated_at'], 0, 10)), 'author' => ['@type' => 'Organization', 'name' => 'CREANYX', 'url' => site_url('/')]] + ($og ? ['image' => site_url($og)] : [])] : [], jsonld_faq($page['blocks'])),
     ]);
 }
 
@@ -319,7 +319,7 @@ function layout(string $title, string $desc, string $body, array $o = []): void 
       <?php if ($social): ?><li class="social"><?= $social ?></li><?php endif; ?>
 
     </ul>
-    <ul class="f-liens"><li><a href="/zones-intervention/">Départements</a></li><li><a href="/references/">Références</a></li><li><a href="/guides/">Nos guides</a></li><li><a href="/a-propos/">À propos</a></li><li><a href="/contact/">Contact</a></li><li><a href="/ma-selection/">Ma sélection</a></li></ul>
+    <ul class="f-liens"><li><a href="/zones-intervention/">Départements</a></li><li><a href="/references/">Références</a></li><li><a href="/guides/">Nos guides</a></li><?php if (site_articles()): ?><li><a href="/actualites/">Actualités</a></li><?php endif; ?><li><a href="/a-propos/">À propos</a></li><li><a href="/contact/">Contact</a></li><li><a href="/ma-selection/">Ma sélection</a></li></ul>
   </div>
   <div class="f-bas">
     <a href="/mentions-legales/">Mentions légales</a><a href="/confidentialite/">Confidentialité</a><a href="/cgv/">CGV</a><a href="/conditions-location/">Conditions de location</a><a href="/plan-du-site/">Plan du site</a>

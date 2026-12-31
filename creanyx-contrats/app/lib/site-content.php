@@ -5,6 +5,7 @@
 // [[à compléter : …]] apparaît surligné : information que seul Louis peut donner.
 
 declare(strict_types=1);
+require_once __DIR__ . '/site-guides.php'; // départements, guides, prix, licence et modèle de contrat
 
 function site_btn(string $label, string $href, bool $secondary = false): array {
     return ['label' => $label, 'href' => $href, 'style' => $secondary ? 'secondaire' : 'principal'];
@@ -17,40 +18,6 @@ function site_guarantees(): array {
         ['title' => 'Artistes déclarés', 'text' => 'Cachets et cotisations gérés par CREANYX, employeur des artistes, selon la convention collective.'],
         ['title' => 'Collectivités', 'text' => 'Facture déposée sur Chorus Pro, paiement par mandat administratif, aucun acompte demandé.'],
     ]];
-}
-
-/** Départements prioritaires : slug, nom, numéro, « en/dans … », villes, voisins, phrase sur la proximité du dépôt, trajet, photo d'ouverture. */
-function site_zones(): array {
-    $proche = 'Notre dépôt de matériel et de costumes est à {{depot}}, dans l\'Essonne : le matériel arrive vite et à moindre frais.';
-    return [
-        ['seine-et-marne', 'Seine-et-Marne', '77', 'en Seine-et-Marne', 'Meaux, Melun, Chelles, Pontault-Combault, Fontainebleau, Provins, Coulommiers, Nemours', 'Essonne, Val-de-Marne, Seine-Saint-Denis, Val-d\'Oise, Oise, Aisne, Marne, Aube, Yonne et Loiret', $proche, 'de Meaux à Fontainebleau', 'offer:kalyoumkha-les-gardiens-de-leveil'],
-        ['eure-et-loir', 'Eure-et-Loir', '28', 'en Eure-et-Loir', 'Chartres, Dreux, Châteaudun, Nogent-le-Rotrou, Lucé, Vernouillet, Mainvilliers', 'Yvelines, Essonne, Eure, Loiret, Loir-et-Cher, Sarthe et Orne', $proche, 'de Chartres à Châteaudun', 'offer:entre-nous'],
-        ['essonne', 'Essonne', '91', 'en Essonne', 'Évry-Courcouronnes, Corbeil-Essonnes, Massy, Palaiseau, Étampes, Dourdan, Arpajon', 'Yvelines, Hauts-de-Seine, Val-de-Marne, Seine-et-Marne, Loiret et Eure-et-Loir', 'Notre dépôt de matériel et de costumes est en Essonne même, à {{depot}} : le matériel arrive vite et à moindre frais.', 'd\'Étampes à Massy', 'offer:elmout'],
-        ['yvelines', 'Yvelines', '78', 'dans les Yvelines', 'Versailles, Saint-Germain-en-Laye, Mantes-la-Jolie, Rambouillet, Poissy, Saint-Quentin-en-Yvelines', 'Val-d\'Oise, Hauts-de-Seine, Essonne, Eure-et-Loir et Eure', $proche, 'de Rambouillet à Mantes-la-Jolie', 'offer:lhomme-fort'],
-        ['loiret', 'Loiret', '45', 'dans le Loiret', 'Orléans, Montargis, Pithiviers, Gien, Fleury-les-Aubrais, Olivet', 'Eure-et-Loir, Essonne, Seine-et-Marne, Yonne, Nièvre, Cher et Loir-et-Cher', $proche, 'd\'Orléans à Montargis', 'offer:ankou-lexperience'],
-    ];
-}
-
-function site_zone_page(array $z, array $devisCta): array {
-    [, $nom, $num, $en, $villes, $voisins, $proche, $de, $photo] = $z;
-    return ['title' => "Spectacles et animations $en", 'group' => 'Zones d\'intervention',
-        'description' => "Spectacles de rue, déambulations, animations médiévales et fêtes de village $en ($num) : CREANYX organise tout, devis immédiat en ligne.",
-        'blocks' => [
-            ['type' => 'hero', 'title' => "Spectacles et animations $en", 'text' => "Fêtes de village, 14 juillet, festivals : un spectacle clés en main, $de.", 'image' => $photo, 'buttons' => [site_btn('Créer mon devis', '/devis/'), site_btn('Voir les spectacles', '/spectacles/', true)]],
-            ['type' => 'cards', 'title' => "Pourquoi CREANYX $en", 'intro' => '', 'items' => [
-                ['title' => 'Un dépôt tout proche', 'text' => $proche],
-                ['title' => 'Un seul interlocuteur', 'text' => 'Artistes, contrat de cession, technique et déclarations : nous gérons tout, vous profitez de la fête.'],
-                ['title' => 'Habitués des communes', 'text' => 'Chorus Pro, mandat administratif, licences et attestations : votre service n\'attend aucune pièce.'],
-            ]],
-            ['type' => 'offers', 'title' => "Spectacles à programmer $en", 'intro' => 'Fêtes de village, 14 juillet, marchés de Noël, fêtes médiévales, festivals : chaque fiche donne la durée, la technique et un devis immédiat.', 'theme' => '', 'limit' => '9', 'filters' => false, 'une' => false],
-            ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
-                ['q' => "Intervenez-vous partout $en ?", 'a' => "Oui, dans tout le département ($num) : $villes, et toutes les communes rurales."],
-                ['q' => 'Et dans les départements voisins ?', 'a' => "Oui : $voisins. Nous intervenons aussi partout en France."],
-                ['q' => "Combien coûte un spectacle $en ?", 'a' => 'Le [créateur de devis](/devis/) donne une fourchette immédiate selon la date et votre commune, voyages, repas et hébergement compris. Pour vous y retrouver dans les postes de dépense, lisez notre [guide du budget](/guide-budget-spectacle/).'],
-            ]],
-            site_guarantees(),
-            $devisCta,
-        ]];
 }
 
 /** Pages par occasion : chacune montre les spectacles d'une catégorie du catalogue. */
@@ -80,36 +47,11 @@ function site_occasion_pages(array $devisCta): array {
         'spectacle-marche-de-noel' => $p('Spectacles et animations de Noël', 'Spectacles et animations de Noël pour marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année : déambulations, contes, spectacles jeune public.',
             'Spectacles et animations de Noël', 'Pour vos marchés de Noël, arbres de Noël de CSE et fêtes de fin d\'année.', 'noel', 'Spectacles de Noël à programmer', [
                 ['q' => 'Proposez-vous des spectacles pour un arbre de Noël de CSE ?', 'a' => 'Oui : spectacles jeune public et animations en salle. Le contrat est établi au nom de votre CSE ou de votre entreprise.'],
+                ['q' => 'Vous êtes une entreprise ou un CSE ?', 'a' => 'Voir la page [arbre de Noël d\'entreprise](/arbre-de-noel-entreprise/).'],
                 ['q' => 'Peut-on ajouter un feu d\'artifice ?', 'a' => 'Oui, dès 18 h, quand les enfants sont encore là : voir [les feux d\'hiver](/feux-hiver-voeux-du-maire/).'],
                 ['q' => 'Quand réserver ?', 'a' => 'Les dates de décembre partent vite : le plus tôt est le mieux. Le [créateur de devis](/devis/) vous donne une fourchette immédiate.'],
                 $commun,
             ], '/spectacles/?theme=noel', 'offer:le-chapardeur-de-doudous'),
-    ];
-}
-
-/** Guides pour les organisateurs. Uniquement des informations générales et vérifiables, sans montant inventé. */
-function site_guides(): array {
-    $g = fn(string $title, string $desc, string $lead, string $body) => ['title' => $title, 'description' => $desc, 'blocks' => [
-        ['type' => 'hero', 'title' => $title, 'text' => $lead, 'image' => '', 'buttons' => []],
-        ['type' => 'text', 'title' => '', 'body' => $body],
-    ]];
-    return [
-        'guide-organiser-fete-de-village' => $g('Organiser une fête de village : le guide',
-            'Les étapes pour organiser une fête de village ou un 14 juillet : date, programme, démarches, technique, communication et jour J.',
-            'Les étapes, de l\'idée au jour J, pour une fête réussie et sans stress.',
-            "## 1. Fixer la date et le lieu\nVérifiez le calendrier des communes voisines pour éviter les doublons, et prévoyez une solution de repli en cas de pluie (salle, chapiteau, préau).\n\n## 2. Définir le budget\nListez les postes de dépense avant de choisir le programme : spectacles, technique, sécurité, communication, buvette. Notre [guide du budget](/guide-budget-spectacle/) détaille chaque poste.\n\n## 3. Choisir le programme\nAlternez les temps forts : une [déambulation](/spectacle-de-rue/) l'après-midi pour animer les rues, un spectacle pour les familles, puis un temps fort le soir, par exemple un [feu d'artifice](/feux-artifice/).\n\n## 4. Faire les démarches\nAutorisations en mairie, déclaration de la musique, buvette, sécurité : tout est dans notre [guide des démarches](/guide-demarches-spectacle/).\n\n## 5. Prévoir la technique\nChaque fiche spectacle indique ses besoins (espace, électricité, son). Ce qui manque se loue : voir la [location de matériel](/location-materiel/).\n\n## 6. Communiquer\nAffiches chez les commerçants, bulletin municipal, réseaux sociaux de la commune, presse locale.\n\n## 7. Le jour J\nUn responsable par poste (accueil des artistes, buvette, sécurité), un plan du site et un numéro joignable pour les artistes."),
-        'guide-budget-spectacle' => $g('Budget d\'un spectacle : les postes à prévoir',
-            'Ce que comprend le prix d\'un spectacle pour une fête ou un 14 juillet : cession, déplacements, repas, hébergement, technique, droits d\'auteur.',
-            'Ce que comprend le prix d\'un spectacle, poste par poste, pour éviter les mauvaises surprises.',
-            "## Le prix de cession\nC'est le prix du spectacle lui-même. Il comprend les salaires des artistes, leurs cotisations sociales et le travail de production. Avec CREANYX, les artistes sont déclarés par nous : vous n'avez aucune paie à faire.\n\n## Les frais de déplacement\nIls dépendent de la distance entre le point de départ des artistes et votre commune. Notre [créateur de devis](/devis/) les calcule automatiquement.\n\n## Repas et hébergement\nRepas des artistes le jour de la représentation, et hébergement si la distance ou les horaires l'imposent. Vous pouvez aussi les fournir vous-même : dites-le dans votre demande.\n\n## La technique\nSon, lumière, scène, électricité : certains spectacles sont autonomes, d'autres demandent du matériel. Voir la [location de matériel](/location-materiel/).\n\n## Les droits d'auteur\nSi de la musique est diffusée ou jouée, l'organisateur doit en obtenir l'autorisation auprès de la Sacem et payer les droits correspondants. Voir notre [guide des démarches](/guide-demarches-spectacle/).\n\n## Le reste\nSécurité, communication, assurance de la manifestation.\n\n## Obtenir un prix\nLe [créateur de devis](/devis/) donne en deux minutes une fourchette tout compris selon la date et votre commune."),
-        'guide-preparer-14-juillet' => $g('Préparer son 14 juillet : le calendrier',
-            'Fête nationale, bal, feu d\'artifice, spectacles : le calendrier pour préparer le 14 juillet de votre commune sans précipitation.',
-            'Le calendrier pour préparer le 14 juillet de votre commune, de l\'hiver au jour J.',
-            "Les dates de juillet sont les plus demandées de l'année, pour les artistes comme pour les artificiers : plus on s'y prend tôt, plus le choix est large.\n\n## En hiver : décider du programme et du budget\nFixez avec le conseil municipal ou le comité des fêtes le programme de la journée et l'enveloppe disponible. Un 14 juillet classique enchaîne souvent une animation l'après-midi, un repas ou un bal, puis le [feu d'artifice](/feux-artifice/). Notre [guide du budget](/guide-budget-spectacle/) liste les postes à prévoir.\n\n## Au début du printemps : réserver spectacles et feu d'artifice\nChoisissez les spectacles dans le [catalogue](/fetes-ete-14-juillet/) et demandez un [devis](/devis/) : la fourchette de prix s'affiche tout de suite. Pour le feu, l'artificier prépare aussi les déclarations obligatoires.\n\n## À la signature : la date de report du feu\nEn juillet 2026, [au moins une trentaine de départements](https://www.ici.fr/infos/societe/14-juillet-face-au-risque-d-incendie-de-nombreux-feux-d-artifice-annules-dans-plusieurs-departements-6866398) ont annulé des feux à cause de la sécheresse. Écrivez une date de report au contrat. Voir [feu interdit : comment s'y préparer](/feu-artifice-interdit/).\n\n## Au printemps : les démarches\nArrêtés de circulation et de stationnement, déclaration de la musique, buvette, sécurité : voir notre [guide des démarches](/guide-demarches-spectacle/).\n\n## En juin : la logistique\nPlan du site, emplacement du feu et périmètre de sécurité, électricité, solution de repli en cas de pluie, accueil et repas des artistes.\n\n## Le jour J\nUn responsable par poste, un numéro joignable pour les artistes et l'artificier, et une décision claire en cas de vent ou d'orage pour le feu d'artifice."),
-        'guide-demarches-spectacle' => $g('Organiser un spectacle : les démarches',
-            'Les démarches pour organiser un spectacle ou une fête : mairie, Sacem, déclaration des artistes (GUSO), buvette, assurance et sécurité.',
-            'Les démarches à prévoir quand on organise un spectacle ou une fête ouverte au public.',
-            "Les règles varient selon la commune et l'ampleur de l'événement : en cas de doute, renseignez-vous auprès de votre mairie.\n\n## La mairie\nUne manifestation sur la voie publique ou dans un lieu public se prévoit avec la mairie : occupation de l'espace, circulation, stationnement, sécurité. Selon l'ampleur, la préfecture peut aussi être concernée.\n\n## La musique : la Sacem\nDès que de la musique est diffusée ou jouée en public, l'organisateur doit en obtenir l'autorisation auprès de la Sacem. Les démarches se font sur [sacem.fr](https://www.sacem.fr).\n\n## Les artistes\nSi votre activité principale n'est pas le spectacle (commune, association, entreprise, CSE) et que vous engagez directement des artistes ou des techniciens, vous devez les déclarer via le [Guso](https://www.guso.fr), le guichet unique du spectacle vivant. Avec CREANYX, c'est nous l'employeur : vous signez un simple contrat de cession, sans aucune démarche sociale.\n\n## La licence d'entrepreneur de spectacles\nSi le spectacle n'est pas votre activité principale, vous n'avez aucune formalité à faire auprès du ministère de la Culture en deçà de sept représentations par an. À partir de sept, l'activité doit être déclarée. CREANYX détient les licences 2 et 3 : leurs numéros figurent sur chaque contrat.\n\n## La buvette\nUne association peut tenir une buvette temporaire avec l'autorisation du maire, dans la limite de cinq autorisations par an. Seules les boissons sans alcool et celles de moins de 18° (vin, bière, cidre) sont permises. Des règles particulières s'appliquent dans les enceintes sportives.\n\n## L'assurance\nVérifiez que votre responsabilité civile couvre la manifestation. De notre côté, nous fournissons notre attestation d'assurance sur simple demande.\n\n## Les feux d'artifice\nIls obéissent à des règles propres : voir notre page [feux d'artifice](/feux-artifice/)."),
     ];
 }
 
@@ -275,6 +217,7 @@ function site_default_pages(): array {
                     ['q' => 'Est-ce que vous vendez mon spectacle ?', 'a' => 'La gestion de production couvre l\'administratif des dates que vous vendez. La diffusion est une option distincte, sans promesse de ventes.'],
                     ['q' => 'Dans quels délais suis-je payé ?', 'a' => 'Dans les 15 jours qui suivent le paiement de l\'organisateur, avec un relevé détaillé : montant encaissé, salaires et charges, frais, notre rémunération.'],
                     ['q' => 'Que se passe-t-il en cas d\'annulation ?', 'a' => 'Les contrats que nous signons prévoient un barème d\'annulation : aucune indemnité plus de 30 jours avant la représentation, 50 % du prix entre 30 et 15 jours, 100 % à moins de 15 jours. L\'indemnité versée par l\'organisateur est traitée comme une date jouée, au même taux.'],
+                    ['q' => 'Ai-je besoin de ma propre licence ?', 'a' => 'Pas pour les dates que nous produisons. Pour les autres, faites le [test de la licence](/licence-entrepreneur-spectacles/). Voir aussi [jouer sans créer de structure](/jouer-sans-creer-de-structure/) et le [modèle de contrat de cession](/modele-contrat-cession-spectacle/).'],
                     ['q' => 'Comment arrêter ?', 'a' => 'La convention dure un an et se renouvelle automatiquement. Chacun peut y mettre fin avec un préavis d\'un mois ; les dates déjà signées sont jouées aux conditions prévues.'],
                 ]],
                 ['type' => 'contact', 'title' => 'Confier ma production', 'intro' => 'Présentez-nous votre compagnie en quelques lignes : nous revenons vers vous sous {{delai}}.', 'sujet' => 'compagnie'],
@@ -310,6 +253,7 @@ function site_default_pages(): array {
                     ['title' => 'Semaine et mois', 'price' => 'Sur devis', 'text' => "Pour les longues productions : théâtre, tournage, saison.\n- tarif dégressif selon le volume\n- conseil et ajustements compris"],
                     ['title' => 'Associations', 'price' => 'Tarif réduit', 'text' => "Pour les associations, comités des fêtes et troupes amateurs.\n- 20 % de réduction sur présentation des statuts"],
                 ]],
+                ['type' => 'doors', 'title' => 'Choisir par époque', 'style' => 'photos', 'items' => array_map(fn($k, $t) => ['title' => $t[0], 'text' => $t[2], 'href' => "/costumes/$k/", 'image' => '/assets/img/photos/' . $t[3][0] . '.jpg'], array_keys(SITE_COSTUMES_THEMES), SITE_COSTUMES_THEMES)],
                 ['type' => 'cards', 'title' => 'Pourquoi louer à l\'atelier ?', 'intro' => '', 'items' => [
                     ['title' => 'Des costumes faits main', 'text' => 'Nos pièces sortent de l\'atelier : coupes, matières et finitions pensées pour la scène.'],
                     ['title' => 'Un conseil sur mesure', 'text' => 'Nous vous guidons selon votre projet, votre budget et vos délais.'],
@@ -358,6 +302,7 @@ function site_default_pages(): array {
                 ['type' => 'cta', 'title' => 'Votre commune lance une consultation ?', 'text' => 'Pour un marché de feu d\'artifice, nous pouvons vous transmettre la présentation de la société, de la prestation et du site de tir à joindre au dossier.', 'buttons' => [site_btn('Nous écrire', '#demande')]],
                 ['type' => 'quote', 'text' => 'Passionné par le spectacle vivant, j\'aurai à cœur de concevoir avec vous un événement mémorable. Si la sécurité est au cœur de mon métier, elle n\'empêchera jamais la magie d\'opérer.', 'author' => 'Renaud D., chef de tir – CREANYX'],
                 ['type' => 'faq', 'title' => 'Questions fréquentes', 'items' => [
+                    ['q' => 'Combien coûte un feu d\'artifice ?', 'a' => 'Les nôtres commencent à 1 125 €, frais de déplacement en plus. Voir [ce que paient les autres communes](/prix-feu-artifice/), taille par taille.'],
                     ['q' => 'Combien de temps à l\'avance faut-il réserver ?', 'a' => 'La déclaration en préfecture doit être faite au moins un mois avant le tir pour les feux qui l\'exigent. Pour le 14 juillet, réservez de préférence avant le printemps.'],
                     ['q' => 'Qu\'est-ce que la mairie doit fournir ?', 'a' => 'Un terrain de tir dégagé, avec les distances de sécurité adaptées au feu, et l\'accord du propriétaire. Nous vous indiquons tout lors de la préparation du dossier.'],
                     ['q' => 'Et s\'il y a du vent ou de la pluie ?', 'a' => 'L\'artificier décide sur place si le tir peut se faire en sécurité. Les conditions de report sont prévues au contrat.'],
@@ -433,29 +378,32 @@ function site_default_pages(): array {
                     ['title' => 'Mandat administratif', 'text' => 'Paiement à 30 jours après la représentation, aucun acompte.'],
                     ['title' => 'Pièces administratives', 'text' => 'Licences, Kbis, attestation d\'assurance et attestation de vigilance URSSAF sur simple demande.'],
                 ]],
-                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour un feu d'artifice, [une date de report écrite au contrat](/feu-artifice-interdit/) vous évite de tout recommencer si le préfet interdit le tir.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
+                ['type' => 'text', 'title' => 'Et les marchés publics ?', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour un feu d'artifice, [une date de report écrite au contrat](/feu-artifice-interdit/) vous évite de tout recommencer si le préfet interdit le tir.\n\nPour préparer votre budget, consultez [les prix des contrats publics](/observatoire-prix-spectacles/), classés par taille de commune.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
                 site_guarantees(),
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
             ]],
 
         // ============================================================ ZONES, OCCASIONS, GUIDES (référencement)
         'zones-intervention' => ['title' => 'Zones d\'intervention', 'group' => 'Spectacles et événements',
-            'description' => 'CREANYX intervient partout en France, en priorité en Seine-et-Marne, Eure-et-Loir, Essonne, Yvelines et Loiret, près de son dépôt d\'Angerville.',
+            'description' => 'CREANYX intervient partout en France. Carte et temps de route depuis son dépôt d\'Angerville : Essonne, Loiret, Eure-et-Loir, Yvelines, Seine-et-Marne.',
             'blocks' => [
-                ['type' => 'hero', 'title' => 'Nos zones d\'intervention', 'text' => 'Partout en France, avec un dépôt à {{depot}} au cœur du bassin parisien et de la Beauce.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
-                ['type' => 'doors', 'title' => 'Par département', 'style' => 'liens', 'items' => array_map(fn($z) => ['title' => $z[1] . ' (' . $z[2] . ')', 'text' => 'Spectacles, animations et feux d\'artifice ' . $z[3] . '.', 'href' => '/spectacles-' . $z[0] . '/', 'label' => 'Voir', 'image' => ''], site_zones())],
+                ['type' => 'hero', 'title' => 'Partout en France, au départ d\'{{depot}}', 'text' => 'Le matériel et les costumes partent de l\'Essonne. Cinq préfectures sont à moins d\'une heure et demie de route.', 'image' => '', 'buttons' => [site_btn('Créer mon devis', '/devis/')]],
+                ['type' => 'carte', 'title' => 'Cinq départements tout proches', 'intro' => 'Touchez votre département pour voir les temps de route et les règles de 2026.'],
+                site_table_routes('Temps de route depuis {{depot}}', array_map(fn($z) => [$z['nom'], $z['routes'][0]], site_zones())),
+                ['type' => 'text', 'title' => 'Et plus loin ?', 'body' => "Chaque compagnie part de sa propre ville. Le [créateur de devis](/devis/) calcule la distance jusqu'à votre commune, avec les repas et l'hébergement si le trajet est long.\n\nNotre siège est à Ploërmel, dans le Morbihan : les communes bretonnes sont aussi nos voisines."],
                 $devisCta,
             ]],
-        'guides' => ['title' => 'Guides pour les organisateurs', 'group' => 'Guides',
-            'description' => 'Guides pratiques pour les mairies, comités des fêtes et associations : organiser une fête, estimer le budget d\'un spectacle, faire les démarches.',
+        'guides' => ['title' => 'Guides, prix et modèles pour organiser un spectacle', 'group' => 'Guides',
+            'description' => 'Prix réels des feux d\'artifice et des spectacles, modèle de contrat, licence, démarches : les guides gratuits de CREANYX pour les mairies, associations et compagnies.',
             'blocks' => [
-                ['type' => 'hero', 'title' => 'Guides pour les organisateurs', 'text' => 'Ce qu\'il faut savoir pour organiser une fête ou un spectacle, sans mauvaise surprise.', 'image' => '', 'buttons' => []],
-                ['type' => 'doors', 'title' => '', 'style' => 'liens', 'items' => array_map(fn($slug) => ['title' => site_guides()[$slug]['title'], 'text' => site_guides()[$slug]['description'], 'href' => '/' . $slug . '/', 'label' => 'Lire le guide', 'image' => ''], array_keys(site_guides()))],
+                ['type' => 'hero', 'title' => 'Des réponses avant de vous engager', 'text' => 'Des prix publics, un modèle de contrat et des tests rapides. Tout est gratuit.', 'image' => '', 'buttons' => []],
+                ['type' => 'doors', 'title' => 'Vous organisez une fête', 'style' => 'liens', 'items' => site_doors_vers(['prix-feu-artifice', 'feu-drones-ou-spectacle', 'observatoire-prix-spectacles', 'guide-organiser-fete-de-village', 'guide-budget-spectacle', 'guide-preparer-14-juillet', 'guide-demarches-spectacle'])],
+                ['type' => 'doors', 'title' => 'Vous êtes artiste ou compagnie', 'style' => 'liens', 'items' => site_doors_vers(['licence-entrepreneur-spectacles', 'modele-contrat-cession-spectacle', 'jouer-sans-creer-de-structure'])],
                 $devisCta,
             ]],
-    ] + array_combine(array_map(fn($z) => 'spectacles-' . $z[0], site_zones()), array_map(fn($z) => site_zone_page($z, $devisCta), site_zones()))
+    ] + array_combine(array_map(fn($z) => 'spectacles-' . $z['slug'], site_zones()), array_map(fn($z) => site_zone_page($z, $devisCta), site_zones()))
       + site_occasion_pages($devisCta)
-      + array_map(fn($g) => $g + ['group' => 'Guides', 'blocks' => array_merge($g['blocks'], [site_guarantees(), $devisCta])], site_guides())
+      + site_guides($devisCta) + site_fetes_pages($devisCta) + site_costumes_themes()
       + [
         // ============================================================ RÉFÉRENCES / À PROPOS / CONTACT
         'references' => ['title' => 'Références', 'group' => 'CREANYX',

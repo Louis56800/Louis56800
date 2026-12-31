@@ -296,6 +296,59 @@ function block_pricing(array $b): string {
     return section($b['title'], '', "<div class=\"pricing\">$h</div>", 'fond', 'formules', false);
 }
 
+/** Tableau : une ligne de texte par rangée, cellules séparées par « | ». Sur téléphone, chaque rangée devient une fiche. */
+function block_tableau(array $b): string {
+    $l = array_map(fn($x) => array_map('trim', explode('|', $x)), array_values(array_filter(array_map('trim', explode("\n", $b['lignes'])))));
+    if (count($l) < 2) return '';
+    $h = array_shift($l); $c = fn($r, $i) => md($r[$i] ?? '', true);
+    $html = '<table class="tab" role="table"><thead role="rowgroup"><tr role="row">' . implode('', array_map(fn($x) => '<th scope="col" role="columnheader">' . md($x, true) . '</th>', $h)) . '</tr></thead><tbody role="rowgroup">';
+    foreach ($l as $r) {
+        $html .= '<tr role="row"><th scope="row" role="rowheader">' . $c($r, 0) . '</th>';
+        for ($i = 1; $i < count($h); $i++) $html .= '<td role="cell" data-t="' . e(plain($h[$i])) . '"><span>' . $c($r, $i) . '</span></td>'; // un seul élément : sur téléphone la case est une grille
+        $html .= '</tr>';
+    }
+    return section($b['title'], $b['intro'], $html . '</tbody></table>' . ($b['note'] !== '' ? '<p class="note">' . md($b['note'], true) . '</p>' : ''), '', site_slugify($b['title']), count($h) < 4);
+}
+
+/** Condition d'une réponse, « 1=2 3=1 » : à la question 1 le choix 2, à la question 3 le choix 1. */
+function test_conditions(string $si): array {
+    preg_match_all('/(\d+)=(\d+)/', $si, $m, PREG_SET_ORDER);
+    return array_map(fn($x) => [(int)$x[1], (int)$x[2]], $m);
+}
+/** Test : la première réponse dont toutes les conditions sont remplies s'affiche. Sans JavaScript, toutes sont lisibles avec leur cas. */
+function block_test(array $b): string {
+    $qs = array_map(fn($q) => [$q['q'], array_values(array_filter(array_map('trim', explode('|', $q['options']))))], $b['questions']);
+    $h = '';
+    foreach ($qs as $i => [$q, $opts]) {
+        $h .= '<fieldset><legend>' . e($q) . '</legend>';
+        foreach ($opts as $j => $o) $h .= '<label><input type="radio" name="q' . ($i + 1) . '" value="' . ($j + 1) . '"> <span>' . e($o) . '</span></label>';
+        $h .= '</fieldset>';
+    }
+    $r = '';
+    foreach ($b['reponses'] as $x) {
+        $cas = implode(' ; ', array_filter(array_map(fn($c) => $qs[$c[0] - 1][1][$c[1] - 1] ?? '', test_conditions($x['si']))));
+        $r .= '<div data-si="' . e($x['si']) . '">' . ($cas !== '' ? '<p class="cas">' . e($cas) . '</p>' : '') . '<h3>' . e(site_vars($x['title'])) . '</h3><p>' . md($x['text'], true) . '</p>' . buttons($x['label'] !== '' ? [['label' => $x['label'], 'href' => $x['href'], 'style' => 'principal']] : []) . '</div>';
+    }
+    return section($b['title'], $b['intro'], '<form class="test" data-test>' . $h . '<div class="test-rep" aria-live="polite">' . $r . '</div></form>', 'fond', 'test');
+}
+
+/** Carte des départements prioritaires, avec un lien vers chaque page. */
+function block_carte(array $b): string {
+    $k = require __DIR__ . '/carte.php'; $z = array_column(site_zones(), null, 'num'); $a = ''; $li = '';
+    foreach ($k['zones'] as $n => [$d, $x, $y]) $a .= '<a href="/spectacles-' . $z[$n]['slug'] . '/" tabindex="-1"><path d="' . $d . '"/><text x="' . $x . '" y="' . $y . '">' . $n . '</text></a>';
+    foreach ($z as $n => $x) $li .= '<li><a class="lien" href="/spectacles-' . $x['slug'] . '/">' . e($x['nom']) . ' (' . $n . ')</a></li>';
+    [$px, $py] = $k['depot'];
+    return section($b['title'], $b['intro'], '<div class="carte"><svg viewBox="0 0 ' . implode(' ', $k['taille']) . '" aria-hidden="true"><path class="autour" d="' . $k['voisins'] . '"/>' . $a . '<circle cx="' . $px . '" cy="' . $py . '" r="13"/></svg>'
+        . '<div><p><span class="point"></span> Notre dépôt, à ' . e(site_settings()['depotNom']) . '</p><ul>' . $li . '</ul><p class="note">Fond de carte : <a href="https://www.npmjs.com/package/@svg-maps/france.departments" rel="noopener">Victor Cazanave</a>, CC BY 4.0, recadré.</p></div></div>');
+}
+
+/** Haut d'un article : la photo, le titre et la date de parution. */
+function block_article(array $b): string {
+    $tx = '<h1>' . md($b['title'], true) . '</h1>' . ($b['text'] !== '' ? '<p class="lead">' . md($b['text'], true) . '</p>' : '') . ($b['date'] !== '' ? '<p><time datetime="' . e($b['date']) . '">' . date_fr_long($b['date']) . '</time></p>' : '');
+    $im = img_info($b['image']);
+    return $im ? hero($im, '', $tx) : tete($tx);
+}
+
 /** Part de l'artiste : prix facturé moins la commission réglée dans l'outil. L'exemple s'affiche aussi sans JavaScript. */
 function block_part(array $b): string {
     $taux = (float)site_settings()['commissionProduction']; $ex = 2000; $nous = round($ex * $taux / 100);

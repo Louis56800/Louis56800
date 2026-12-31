@@ -581,6 +581,9 @@ function site_stats(int $days = 30): array {
 
 // ------------------------------------------------------------------ pages
 
+/** Date de parution d'un article (page « actualites/… ») : avant ce jour, il reste invisible. */
+function site_article_date(array $blocks): string { return ($blocks[0]['type'] ?? '') === 'article' ? (string)($blocks[0]['date'] ?? '') : ''; }
+
 /** Page enregistrée dans l'outil, sinon contenu proposé par défaut (lib/site-content.php). */
 function site_page(string $slug, bool $draft = false): ?array {
     $s = db()->prepare('SELECT * FROM site_pages WHERE slug = ?'); $s->execute([$slug]);
@@ -588,7 +591,7 @@ function site_page(string $slug, bool $draft = false): ?array {
     if ($p) {
         $p['blocks'] = json_decode($p['blocks'], true) ?: [];
         $p['custom'] = true;
-        return ($p['status'] === 'publie' || $draft) ? $p : null;
+        return $draft || $p['status'] === 'publie' && site_article_date($p['blocks']) <= date('Y-m-d') ? $p : null;
     }
     require_once __DIR__ . '/site-content.php';
     $d = site_default_pages()[$slug] ?? null;
@@ -598,9 +601,19 @@ function site_pages_all(): array {
     require_once __DIR__ . '/site-content.php';
     $out = [];
     foreach (site_default_pages() as $slug => $d) $out[$slug] = ['slug' => $slug, 'title' => $d['title'], 'group' => $d['group'] ?? 'Pages', 'status' => 'publie', 'custom' => false, 'updated_at' => null];
-    foreach (db()->query('SELECT slug, title, status, updated_at FROM site_pages')->fetchAll() as $p)
-        $out[$p['slug']] = ['slug' => $p['slug'], 'title' => $p['title'], 'group' => $out[$p['slug']]['group'] ?? 'Pages créées', 'status' => $p['status'], 'custom' => true, 'updated_at' => $p['updated_at'], 'default' => isset($out[$p['slug']])];
+    foreach (db()->query("SELECT slug, title, status, updated_at, CASE WHEN slug LIKE 'actualites/%' THEN blocks ELSE '[]' END blocks FROM site_pages")->fetchAll() as $p) {
+        $date = site_article_date($b = json_decode($p['blocks'], true) ?: []);
+        if ($p['status'] === 'publie' && $date > date('Y-m-d')) $p['status'] = 'programme';
+        $out[$p['slug']] = ['slug' => $p['slug'], 'title' => $p['title'], 'group' => $out[$p['slug']]['group'] ?? 'Pages créées', 'status' => $p['status'], 'custom' => true, 'updated_at' => $p['updated_at'], 'default' => isset($out[$p['slug']])] + ($date !== '' ? ['date' => $date, 'text' => $b[0]['text'] ?? '', 'image' => $b[0]['image'] ?? ''] : []);
+    }
     return array_values($out);
+}
+
+/** Articles parus, du plus récent au plus ancien. */
+function site_articles(): array {
+    $a = array_filter(site_pages_all(), fn($p) => $p['status'] === 'publie' && !empty($p['date']));
+    usort($a, fn($x, $y) => strcmp($y['date'], $x['date']));
+    return $a;
 }
 
 /** Types de blocs et leurs champs (l'éditeur de l'outil s'en sert pour construire les formulaires). */
@@ -622,6 +635,10 @@ const SITE_BLOCKS = [
     'video' => ['label' => 'Vidéo', 'fields' => ['title' => 'line', 'url' => 'line']],
     'gallery' => ['label' => 'Galerie', 'fields' => ['title' => 'line', 'images' => 'images']],
     'pricing' => ['label' => 'Tarifs indicatifs', 'fields' => ['title' => 'line', 'items' => ['title' => 'line', 'price' => 'line', 'text' => 'text']]],
+    'tableau' => ['label' => 'Tableau', 'fields' => ['title' => 'line', 'intro' => 'text', 'lignes' => 'rich', 'note' => 'text']],
+    'test' => ['label' => 'Test à questions', 'fields' => ['title' => 'line', 'intro' => 'text', 'questions' => ['q' => 'line', 'options' => 'text'], 'reponses' => ['si' => 'line', 'title' => 'line', 'text' => 'text', 'label' => 'line', 'href' => 'line']]],
+    'carte' => ['label' => 'Carte des départements', 'fields' => ['title' => 'line', 'intro' => 'text']],
+    'article' => ['label' => 'Haut d\'article', 'fields' => ['title' => 'line', 'text' => 'text', 'image' => 'image', 'date' => 'date']],
     'part' => ['label' => 'Part de l\'artiste (calcul)', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'devis' => ['label' => 'Configurateur de devis', 'fields' => ['title' => 'line', 'intro' => 'text']],
     'selection' => ['label' => 'Ma sélection', 'fields' => ['title' => 'line']],
@@ -635,6 +652,7 @@ function site_blocks_clean(array $blocks): array {
     $clean = function ($v, $spec) use (&$clean) {
         if ($spec === 'bool') return (bool)$v;
         if (is_array($spec) && array_is_list($spec)) return in_array($v, $spec, true) ? $v : $spec[0];
+        if ($spec === 'date') return is_string($v) && preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $v, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $v : '';
         if ($spec === 'buttons') return array_slice(array_values(array_filter(array_map(fn($b) => is_array($b) ? ['label' => mb_substr(trim((string)($b['label'] ?? '')), 0, 60), 'href' => mb_substr(trim((string)($b['href'] ?? '')), 0, 300), 'style' => ($b['style'] ?? '') === 'secondaire' ? 'secondaire' : 'principal'] : null, is_array($v) ? $v : []), fn($b) => $b && $b['label'] !== '')), 0, 3);
         if ($spec === 'images') return array_slice(array_values(array_filter(array_map(fn($u) => mb_substr(trim((string)$u), 0, 400), is_array($v) ? $v : []))), 0, 24);
         if (is_array($spec)) return array_slice(array_values(array_map(function ($it) use ($spec, $clean) { $o = []; foreach ($spec as $k => $s) $o[$k] = $clean($it[$k] ?? '', $s); return $o; }, array_filter(is_array($v) ? $v : [], 'is_array'))), 0, 30);

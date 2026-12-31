@@ -34,24 +34,31 @@ function tabPages(box) {
       <a class="btn" href="${esc(OV.siteUrl)}/" target="_blank" rel="noopener">Voir le site ↗</a><button class="btn primary" id="newPage">+ Nouvelle page</button></div>
     ${Object.entries(groups).map(([g, list]) => `<h3 class="site-group">${esc(g)}</h3><div class="list">${list.map((p) => `
       <a class="item" href="#/site/page/${encodeURIComponent(p.slug)}"><div class="row"><span class="t">${esc(p.title)}</span><span class="spacer"></span>
-        ${p.status === 'brouillon' ? '<span class="badge brouillon">Brouillon</span>' : ''}${p.custom ? '<span class="badge signe">Modifiée</span>' : '<span class="badge">Texte proposé</span>'}</div>
+        ${p.status === 'brouillon' ? '<span class="badge brouillon">Brouillon</span>' : ''}${p.status === 'programme' ? `<span class="badge brouillon">Prévu le ${fmtD(p.date)}</span>` : ''}${p.custom ? '<span class="badge signe">Modifiée</span>' : '<span class="badge">Texte proposé</span>'}</div>
         <div class="s">/${p.slug === 'accueil' ? '' : `${esc(p.slug)}/`}</div>${p.updated_at ? `<div class="meta"><span class="note">Enregistrée le ${fmtD(p.updated_at)}</span></div>` : ''}</a>`).join('')}</div>`).join('')}`;
   box.querySelector('#newPage').onclick = () => modal(`<h3>Nouvelle page</h3>
-      <label class="f">Titre<input id="npT" placeholder="Ex. Fête de la musique 2027"></label>
+      <label class="f">Type<select id="npK"><option value="">Page</option><option value="article">Article : photo, date de parution, sources, spectacle lié</option></select></label>
+      <label class="f" style="margin-top:10px">Titre<input id="npT" placeholder="Ex. Fête de la musique 2027"></label>
       <label class="f" style="margin-top:10px">Adresse<span class="hint">Pour une page d'arrivée de mailing, commencez par « c/ » (ex. c/mairies-ete-2027).</span><input id="npS" placeholder="c/mairies-ete-2027"></label>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-close>Annuler</button><button class="btn primary" id="npOk">Créer</button></div>`, (m, close) => {
-    const t = m.querySelector('#npT'), s = m.querySelector('#npS');
-    t.oninput = () => { if (!s.dataset.touched) s.value = slugify(t.value); };
+    const t = m.querySelector('#npT'), s = m.querySelector('#npS'), k = m.querySelector('#npK');
+    k.onchange = t.oninput = () => { if (!s.dataset.touched) s.value = slugify((k.value ? 'actualites/' : '') + t.value); };
     s.oninput = () => { s.dataset.touched = 1; };
     m.querySelector('#npOk').onclick = async () => {
       try {
-        const r = await api('site_page_save', { slug: s.value, title: t.value, description: '', status: 'brouillon', blocks: [{ type: 'hero', variant: 'page', title: t.value, text: '', image: '', buttons: [{ label: 'Créer mon devis', href: '/devis/', style: 'principal' }] }] });
+        const r = await api('site_page_save', { slug: s.value, title: t.value, description: '', status: 'brouillon', blocks: k.value ? ARTICLE(t.value) : [{ type: 'hero', variant: 'page', title: t.value, text: '', image: '', buttons: [{ label: 'Créer mon devis', href: '/devis/', style: 'principal' }] }] });
         close(); location.hash = `#/site/page/${encodeURIComponent(r.page.slug)}`;
       } catch (e) { toast(e.message); }
     };
   });
 }
 
+const ARTICLE = (title) => [
+  { type: 'article', title, text: '', image: '', date: new Date().toLocaleDateString('sv') },
+  { type: 'text', title: '', body: '' },
+  { type: 'offers', title: 'Le spectacle', style: 'grille', choix: '', limit: '1', hidden: true },
+  { type: 'text', title: 'Sources', body: '- [nom de la source](https://)', hidden: true },
+];
 const slugify = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9/]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 const getP = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
 function setP(o, path, v) { const ks = path.split('.'); const last = ks.pop(); ks.reduce((x, k) => x[k], o)[last] = v; }
@@ -70,6 +77,7 @@ async function viewPageEditor(slug) {
     if (spec === 'bool') return `<label class="check"><input type="checkbox" data-p="${path}" ${val ? 'checked' : ''}> ${esc(label)}</label>`;
     if (Array.isArray(spec)) return `<label class="f">${L}<select data-p="${path}">${spec.map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     if (spec === 'line') return `<label class="f">${L}<input data-p="${path}" value="${esc(val ?? '')}"></label>`;
+    if (spec === 'date') return `<label class="f">${L}<input type="date" data-p="${path}" value="${esc(val ?? '')}"></label>`;
     if (spec === 'text') return `<label class="f">${L}<textarea data-p="${path}" rows="3">${esc(val ?? '')}</textarea></label>`;
     if (spec === 'rich') return `<label class="f full">${L}<span class="hint">**gras**, *italique*, ### intertitre, « - » en début de ligne pour une liste, [texte du lien](/adresse/)</span><textarea data-p="${path}" rows="10">${esc(val ?? '')}</textarea></label>`;
     if (spec === 'image') return `<div class="f img-field">${L}<div class="row"><input id="${id}" data-p="${path}" value="${esc(val ?? '')}" placeholder="Aucune image" style="flex:1"><button class="btn small" type="button" data-pick="${path}">Choisir</button><button class="btn small" type="button" data-up="${path}">Envoyer</button></div>${imgPrev(val)}</div>`;
@@ -186,7 +194,7 @@ const FIELD_LABELS = {
   body: 'Texte', reverse: 'Image à gauche', intro: 'Introduction', theme: 'Thème (catégorie, « saison », « ete », « noel » ou « sans-feu »)', choix: 'Spectacles choisis (adresses des fiches, dans l\'ordre, séparées par des virgules)',
   limit: 'Nombre maximum', filters: 'Afficher les filtres', une: 'Spectacles « à la une » d\'abord', q: 'Question', a: 'Réponse', names: 'Noms à ajouter (un par ligne)',
   author: 'Auteur', url: 'Lien YouTube ou Vimeo', images: 'Images', price: 'Prix', sujet: 'Type de formulaire', which: 'Page', name: 'Prénom ou nom', chiffre: 'Grand chiffre',
-  style: 'Présentation', value: 'Chiffre',
+  style: 'Présentation', value: 'Chiffre', lignes: 'Lignes du tableau', note: 'Source ou remarque', questions: 'Questions', options: 'Choix possibles', reponses: 'Réponses', si: 'Condition', date: 'Date de parution',
 };
 const BLOCK_HELP = {
   hero: 'C\'est l\'affiche de la page. Changez l\'image (« offer:adresse-de-la-fiche » pour la photo d\'un spectacle) : la couleur suit. Sans image, le titre s\'affiche seul sur fond clair.',
@@ -195,6 +203,10 @@ const BLOCK_HELP = {
   figures: 'N\'indiquez que des chiffres vrais et vérifiables. Le bloc est masqué tant que vous ne l\'affichez pas.',
   clients: 'Les organisateurs de vos contrats signés s\'affichent automatiquement ; ajoutez ici d\'autres noms si besoin.',
   offers: 'Thème vide : tout le catalogue. « saison » : spectacles d\'été de janvier à août, de Noël ensuite. « sans-feu » : ni feu, ni Noël. « rail » : une bande à faire glisser.',
+  tableau: 'Une ligne par rangée, les colonnes séparées par « | ». La première ligne donne les titres des colonnes.',
+  test: 'Choix possibles : séparés par « | ». Condition : « 1=2 3=1 » veut dire « question 1, choix 2, et question 3, choix 1 ». La première réponse qui convient s\'affiche ; une condition vide convient toujours.',
+  carte: 'Les cinq départements prioritaires, avec un lien vers chaque page.',
+  article: 'À garder en premier. Avec une date à venir, l\'article paraît tout seul ce jour-là. L\'adresse de la page doit commencer par « actualites/ ». Remplissez puis affichez les blocs « Le spectacle » et « Sources ».',
   interlocuteur: 'La personne que le client a au téléphone. Le numéro est celui des réglages du site.',
 };
 function summaryOf(b) { return String(b.title || b.text || b.body || b.q || '').replace(/[#*[\]]/g, '').slice(0, 60); }

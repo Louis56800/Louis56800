@@ -173,6 +173,17 @@
     curseur.addEventListener('input', () => { prix.value = (+curseur.value).toLocaleString('fr-FR'); calcul(+curseur.value); });
   }
 
+  // ---------- test à questions : la première réponse dont toutes les conditions sont remplies ; rien tant qu'il manque une réponse
+  $$('[data-test]').forEach((test) => {
+    const reps = $$('[data-si]', test), nb = $$('fieldset', test).length;
+    const montre = () => {
+      const choix = Object.fromEntries(new FormData(test)), fini = Object.keys(choix).length === nb;
+      const bon = fini && reps.find((r) => [...r.dataset.si.matchAll(/(\d+)=(\d+)/g)].every(([, q, c]) => choix['q' + q] === c));
+      reps.forEach((r) => { r.hidden = r !== bon; });
+    };
+    test.addEventListener('change', montre); test.addEventListener('submit', (ev) => ev.preventDefault()); montre();
+  });
+
   // ---------- vidéos chargées au clic
   document.addEventListener('click', (ev) => {
     const btn = ev.target.closest('.video-btn'); if (!btn) return;

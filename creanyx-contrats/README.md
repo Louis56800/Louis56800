@@ -217,6 +217,7 @@ tests/contrat.mjs           texte du contrat et contrôles avant envoi (sans nav
 tests/affaires.mjs, devis.mjs, dossier.mjs  actions du jour, devis, coût d'une date et facture (sans navigateur)
 tests/base.mjs              copie horaire de la base (sans navigateur)
 tests/affiche.mjs           couleur des affiches, typographie, mise à jour des fiches (sans navigateur)
+tests/guides.mjs            pages de référencement : liens, tableaux, tests à questions, articles programmés (sans navigateur)
 tests/e2e.mjs               test complet (installation, Face ID virtuel, contrat, signature, e-mails, avenants, import, coffre-fort, espaces)
 tests/e2e-esign.mjs        test du module Signatures (2 PDF, zones, iPhone, code par e-mail, PDF signés)
 tests/e2e-outils.mjs        test de l'onglet Outils (faux BOAMP, Cerfa rempli vérifié champ par champ)

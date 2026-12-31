@@ -117,6 +117,7 @@ try {
         exit;
     }
     if ($route === 'fiche-fournisseur') { site_hit('/fiche-fournisseur/'); view_supplier_sheet(); exit; }
+    if ($route === 'actualites') { site_hit('/actualites/'); view_actualites(); exit; }
     if ($route === 'plan-du-site') { site_hit('/plan-du-site/'); view_plan(); exit; }
 
     $slug = $route === '' ? 'accueil' : $route;

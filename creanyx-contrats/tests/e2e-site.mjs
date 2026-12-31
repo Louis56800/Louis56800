@@ -207,6 +207,27 @@ for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacle
   await api('site_page_reset', { slug: 'production-artistes' });
 }
 step('bouton de l\'en-tête par métier');
+{ // test à questions : rien avant la dernière réponse, puis la bonne ; sans JavaScript, tous les cas se lisent
+  const p = await browser.newPage(); await p.goto(B + 'licence-entrepreneur-spectacles/');
+  const vu = () => p.$$eval('.test-rep > div', (l) => l.filter((x) => x.offsetHeight).map((x) => x.querySelector('h3').textContent));
+  const avant = await vu(); await p.check('[name=q1][value="1"]'); await p.check('[name=q2][value="1"]'); const milieu = await vu(); await p.check('[name=q3][value="1"]'); const un = await vu();
+  await p.check('[name=q1][value="2"]'); await p.check('[name=q2][value="2"]'); const deux = await vu();
+  if (avant.length || milieu.length || un.length !== 1 || !/licence 2/.test(un[0]) || deux.length !== 1 || !/^Non/.test(deux[0])) errs.push('test de la licence : ' + JSON.stringify([avant, milieu, un, deux]));
+  await p.close();
+  const c = await browser.newContext({ javaScriptEnabled: false }), q = await c.newPage(); await q.goto(B + 'licence-entrepreneur-spectacles/');
+  if (await q.locator('.test-rep h3:visible').count() !== 5) errs.push('test de la licence : réponses invisibles sans JavaScript'); await c.close();
+  for (const f of ['docx', 'pdf']) if ((await fetch(B + `assets/modeles/contrat-cession-spectacle.${f}`)).status !== 200) errs.push('modèle de contrat introuvable : ' + f);
+}
+step('test à questions et modèle de contrat');
+{ // article créé dans l'outil : programmé il est absent partout, paru il entre dans la liste, le pied de page et le plan du site
+  const jour = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), txt = async (u) => { const r = await fetch(B + u); return r.status === 200 ? r.text() : String(r.status); };
+  const pose = (date) => api('site_page_save', { slug: 'actualites/essai', title: "L'essai", description: '', status: 'publie', blocks: [{ type: 'article', title: "L'essai", text: 'Phrase.', image: '', date }] });
+  await pose(jour(2)); const avant = [await txt('actualites/'), await txt('actualites/essai/'), (await txt('sitemap.xml')).includes('actualites')];
+  await pose(jour(-1)); const [liste, art, plan, acc] = [await txt('actualites/'), await txt('actualites/essai/'), await txt('sitemap.xml'), await txt('')];
+  if (JSON.stringify(avant) !== '["404","404",false]' || !liste.includes('/actualites/essai/') || !art.includes('"@type":"Article"') || !plan.includes('/actualites/essai/') || !acc.includes('href="/actualites/"')) errs.push('article programmé puis paru : ' + JSON.stringify(avant));
+  await api('site_page_reset', { slug: 'actualites/essai' });
+}
+step('article programmé puis paru');
 // le devis garde le spectacle de la fiche, sinon les favoris
 {
   const shows = (await api('site_overview')).offers.filter((o) => o.kind === 'spectacle' && o.visible && o.slug !== sv.slug).slice(-2);
@@ -309,6 +330,7 @@ step('bouton de l\'en-tête par métier');
     const t = await (await fetch(u)).text(), src = t.match(/og:image" content="([^"]+)"/)?.[1] || '';
     const texte = t.replace(/<(script|style|textarea)\b[\s\S]*?<\/\1>|<[^>]+>/g, '|'), faute = texte.match(/.{0,20}(\p{L}(?:'|&#0?39;)\p{L}| [?!:;»€%]|« ).{0,12}/u);
     if (faute) errs.push(`typographie ${u} : ${faute[0].trim()}`);
+    if (/&amp;(#\d+|\w+);|"text":"[^"]*&(#\d+|\w+);/.test(t)) errs.push(`caractère codé deux fois ${u}`);
     if (!/\/(media|photos)\/[\w-]+\.jpg$/.test(src) || !/og:image:width" content="[1-9]/.test(t)) { errs.push(`photo de partage ${u} : ${src}`); return; }
     if (!seen.has(src)) seen.set(src, fetch(src).then(async (r) => [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]));
   }));

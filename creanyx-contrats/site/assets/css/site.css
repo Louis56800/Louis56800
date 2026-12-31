@@ -178,6 +178,7 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
 .choix li:last-child a { border-bottom: 1px solid var(--rule); }
 .choix img { width: 89px; height: 89px; object-fit: cover; border-radius: var(--r); }
 .choix :is(h2, h3) { margin-bottom: var(--f3); }
+@media (max-width: 379px) { .choix a:not(.sans) { grid-template-columns: 55px minmax(0, 1fr) 21px; } .choix img { width: 55px; height: 55px; } } /* un long mot de titre tient à 320 px */
 .choix h2, .contact-aside h2 { font-size: var(--moyen); line-height: 1.15; }
 .choix p { color: var(--muted); line-height: 1.35; }
 .faits > * { padding: var(--f13) 0; border-top: 1px solid var(--rule); }
@@ -235,6 +236,35 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
 .price-card .prix { font-size: var(--titre); }
 .prix small { display: block; font: 600 var(--corps)/1.55 var(--text); letter-spacing: 0; }
 .prix small::first-letter { text-transform: uppercase; }
+.tab { width: 100%; border-collapse: collapse; }
+.tab thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tab :is(tbody, tr, th, td) { display: block; }
+.tab tbody tr { padding: var(--f13) 0; border-top: 1px solid var(--rule); }
+.tab tbody tr:last-child { border-bottom: 1px solid var(--rule); }
+.tab th { text-align: left; font-weight: 700; }
+.tab td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--f13); padding-top: var(--f3); font-variant-numeric: tabular-nums; }
+.tab td::before { content: attr(data-t); color: var(--muted); }
+.tab + .note, .carte .note { margin-top: var(--f13); }
+.test { display: grid; gap: var(--f34); }
+.test fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.test legend { padding: 0 0 var(--f8); font-weight: 700; }
+.test label { display: flex; gap: var(--f13); align-items: center; min-height: 48px; padding: var(--f8) 0; border-top: 1px solid var(--rule); cursor: pointer; }
+.test label:last-child { border-bottom: 1px solid var(--rule); }
+.test input { flex: none; width: 21px; height: 21px; margin: 0; accent-color: var(--ink); }
+.test label:has(:checked) { font-weight: 700; }
+.test-rep > div:not([hidden]) { display: grid; gap: var(--f8); padding-top: var(--f13); border-top: 2px solid currentColor; }
+.test-rep { display: grid; gap: var(--f34); }
+.test-rep h3 { font-size: var(--second); }
+.test-rep .btn { justify-self: start; }
+.test-rep .cas { color: var(--muted); }
+.carte { display: grid; gap: var(--f21); }
+.carte svg { display: block; width: 100%; max-width: 610px; height: auto; }
+.carte path { fill: var(--scene); stroke: var(--paper); stroke-width: 5; }
+.carte .autour { fill: var(--paper-2); }
+.carte a:hover path { fill: var(--ink); }
+.carte text { fill: var(--on); font: 800 55px/1 var(--text); text-anchor: middle; dominant-baseline: central; }
+.carte circle { fill: var(--gold); stroke: var(--ink); stroke-width: 5; }
+.carte .point { display: inline-block; width: 13px; height: 13px; border: 2px solid var(--ink); border-radius: 50%; background: var(--gold); }
 .part { display: grid; gap: var(--f8); max-width: 610px; }
 .part-prix, .part-faits dd { font: 800 var(--prix)/1.05 var(--text); letter-spacing: -.035em; color: var(--on); }
 .part-prix input { width: 4.2ch; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; background: none; font: inherit; letter-spacing: inherit; text-align: right; }
@@ -402,6 +432,15 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
   .aff .t { min-height: var(--f144); }
   .rail { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--f21); margin: 0; padding: 0; overflow: visible; }
   .deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tab { display: table; }
+  .tab thead { position: static; display: table-header-group; clip-path: none; }
+  .tab tbody { display: table-row-group; }
+  .tab tr { display: table-row; }
+  .tab :is(th, td) { display: table-cell; padding: var(--f13) var(--f21) var(--f13) 0; border-top: 1px solid var(--rule); vertical-align: top; }
+  .tab thead th { border-top: 0; font-weight: 400; color: var(--muted); }
+  .tab tbody tr:last-child > * { border-bottom: 1px solid var(--rule); }
+  .tab td::before { content: none; }
+  .carte { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--f34); align-items: center; }
   .deux .aff { --col: 37.5cqi; aspect-ratio: 8 / 5; }
   .deux .aff > a { grid-template: minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 3fr); }
   .deux .aff .ph { aspect-ratio: auto; }
