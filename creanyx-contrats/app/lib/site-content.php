@@ -381,6 +381,7 @@ function site_default_pages(): array {
                 ['type' => 'text', 'title' => 'Et les marchés publics ?', 'body' => "Les spectacles vivants peuvent, dans de nombreux cas, être achetés sans publicité ni mise en concurrence lorsqu'un seul opérateur peut les fournir pour des raisons artistiques. Votre service des marchés reste juge de la procédure : nous lui fournissons les justificatifs nécessaires.\n\nNous répondons aussi aux consultations : signalez-nous votre avis de marché.\n\nPour un feu d'artifice, [une date de report écrite au contrat](/feu-artifice-interdit/) vous évite de tout recommencer si le préfet interdit le tir.\n\nPour préparer votre budget, consultez [les prix des contrats publics](/observatoire-prix-spectacles/), classés par taille de commune.\n\nPour nous créer comme fournisseur, transmettez à votre service comptable notre [fiche fournisseur](/fiche-fournisseur/) (à imprimer ou enregistrer en PDF)."],
                 site_guarantees(),
                 ['type' => 'clients', 'title' => 'Ils nous ont fait confiance', 'names' => "Huawei\nCinécréatis\nLe Théâtre des Présages\nLe Bal des Romances\nLa formation aux armes\nContre temps"],
+                $devisCta,
             ]],
 
         // ============================================================ ZONES, OCCASIONS, GUIDES (référencement)
@@ -416,10 +417,11 @@ function site_default_pages(): array {
         'a-propos' => ['title' => 'À propos de CREANYX', 'group' => 'CREANYX',
             'description' => 'CREANYX, société de production et de diffusion de spectacles vivants basée à Ploërmel (Morbihan), intervient partout en France.',
             'blocks' => [
-                ['type' => 'hero', 'title' => 'Créer des moments qui restent', 'text' => 'CREANYX produit et diffuse des spectacles vivants, accompagne des compagnies et habille les scènes.', 'image' => '', 'buttons' => []],
+                ['type' => 'hero', 'title' => 'Créer des moments qui restent', 'text' => 'CREANYX produit et diffuse des spectacles vivants, accompagne des compagnies et habille les scènes.', 'image' => '/assets/img/photos/atelier-atelier-travail.jpg', 'buttons' => [site_btn('Voir les spectacles', '/spectacles/'), site_btn('Nous écrire', '/contact/', true)]],
                 ['type' => 'split', 'title' => 'Une maison de production à taille humaine', 'body' => "CREANYX est une société de production et de diffusion de spectacles vivants, installée à Ploërmel, dans le Morbihan, avec un dépôt de costumes à {{depot}}. Nous intervenons partout en France.\n\nNous valorisons la créativité et la diversité artistique, et nous aimons faire découvrir des artistes au public des communes, des fêtes et des entreprises.\n\nCREANYX est née dans l'atelier : la société a d'abord été créée pour concevoir et fabriquer des costumes. En habillant des comédiens, des compagnies et des événements, nous avons appris ce qu'il faut pour qu'un spectacle tienne debout : la technique, la logistique, les contrats, la sécurité. De projet en projet, l'atelier est devenu une maison de production, sans rien perdre du goût du détail qui fait un beau costume.", 'image' => '', 'reverse' => false, 'buttons' => []],
                 ['type' => 'quote', 'text' => 'Un spectacle réussi, c\'est mille détails que le public ne voit pas. Notre métier, c\'est de s\'en occuper pour que l\'organisateur n\'ait plus qu\'à profiter de la fête.', 'author' => 'Louis Calmeau, président'],
                 site_guarantees(),
+                $devisCta,
             ]],
         'contact' => ['title' => 'Contact', 'group' => 'CREANYX',
             'description' => 'Contacter CREANYX : devis de spectacle, production d\'artistes, location de costumes, feux d\'artifice.',

@@ -145,7 +145,7 @@ await pub.locator('[data-pick] input').first().check(); await suite(); if (!/Qua
 await pub.evaluate(() => localStorage.clear()); step('devis : une question par écran, repris, oublié');
 // location de matériel : prix au week-end, frais de livraison et technicien calculés depuis le dépôt
 await pub.goto(B + 'location-materiel/'); await pub.waitForSelector('.gear-card');
-if (!(await pub.textContent('.gear-price')).includes('Le week-end')) errs.push('matériel : prix du week-end absent');
+if (!(await pub.textContent('.gear-price')).includes('Week-end')) errs.push('matériel : prix du week-end absent');
 await pub.fill('[name=gqCommune]', 'Chartres'); await pub.waitForSelector('#gq-list option', { state: 'attached' });
 await pub.fill('[name=gqCommune]', await pub.$eval('#gq-list option', (o) => o.value));
 await pub.waitForSelector('.gq-total'); const sans = await pub.textContent('.gq-total');
@@ -191,7 +191,7 @@ for (const p of JSON.parse(require('child_process').execFileSync('php', ['-r', '
 }
 // bouton de l'en-tête adapté au métier de la page ; absent du devis (il effacerait la saisie en cours)
 for (const [u, label, href] of [['', 'Créer mon devis', '/devis/'], ['spectacles/', 'Créer mon devis', '/devis/'], [`spectacles/${sv.slug}/`, 'Créer mon devis', `/devis/?s=${sv.slug}`],
-  ['feux-artifice/', 'Demander une étude', '#demande'], ['costumes/', 'Réserver', '/costumes/location/#demande'], ['costumes/location/', 'Réserver', '#demande'], ['costumes/creation/', 'Demander une création', '#demande'],
+  ['feux-artifice/', 'Demander une étude', '#demande'], ['costumes/', 'Réserver', '/costumes/location/#demande'], ['costumes/location/', 'Réserver', '#demande'], ['costumes/creation/', 'Créer mon costume', '#demande'],
   ['feu-artifice-interdit/', 'Créer mon devis', '/devis/'], ['feux-hiver-voeux-du-maire/', 'Créer mon devis', '/devis/?theme=noel'],
   ['location-materiel/', 'Réserver', '#demande'], ['production-artistes/', 'Calculer ma part', '#ma-part'], ['devis/', null, null]]) {
   await pub.goto(B + u); const cta = pub.locator('.header-actions .btn');

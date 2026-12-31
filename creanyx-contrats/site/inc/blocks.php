@@ -197,8 +197,8 @@ function block_gear(array $b): string {
             . '<p class="gear-fam">' . e(SITE_GEAR_FAMILIES[$x['famille'] ?? 'son'] ?? 'Son') . '</p><h3>' . e($o['title']) . '</h3>'
             . (!empty($x['accroche']) ? '<p>' . e($x['accroche']) . '</p>' : '')
             . ($specs ? '<details class="gear-specs"><summary>Caractéristiques</summary><ul class="list">' . implode('', array_map(fn($s) => '<li>' . e($s) . '</li>', $specs)) . '</ul></details>' : '')
-            . '<dl class="gear-price">' . (site_num($x['prixWeekend'] ?? null) ? '<div><dt>Le week-end</dt><dd>' . $eur($x['prixWeekend']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
-            . (site_num($x['prixSemaine'] ?? null) ? '<div><dt>La semaine</dt><dd>' . $eur($x['prixSemaine']) . '</dd></div>' : '')
+            . '<dl class="gear-price">' . (site_num($x['prixWeekend'] ?? null) ? '<div><dt>Week-end</dt><dd>' . $eur($x['prixWeekend']) . '</dd></div>' : '<div><dt>Prix</dt><dd>sur demande</dd></div>')
+            . (site_num($x['prixSemaine'] ?? null) ? '<div><dt>Semaine</dt><dd>' . $eur($x['prixSemaine']) . '</dd></div>' : '')
             . (site_num($x['caution'] ?? null) ? '<div><dt>Caution</dt><dd>' . $eur($x['caution']) . '</dd></div>' : '') . '</dl>'
             . '<a class="btn btn-line" href="/contact/?sujet=son&amp;materiel=' . e($o['slug']) . '#demande">Réserver</a></article>';
     }

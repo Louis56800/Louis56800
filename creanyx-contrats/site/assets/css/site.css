@@ -308,6 +308,12 @@ html:not(.js) :is(.burger, .sub-btn) { display: none; } /* sans JavaScript, tout
 .gear-img { aspect-ratio: 1; overflow: hidden; border-radius: var(--r); }
 .gear-img img { width: 100%; height: 100%; object-fit: cover; }
 .gear-fam { color: var(--muted); }
+@media (min-width: 360px) and (max-width: 599px) { /* téléphone : prix et bouton sur la même ligne, la liste reste courte */
+  .gear-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .gear-card > * { grid-column: 1 / -1; }
+  .gear-card > .gear-price { grid-column: 1; gap: var(--f8) var(--f13); }
+  .gear-card > .btn { grid-column: 2; align-self: end; width: auto; padding-inline: var(--f13); }
+}
 .gear-specs summary::-webkit-details-marker { display: none; }
 .gear-price { display: flex; flex-wrap: wrap; gap: var(--f8) var(--f21); }
 .gear-price dt { font-size: var(--petit); color: var(--muted); }

@@ -174,7 +174,7 @@ function header_cta(string $path, string $body): ?array {
         '/feux-artifice/' => ['Demander une étude', '#demande'],
         '/costumes/' => ['Réserver', '/costumes/location/#demande'],
         '/costumes/location/', '/location-materiel/' => ['Réserver', '#demande'],
-        '/costumes/creation/' => ['Demander une création', '#demande'],
+        '/costumes/creation/' => ['Créer mon costume', '#demande'],
         '/production-artistes/' => ['Calculer ma part', '#ma-part'],
         '/feux-hiver-voeux-du-maire/' => ['Créer mon devis', '/devis/?theme=noel'],
         default => ['Créer mon devis', '/devis/'],
